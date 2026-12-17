@@ -1,0 +1,51 @@
+name: Sync with the book
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and check when the book did not change
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  issues: write
+concurrency: sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: compare
+        run: |
+          new=$(git ls-remote https://github.com/meditationstuff/protocol_1.git HEAD | cut -f1)
+          old=$(jq -r .commitSha upstream-state.json)
+          echo "book $new, last built $old"
+          [ -n "$new" ] || exit 1
+          if [ "$new" != "$old" ] || [ "${{ inputs.force }}" = "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.compare.outputs.go
+        with: { node-version: 24, cache: npm }
+      - id: build
+        if: steps.compare.outputs.go
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          { npm ci && npm run build && npm run check; } 2>&1 | tee build.log
+      - name: Record the version, which makes Vercel deploy
+        if: steps.build.outcome == 'success'
+        run: |
+          node scripts/write-state.mjs
+          git add upstream-state.json
+          git diff --cached --quiet && exit 0
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git commit -m "Book version $(jq -r .commitShortSha upstream-state.json)"
+          git push
+      - name: Keep one issue with what needs a person
+        if: steps.compare.outputs.go
+        run: node scripts/sync-issue.mjs "${{ steps.build.outcome }}"

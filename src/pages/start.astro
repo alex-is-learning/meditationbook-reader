@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { book } from '../lib/book.js';
+const { sections } = book.front;
+---
+<Base title="Quick start guide" canonical={`${book.upstream.canonicalUrl}#quick-start-guide`}>
+  <article class="page" data-pagefind-body data-previews="/start.previews.json">
+    <span hidden data-pagefind-meta="title">Quick start guide</span>
+    {sections.map((s) => (
+      <>
+        {s.headingHtml && (s.id === 'working-title' ? <h1 data-book set:html={s.headingHtml} /> : <h2 data-book class="big" set:html={s.headingHtml} />)}
+        {s.html.trim() && <div class="prose" data-book set:html={s.html} />}
+      </>
+    ))}
+  </article>
+</Base>

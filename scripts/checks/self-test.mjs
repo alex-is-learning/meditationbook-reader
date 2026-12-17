@@ -1,0 +1,120 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { buildFakeDist, makeMiniUpstream } from './fake-dist.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const full = process.argv.includes('--full');
+const upstream = path.resolve(process.env.UPSTREAM_DIR || '.upstream');
+const srcHtml = fs.readFileSync(path.join(upstream, 'index.html'), 'utf8');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'checks-self-'));
+let bad = 0;
+
+const run = (script, env) => {
+  const r = spawnSync(process.execPath, [path.join(here, script)], { env: { ...process.env, ...env }, encoding: 'utf8', cwd: process.cwd() });
+  return { status: r.status, out: (r.stdout || '') + (r.stderr || '') };
+};
+const rd = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
+const wr = (d, f, c) => fs.writeFileSync(path.join(d, f), c);
+const find = (d, re) => {
+  const walk = (x) => fs.readdirSync(x, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(x, e.name)) : [path.join(x, e.name)]));
+  return walk(d).map((f) => path.relative(d, f)).filter((f) => re.test(f)).sort();
+};
+const must = (label, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'BAD '} ${label}${ok ? '' : ' ' + detail}`);
+  if (!ok) bad++;
+};
+
+const mini = path.join(tmp, 'upstream');
+makeMiniUpstream(srcHtml, mini, ['95', '194', '1auxiliary']);
+const dist = path.join(tmp, 'dist');
+buildFakeDist(mini, dist);
+const env = (d) => ({ UPSTREAM_DIR: mini, DIST_DIR: d });
+
+for (const c of ['text', 'links', 'notice']) {
+  const r = run(`${c}.mjs`, env(dist));
+  must(`baseline ${c} passes`, r.status === 0, '\n' + r.out.slice(-800));
+}
+
+const sectionPages = find(dist, /^v\/\d+\/[^/]+\/index\.html$/);
+const pageOf = (slug) => sectionPages.find((f) => f.split('/')[2] === slug);
+const bigPage = sectionPages.find((f) => rd(dist, f).length > 3000 && /<p>\w+ \w+/.test(rd(dist, f)));
+
+const mutations = [
+  ['drop one word', 'text', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<div data-book>[\s\S]*?<p>)\S+ /, '$1')), /missing|not found/],
+  ['add one word', 'text', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<div data-book>[\s\S]*?<p>)/, '$1zzextra ')), /not in Mark/],
+  ['drop a section', 'text', (d) => fs.rmSync(path.join(d, pageOf('95'))), /not found as one run/],
+  ['show a section twice', 'text', (d) => { const a = rd(d, pageOf('95')).match(/<div data-book>[\s\S]*<\/div>/)[0]; wr(d, bigPage, rd(d, bigPage).replace('</body>', a + '</body>')); }, /shown 2 times|not in Mark/],
+  ['nest data-book', 'text', (d) => wr(d, bigPage, rd(d, bigPage).replace('<div data-book>', '<div data-book><div data-book>').replace(/<\/div>\n?<\/body>/, '</div></div></body>')), /nested/],
+  ['break a link', 'links', (d) => wr(d, bigPage, rd(d, bigPage).replace(/href="(\/v\/[^"#]*)#[^"]*"/, 'href="$1#nowhere"')), /\(a\)/],
+  ['link to missing page', 'links', (d) => wr(d, bigPage, rd(d, bigPage).replace(/href="\/v\/\d+\/[^"#/]*\/#/, 'href="/v/1/gone/#')), /\(a\).*no file/],
+  ['remove an id', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); }, /\(b\)/],
+  ['move id to wrong page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); wr(d, 'start/index.html', rd(d, 'start/index.html').replace('</body>', '<span id="95"></span></body>')); }, /\(c\)/],
+  ['duplicate id in a page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace('</body>', '<span id="95"></span><span id="95"></span></body>')); }, /\(e\)/],
+  ['change an external href', 'links', (d) => { const f = find(d, /^v\//).find((x) => /<a [^>]*href="https:\/\/(?!meditationbook)/.test(rd(d, x))); wr(d, f, rd(d, f).replace(/(<a [^>]*href=")https:\/\/(?!meditationbook)/, '$1https://changed.example/')); }, /\(f\)/],
+  ['bad anchors.json route', 'links', (d) => wr(d, 'anchors.json', JSON.stringify({ '1auxiliary': '/v/9/nothing/#do-less' })), /anchors\.json/],
+  ['anchors.json removed', 'links', (d) => { fs.rmSync(path.join(d, 'anchors.json')); }, /\(b\)/],
+  ['remove the notice', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(' data-notice', '')), /no \[data-notice\]/],
+  ['notice loses non-commercial', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace('non-commercial', 'free')), /unofficial and non-commercial/],
+  ['remove canonical link', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(' data-canonical', '')), /data-canonical/],
+  ['canonical points at another section', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#95"')), /belongs to oracle section/],
+  ['canonical id not in the oracle', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#nope"')), /not an id/],
+  ['wrong commit sha', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<p data-commit>)\w{7}/, '$1abcdef0')), /short SHA/],
+  ['wrong commit date', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace('2026-12-03', '2026-01-01')), /commit date/],
+];
+
+let n = 0;
+for (const [label, checker, fn, expect] of mutations) {
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(dist, d, { recursive: true });
+  fn(d);
+  const r = run(`${checker}.mjs`, env(d));
+  must(`${checker} catches: ${label}`, r.status === 1 && expect.test(r.out), `(status ${r.status}) ${r.out.slice(-500)}`);
+}
+
+const repo = path.join(tmp, 'repo');
+fs.mkdirSync(repo);
+const genv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+const g = (...a) => execFileSync('git', ['-C', repo, ...a], { env: genv, encoding: 'utf8', stdio: 'pipe' }).trim();
+g('init', '-q');
+const secs = [{ id: 'a', words: 10 }, { id: 'b', words: 20 }];
+const save = (m) => { fs.writeFileSync(path.join(repo, 'sections.json'), JSON.stringify(secs)); g('add', '.'); g('commit', '-q', '-m', m); };
+save('one');
+secs[1].words = 25; secs.push({ id: 'c', words: 5 }); save('two');
+secs.shift(); save('three');
+const compiler = path.join(tmp, 'compile.mjs');
+fs.writeFileSync(compiler, `import fs from 'node:fs';import {execFileSync} from 'node:child_process';
+const up=process.env.UPSTREAM_DIR;const s=JSON.parse(fs.readFileSync(up+'/sections.json','utf8'));
+const sha=execFileSync('git',['-C',up,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+if(process.env.FAIL)process.exit(3);
+const vols=Array.from({length:process.env.VOLS?+process.env.VOLS:9},(_,i)=>({number:i+1,title:'v',items:i?[]:s.map(x=>({id:x.id,aliasIds:[],title:x.id,isContainer:false,wordCount:x.words,status:'ok',children:[]}))}));
+fs.mkdirSync(process.env.OUT_DIR,{recursive:true});
+fs.writeFileSync(process.env.OUT_DIR+'/book.json',JSON.stringify({upstream:{commitSha:sha,commitShortSha:sha.slice(0,7),commitDate:'x'},volumes:vols}));`);
+const cur = path.join(tmp, 'cur');
+spawnSync(process.execPath, [compiler], { env: { ...process.env, UPSTREAM_DIR: repo, OUT_DIR: cur } });
+const oenv = { UPSTREAM_DIR: repo, COMPILE_SCRIPT: compiler, CURRENT_BOOK: path.join(cur, 'book.json') };
+let r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env: { ...process.env, ...oenv }, encoding: 'utf8' });
+const o1 = r.stdout + r.stderr;
+must('older reports added, removed and changed', r.status === 0 && /added 1\n\s+c/.test(o1) && /removed 1\n\s+a/.test(o1) && /word count changed 1\n\s+b/.test(o1), o1);
+must('older leaves no worktree behind', g('worktree', 'list').split('\n').length === 1);
+r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env: { ...process.env, ...oenv, FAIL: '1' }, encoding: 'utf8' });
+must('older fails when the compiler fails', r.status === 1 && /exited 3/.test(r.stdout));
+r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env: { ...process.env, ...oenv, VOLS: '8' }, encoding: 'utf8' });
+must('older fails on 8 volumes', r.status === 1 && /8 volumes/.test(r.stdout));
+r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~40'], { env: { ...process.env, ...oenv }, encoding: 'utf8' });
+must('older fails on an unknown commit', r.status === 1 && /cannot resolve/.test(r.stdout));
+
+if (full) {
+  const fd = path.join(tmp, 'fulldist');
+  buildFakeDist(upstream, fd);
+  for (const c of ['text', 'links', 'notice']) {
+    const x = run(`${c}.mjs`, { UPSTREAM_DIR: upstream, DIST_DIR: fd });
+    must(`full oracle baseline ${c} passes`, x.status === 0, '\n' + x.out.slice(-800));
+  }
+}
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(bad ? `SELF-TEST FAIL: ${bad} problem(s)` : 'SELF-TEST PASS');
+process.exit(bad ? 1 : 0);

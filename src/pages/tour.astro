@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import Row from '../components/Row.astro';
+import { book, bySection, duration } from '../lib/book.js';
+---
+<Base title="Guided tour" canonical={`${book.upstream.canonicalUrl}#qq`}>
+  <div class="list">
+    <h1>Guided tour</h1>
+    <p class="lede">The author’s own selection and order. The original wording is in the <a href="/start/#qq">quick start guide</a>.</p>
+    {book.guidedTour.map((g, i) => (
+      <section class="tour" id={`q${i + 1}`}>
+        <h2>{g.question} <span class="min">{duration(g.totalMinutes)}</span></h2>
+        <ol class="rows">{g.sectionIds.map((id) => <Row s={bySection.get(id)} />)}</ol>
+      </section>
+    ))}
+  </div>
+</Base>

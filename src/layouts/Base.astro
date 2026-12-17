@@ -1,0 +1,62 @@
+---
+import '../styles/site.css';
+import { book, longDate } from '../lib/book.js';
+const { title, canonical = book.upstream.canonicalUrl, home = false, crumbs = [] } = Astro.props;
+const name = 'Meditation from Cold Start to Complete Mastery';
+const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title ? `${title} · ${name}` : name}</title>
+  <meta name="description" content="An unofficial, non-commercial reading copy of meditationbook.page.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href={canonical}>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/et-book-roman-line-figures.woff" as="font" type="font/woff" crossorigin>
+  <meta name="theme-color" content="#fffff8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161613" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the text</a>
+  <header class:list={['bar', { home }]}>
+    {!home && (
+      <nav aria-label="You are here">
+        <a href="/" aria-label={name}><span class="long">{name}</span><span class="short">Library</span></a>
+        {crumbs.map((c) => <><span aria-hidden="true">/</span><a href={c.href}>{c.title}</a></>)}
+      </nav>
+    )}
+    <div class="tools">
+      <slot name="tools" />
+      <button type="button" data-open="search">Search<kbd>/</kbd></button>
+      <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
+    </div>
+  </header>
+  <main id="main"><slot /></main>
+  <footer class="notice" data-notice>
+    <p>This is an unofficial, non-commercial reading copy. The original is <a data-canonical href={canonical}>meditationbook.page</a>, and it can be newer than this page.
+    Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
+    All rights in the text belong to “meditationstuff” and collaborators.</p>
+  </footer>
+
+  <dialog id="search" aria-label="Search the book">
+    <input type="search" placeholder="Search the book" autocomplete="off" spellcheck="false" aria-label="Search the book">
+    <ol class="hits"></ol>
+    <p class="none" hidden>Nothing found.</p>
+  </dialog>
+
+  <dialog id="progress" aria-labelledby="progress-title">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2 id="progress-title">Move your ticks to another device</h2>
+    <p>Your ticks are saved in this browser only. Copy the code here, then paste it on the other device.</p>
+    <p class="row-of-buttons"><button type="button" data-copy>Copy the code</button><button type="button" data-download>Save as a file</button></p>
+    <label>Paste a code here<textarea rows="3" spellcheck="false" data-paste></textarea></label>
+    <p class="row-of-buttons"><button type="button" data-import>Add these ticks</button><span role="status" data-said></span></p>
+  </dialog>
+
+  <aside id="card" hidden></aside>
+  <script>import '../scripts/app.js';</script>
+</body>
+</html>

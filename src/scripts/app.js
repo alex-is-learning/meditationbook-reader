@@ -1,0 +1,298 @@
+const KEY = 'mfcstcm_read_v1';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+// ---------- read state ----------
+
+const load = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+};
+const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); paint(); };
+const toggle = (id) => {
+  const state = load();
+  if (state[id]) delete state[id];
+  else state[id] = { readAt: new Date().toISOString() };
+  save(state);
+};
+
+function paint() {
+  const state = load();
+  for (const el of $$('[data-id]')) {
+    const on = !!state[el.dataset.id];
+    el.classList.toggle('is-read', on);
+    $('.tick', el)?.setAttribute('aria-pressed', on);
+  }
+  for (const b of $$('[data-mark]')) {
+    const on = !!state[b.dataset.mark];
+    b.setAttribute('aria-pressed', on);
+    b.textContent = on ? '✓ Read' : 'Mark as read';
+  }
+  for (const el of $$('[data-read-total]')) el.textContent = Object.keys(state).length;
+  for (const vol of $$('.vol')) {
+    const n = $$('.strip .is-read', vol).length;
+    vol.classList.toggle('begun', n > 0);
+    countInto($('.count', vol), n);
+  }
+  for (const el of $$('[data-count]')) countInto(el, el.dataset.count.split(' ').filter((id) => state[id]).length);
+  filterRows();
+}
+function countInto(el, n) {
+  el.dataset.plain ??= el.textContent;
+  el.textContent = n ? `${n} of ${el.dataset.total} read` : el.dataset.plain;
+}
+
+document.addEventListener('click', (e) => {
+  const tick = e.target.closest('.tick');
+  if (tick) toggle(tick.closest('[data-id]').dataset.id);
+  const mark = e.target.closest('[data-mark]');
+  if (mark) toggle(mark.dataset.mark);
+});
+addEventListener('storage', (e) => { if (e.key === KEY) paint(); });
+addEventListener('pageshow', (e) => { if (e.persisted) paint(); });
+
+// ---------- radio groups, lens, filters ----------
+
+function choose(button) {
+  for (const b of $$('[role=radio]', button.closest('[role=radiogroup]'))) {
+    b.setAttribute('aria-checked', b === button);
+    b.tabIndex = b === button ? 0 : -1;
+  }
+  if (button.dataset.lens) {
+    $('.library').dataset.lensNow = button.dataset.lens;
+    $('.lens-note').innerHTML = '';
+    if (button.dataset.note) $('.lens-note').append(button.dataset.note);
+    if (button.dataset.lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
+  }
+  filterRows();
+}
+for (const group of $$('[role=radiogroup]')) {
+  const radios = $$('[role=radio]', group);
+  radios.forEach((b, i) => { b.tabIndex = i ? -1 : 0; });
+  group.addEventListener('click', (e) => { const b = e.target.closest('[role=radio]'); if (b) choose(b); });
+  group.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const i = radios.indexOf(document.activeElement);
+    if (!step || i < 0) return;
+    e.preventDefault();
+    const b = radios[(i + step + radios.length) % radios.length];
+    b.focus();
+    choose(b);
+  });
+}
+for (const box of $$('[data-hide]')) box.addEventListener('change', filterRows);
+
+function filterRows() {
+  const len = $('[data-len][aria-checked=true]');
+  if (!len) return;
+  const [lo, hi] = len.dataset.len.split(',').map(Number);
+  const hide = Object.fromEntries($$('[data-hide]').map((b) => [b.dataset.hide, b.checked]));
+  const list = $('.rows');
+  for (const r of $$('.row', list)) {
+    const m = +r.dataset.min;
+    r.hidden = m < lo || m >= hi || (hide.unfinished && !r.classList.contains('done')) || (hide.read && r.classList.contains('is-read'));
+  }
+  for (const g of $$('.group', list)) g.hidden = !$('.row:not([hidden])', g);
+  $('.empty').hidden = !!$('.row:not([hidden])', list);
+}
+
+// ---------- small practices ----------
+
+const box = $('[data-filter]');
+if (box) {
+  const subs = $$('.sub').map((el) => ({ el, text: el.textContent.toLowerCase(), name: $('h2', el).textContent.toLowerCase() }));
+  const apply = () => {
+    const terms = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const s of subs) {
+      const on = terms.every((t) => s.text.includes(t));
+      s.el.hidden = !on;
+      n += on;
+    }
+    box.parentElement.querySelector('[role=status]').textContent = terms.length ? `${n} of ${subs.length}` : '';
+  };
+  let timer;
+  box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 80); });
+  addEventListener('hashchange', () => { if (box.value) { box.value = ''; apply(); document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } });
+}
+
+// ---------- preview card ----------
+
+const card = $('#card');
+let showTimer, hideTimer, previews, owner;
+const previewData = () => (previews ??= fetch($('[data-previews]').dataset.previews).then((r) => r.json()).catch(() => ({})));
+
+async function cardFor(a) {
+  if (a.dataset.card) return JSON.parse(a.dataset.card);
+  const p = (await previewData())[a.dataset.preview];
+  if (!p) return null;
+  const time = p.minutes ? `${p.minutes} min` : '';
+  return { title: p.title, meta: [p.place, time, p.status].filter(Boolean).join(', '), text: p.snippet };
+}
+async function show(a, touch) {
+  const data = await cardFor(a);
+  if (!data || owner !== a) return;
+  const part = (tag, text) => { if (!text) return; const el = document.createElement(tag); el.textContent = text; card.append(el); };
+  card.replaceChildren();
+  part('b', data.title); part('i', data.gloss); part('small', data.meta); part('p', data.text);
+  if (touch) { const go = document.createElement('a'); go.className = 'go'; go.href = a.href; go.textContent = 'Go there'; card.append(go); }
+  card.hidden = false;
+  const rects = [...a.getClientRects()];
+  const r = rects.at(-1) ?? a.getBoundingClientRect();
+  const left = Math.min(Math.max(12, r.left), innerWidth - card.offsetWidth - 12);
+  const below = r.bottom + 8 + card.offsetHeight < innerHeight;
+  card.style.left = `${left}px`;
+  card.style.top = `${below ? r.bottom + 8 : Math.max(8, rects[0].top - card.offsetHeight - 8)}px`;
+}
+const hideCard = () => { clearTimeout(showTimer); owner = null; card.hidden = true; };
+
+const linkOf = (t) => t.closest?.('a[data-preview], a[data-card]');
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  if (card.contains(e.target)) { clearTimeout(hideTimer); return; }
+  const a = linkOf(e.target);
+  if (!a || a === owner) { if (a) clearTimeout(hideTimer); return; }
+  clearTimeout(showTimer); clearTimeout(hideTimer);
+  owner = a;
+  showTimer = setTimeout(() => show(a), a.dataset.card ? 40 : 220);
+});
+document.addEventListener('pointerout', (e) => {
+  if (e.pointerType !== 'mouse' || !owner) return;
+  if (linkOf(e.target) || card.contains(e.target)) { clearTimeout(hideTimer); hideTimer = setTimeout(hideCard, 160); }
+});
+document.addEventListener('focusin', (e) => {
+  const a = linkOf(e.target);
+  if (a?.dataset.preview && a.matches(':focus-visible')) { owner = a; show(a); } else if (owner && !card.contains(e.target)) hideCard();
+});
+let lastPointer = 'mouse';
+document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-preview]');
+  if (a && lastPointer === 'touch' && owner !== a) { e.preventDefault(); owner = a; show(a, true); return; }
+  if (!card.contains(e.target)) hideCard();
+});
+addEventListener('scroll', () => { if (!card.hidden) hideCard(); }, { passive: true });
+
+// ---------- dialogs ----------
+
+const search = $('#search');
+const progress = $('#progress');
+for (const b of $$('[data-open]')) b.addEventListener('click', () => open(b.dataset.open));
+for (const d of [search, progress]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+function open(name) {
+  hideCard();
+  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; progress.showModal(); }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hideCard();
+  const typing = e.target.matches?.('input, textarea');
+  if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || (e.key === 'k' && (e.metaKey || e.ctrlKey))) {
+    if ($('dialog[open]')) return;
+    e.preventDefault();
+    open('search');
+  }
+});
+
+let pagefind;
+const engine = () => (pagefind ??= import(/* @vite-ignore */ new URL('/pagefind/pagefind.js', location.origin).href).then(async (p) => { await p.options({ excerptLength: 18 }); await p.init(); return p; }));
+let titles;
+const titleList = () => (titles ??= fetch('/titles.json').then((r) => r.json()));
+const plain = (t) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+async function byTitle(q) {
+  const want = plain(q);
+  if (!want) return [];
+  const terms = want.split(' ');
+  return (await titleList())
+    .map(([title, place, url, gloss], i) => {
+      const t = plain(title);
+      const all = ` ${t} ${plain(gloss)}`;
+      const rank = t === want || t.startsWith(`${want} `) ? 0 : t.startsWith(want) ? 1 : terms.every((w) => all.includes(` ${w}`)) ? 2 : 9;
+      return { title, place, url, gloss, rank, i };
+    })
+    .filter((x) => x.rank < 9)
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .slice(0, 6);
+}
+async function byText(q) {
+  const p = await engine();
+  const found = await p.search(q);
+  const data = await Promise.all(found.results.slice(0, 10).map((r) => r.data()));
+  return data.flatMap((d) => d.url.includes('/appendix-2-')
+    ? d.sub_results.filter((s) => s.url.includes('#')).slice(0, 3).map((s) => ({ title: s.title, place: 'Small practice', url: s.url, excerpt: s.excerpt }))
+    : [{ title: d.meta.title, place: d.meta.place ?? 'Front matter', url: d.url, excerpt: d.excerpt }]);
+}
+
+function hit(x) {
+  const li = document.createElement('li');
+  const a = document.createElement('a');
+  a.href = x.url;
+  a.append(x.title.replace(/:$/, ''));
+  if (x.gloss) { const i = document.createElement('i'); i.className = 'gloss'; i.textContent = x.gloss; a.append(i); }
+  const small = document.createElement('small');
+  small.textContent = x.place;
+  a.append(small);
+  if (x.excerpt) { const e = document.createElement('p'); e.innerHTML = x.excerpt; a.append(e); }
+  li.append(a);
+  return li;
+}
+
+const hits = $('.hits');
+let run = 0;
+async function find(q) {
+  const mine = ++run;
+  if (!q.trim()) { hits.replaceChildren(); $('.none').hidden = true; return; }
+  const named = await byTitle(q);
+  if (mine !== run) return;
+  hits.replaceChildren(...named.map(hit));
+  const seen = new Set(named.map((x) => x.url));
+  const text = (await byText(q)).filter((x) => !seen.has(x.url));
+  if (mine !== run) return;
+  hits.append(...text.map(hit));
+  $('.none').hidden = hits.children.length > 0;
+  search.dataset.done = q;
+}
+let typing;
+$('input', search).addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(() => find(e.target.value), 60); });
+search.addEventListener('keydown', (e) => {
+  const links = $$('a', hits);
+  const i = links.findIndex((a) => a.classList.contains('on'));
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step && links.length) {
+    e.preventDefault();
+    const j = Math.min(Math.max(i + step, 0), links.length - 1);
+    links.forEach((a, n) => a.classList.toggle('on', n === j));
+    links[j].scrollIntoView({ block: 'nearest' });
+  }
+  if (e.key === 'Enter') { const a = links[i] ?? links[0]; if (a) { e.preventDefault(); a.click(); search.close(); } }
+});
+hits.addEventListener('click', () => search.close());
+
+const say = (t) => { $('[data-said]').textContent = t; };
+$('[data-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(JSON.stringify(load())); say('Copied.'); });
+$('[data-download]').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
+  a.download = 'meditationbook-ticks.json';
+  a.click();
+});
+$('[data-import]').addEventListener('click', () => {
+  let given;
+  try { given = JSON.parse($('[data-paste]').value); } catch { given = null; }
+  const good = given && typeof given === 'object' && !Array.isArray(given) && Object.entries(given).filter(([, v]) => v && typeof v.readAt === 'string');
+  if (!good?.length) { say('That isn’t a code from this site.'); return; }
+  save({ ...load(), ...Object.fromEntries(good.map(([id, v]) => [id, { readAt: v.readAt }])) });
+  $('[data-paste]').value = '';
+  say(`Added ${good.length} ${good.length === 1 ? 'tick' : 'ticks'}.`);
+});
+
+// ---------- old links: /#slug from meditationbook.page, or a section that moved ----------
+
+const wanted = $('[data-lost]') ? location.pathname.split('/').filter(Boolean).at(-1) : location.pathname === '/' ? decodeURIComponent(location.hash.slice(1)) : '';
+if (wanted && !document.getElementById(wanted)) {
+  fetch('/anchors.json').then((r) => r.json()).then((map) => { if (Object.hasOwn(map, wanted)) location.replace(map[wanted]); });
+}
+
+paint();

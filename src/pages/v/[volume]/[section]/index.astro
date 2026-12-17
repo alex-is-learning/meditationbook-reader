@@ -1,0 +1,46 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import { book, inOrder, bySection, volumeOf, timeOf as time } from '../../../../lib/book.js';
+export const getStaticPaths = () => inOrder.map((s) => ({ params: { volume: String(s.volume), section: s.id }, props: { s } }));
+const { s } = Astro.props;
+const v = volumeOf(s.volume);
+const i = inOrder.indexOf(s);
+const [prev, next] = [inOrder[i - 1], inOrder[i + 1]];
+const parent = s.parentId && bySection.get(s.parentId);
+const crumbs = [{ href: `/v/${v.number}/`, title: `${v.number || ''} ${v.title}`.trim() }];
+if (parent) crumbs.push({ href: parent.route, title: parent.title });
+const directory = s.subItems.length > 100;
+const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
+---
+<Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs}>
+  <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
+  <article class:list={['page', { directory }]} data-pagefind-body data-previews={`${s.route}previews.json`}>
+    <h1 data-book set:html={s.headingHtml} />
+    <p class="lede" data-pagefind-ignore>
+      <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
+      {s.gloss && <><i>{s.gloss}</i><br></>}{time(s)}{s.status !== 'standard' && `, ${s.status}`}. <a href={s.canonicalUrl}>Original</a>
+    </p>
+    {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
+      <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>
+    )}
+    {s.html.trim() && <div class="prose" data-book set:html={s.html} />}
+    {directory && <p class="filter" data-pagefind-ignore><input type="search" data-filter placeholder={`Filter ${s.subItems.length} practices`} aria-label="Filter the practices"><span role="status"></span></p>}
+    {s.subItems.map((x) => (
+      <section class="sub">
+        <h2 data-book id={x.headingHtml.includes(` id="${x.id}"`) ? x.id : undefined} set:html={x.headingHtml.replace(` id="${x.id}"`, '')} />
+        {x.html.trim() && <div class="prose" data-book set:html={x.html} />}
+      </section>
+    ))}
+  </article>
+  <nav class="end" aria-label="After this section">
+    <button class="mark big" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
+    {next && <a class="next" href={next.route}><span>Next</span><b>{next.title}</b>{next.gloss && <i>{next.gloss}</i>}<span>{time(next)}</span></a>}
+    {prev && <a class="prev" href={prev.route}><span>Previous</span>{prev.title}</a>}
+    {s.referencedBy.length > 0 && (
+      <details class="refs">
+        <summary>Linked from {s.referencedBy.length} {s.referencedBy.length === 1 ? 'section' : 'sections'}</summary>
+        <ul>{s.referencedBy.map((id) => bySection.get(id)).filter(Boolean).map((r) => <li><a href={r.route}>{r.title}</a></li>)}</ul>
+      </details>
+    )}
+  </nav>
+</Base>

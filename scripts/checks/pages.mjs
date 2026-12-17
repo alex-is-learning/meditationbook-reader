@@ -1,0 +1,142 @@
+import { createServer } from 'node:http';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const DIST = process.env.DIST_DIR ?? 'dist';
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.wasm': 'application/wasm' };
+
+const server = createServer((req, res) => {
+  let f = join(DIST, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+  const found = existsSync(f);
+  res.writeHead(found ? 200 : 404, { 'content-type': types[extname(found ? f : '404.html')] ?? 'application/octet-stream' });
+  res.end(readFileSync(found ? f : join(DIST, '404.html')));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+let bad = 0;
+const ok = (name, pass, detail = '') => { if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : `  (${detail})`}`); };
+const front = async (p) => { await p.bringToFront(); return p; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: process.env.CI ? ['--no-sandbox'] : [] });
+const errors = [];
+async function open(path, { w = 1409, h = 749, touch = false, context = browser } = {}) {
+  const p = await context.newPage();
+  await p.setViewport({ width: w, height: h, isMobile: touch, hasTouch: touch });
+  p.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
+  if (path) await p.goto(base + path, { waitUntil: 'load' });
+  return p;
+}
+
+const routes = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('index.html')).map((f) => '/' + f.slice(0, -10));
+for (const [w, h, touch] of [[390, 844, true], [1409, 749, false]]) {
+  const wide = [];
+  const p = await open(null, { w, h, touch });
+  for (const r of routes) {
+    await p.goto(base + r, { waitUntil: 'domcontentloaded' });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (over > 0) wide.push(`${r} +${over}`);
+  }
+  ok(`no sideways scroll at ${w} px on ${routes.length} pages`, !wide.length, wide.slice(0, 5).join(', '));
+  await p.close();
+}
+
+const ctx = await browser.createBrowserContext();
+const home = await open('/', { context: ctx });
+const last = await home.$$eval('.vol', (v) => ({ n: v.length, bottom: Math.round(Math.max(...v.map((x) => x.getBoundingClientRect().bottom))) }));
+ok('nine volumes are visible at 1409 x 749 without a scroll', last.n >= 9 && last.bottom <= 749, `${last.n} rows, last ends at ${last.bottom}`);
+
+const vol = await open('/v/4/', { context: ctx });
+await (await front(vol)).click('[data-id="p3"] .tick');
+ok('a tick on a volume page is saved under mfcstcm_read_v1', await vol.evaluate(() => !!JSON.parse(localStorage.mfcstcm_read_v1).p3?.readAt));
+await wait(50);
+ok('the open home page follows the tick', await home.evaluate(() => document.querySelector('.strip [data-id="p3"]').classList.contains('is-read') && document.querySelector('[data-vol="4"] .count').textContent.startsWith('1 of')));
+const sec = await open('/v/4/p3/', { context: ctx });
+ok('the section page shows the tick', await sec.$eval('.mark.big', (b) => b.getAttribute('aria-pressed') === 'true'));
+await (await front(sec)).click('.mark.big');
+ok('a second click removes it', await sec.evaluate(() => !JSON.parse(localStorage.mfcstcm_read_v1).p3));
+
+for (const lens of ['tour', 'done', 'all']) await (await front(home)).click(`[data-lens=${lens}]`);
+await (await front(home)).click('[data-lens=tour]');
+await wait(250);
+ok('the guided tour lens fades the other sections', await home.evaluate(() => { const o = (s) => +getComputedStyle(document.querySelector(s)).opacity; return o('.strip a[data-tour]') === 1 && o('.strip a:not([data-tour])') < 0.5; }));
+const orderBefore = await home.$$eval('.strip a', (a) => a.map((x) => x.dataset.id).join());
+await (await front(home)).click('[data-lens=all]');
+ok('a lens does not change the order', orderBefore === await home.$$eval('.strip a', (a) => a.map((x) => x.dataset.id).join()));
+
+const v5 = await open('/v/5/', { context: ctx });
+const shown = () => v5.$$eval('.row:not([hidden])', (r) => r.length);
+const all = await shown();
+await (await front(v5)).click('[data-len="15,9999"]');
+const long = await shown();
+await (await front(v5)).click('[data-len="0,9999"]');
+await (await front(v5)).click('[data-hide=unfinished]');
+const finished = await shown();
+ok('volume 5 filters by length and by drafts', long > 0 && long < 30 && finished > long && finished < all, `${all} all, ${long} long, ${finished} finished`);
+
+const p2 = await open('/v/4/p2/', { context: ctx });
+await (await front(p2)).hover('.prose a[data-preview]');
+await (await front(p2)).waitForSelector('#card:not([hidden])', { timeout: 2000 });
+const card = await p2.$eval('#card', (c) => ({ title: c.querySelector('b').textContent, small: c.querySelector('small').textContent, text: c.querySelector('p').textContent.length }));
+ok('a pointer on a link opens the preview card', card.title.length > 2 && /min/.test(card.small) && card.text > 60, `${card.title}; ${card.small}`);
+
+const phone = await open('/v/4/p2/', { w: 390, h: 844, touch: true, context: ctx });
+await (await front(phone)).tap('.prose a[data-preview]');
+await (await front(phone)).waitForSelector('#card:not([hidden]) .go', { timeout: 2000 });
+ok('a first tap on a phone opens the card and stays on the page', phone.url().endsWith('/v/4/p2/'));
+await Promise.all([phone.waitForNavigation(), (await front(phone)).tap('#card .go')]);
+ok('"Go there" opens the section', !phone.url().endsWith('/v/4/p2/'), phone.url().replace(base, ''));
+
+await (await front(p2)).keyboard.press('/');
+await (await front(p2)).waitForSelector('#search[open]');
+await (await front(p2)).type('#search input', 'somatization');
+await (await front(p2)).waitForFunction(() => document.querySelector('#search').dataset.done === 'somatization', { timeout: 5000 });
+ok('"/" opens search and it finds sections', (await p2.$$('.hits li')).length > 2);
+const times = await p2.evaluate(async () => {
+  const p = await import('/pagefind/pagefind.js');
+  const out = [];
+  for (const q of ['jhana', 'undo', 'layering', 'muscle tension', 'do less', 'grace']) { const t = performance.now(); const r = await p.search(q); await Promise.all(r.results.slice(0, 8).map((x) => x.data())); out.push(Math.round(performance.now() - t)); }
+  return out;
+});
+ok('search answers in under 100 ms', Math.max(...times) < 100, `${times.join(', ')} ms`);
+for (const [q, first] of [['do less', '/v/9/appendix-2-preliminary-auxiliary-practices-full/#do-less'], ['p2', '/v/4/p2/'], ['p3 ', '/v/4/p3/'], ['perfect day', '/v/4/p9/'], ['kundalini', '/v/5/kundalini/']]) {
+  await p2.$eval('#search input', (i, v) => { i.value = v; i.dispatchEvent(new Event('input')); }, q);
+  await (await front(p2)).waitForFunction((v) => document.querySelector('#search').dataset.done === v, { timeout: 5000 }, q);
+  const got = await p2.$eval('.hits a', (a) => a.pathname + a.hash);
+  ok(`a search for "${q}" puts its own section first`, got === first, got);
+}
+const aux = await open('/v/9/appendix-2-preliminary-auxiliary-practices-full/', { context: ctx });
+const ms = await aux.evaluate(async () => { const b = document.querySelector('[data-filter]'); b.value = 'breath'; const t = performance.now(); b.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 90)); await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); });
+const left = await aux.$$eval('.sub:not([hidden])', (s) => s.length);
+ok('the 959 small practices filter by word', left > 3 && left < 60, `${left} left after ${ms} ms, 80 of them the typing pause`);
+
+await (await front(vol)).click('[data-id="p4"] .tick');
+await (await front(vol)).click('[data-id="p5"] .tick');
+const code = await vol.evaluate(() => localStorage.mfcstcm_read_v1);
+const other = await browser.createBrowserContext();
+const laptop = await open('/', { context: other });
+await (await front(laptop)).click('[data-open=progress]');
+await laptop.$eval('[data-paste]', (t, c) => { t.value = c; }, code);
+await (await front(laptop)).click('[data-import]');
+ok('ticks move to a second browser by code', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code) && (await laptop.$eval('[data-said]', (s) => s.textContent)) === 'Added 2 ticks.');
+await laptop.$eval('[data-paste]', (t) => { t.value = 'rubbish'; });
+await (await front(laptop)).click('[data-import]');
+ok('a wrong code changes nothing', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code));
+
+for (const [from, to] of [['/#95', '/v/4/preliminary-auxiliary-practices/'], ['/#do-less', '/v/9/appendix-2-preliminary-auxiliary-practices-full/'], ['/v/3/p2/', '/v/4/p2/']]) {
+  const p = await open(from, { context: ctx });
+  await p.waitForFunction((t) => location.pathname === t, { timeout: 3000 }, to).catch(() => {});
+  ok(`old address ${from} reaches its section`, new URL(p.url()).pathname === to);
+  await p.close();
+}
+
+ok('no script errors', !errors.length, errors.slice(0, 5).join(' | '));
+await browser.close();
+server.close();
+console.log(bad ? `${bad} failed` : 'ALL PASS');
+process.exit(bad ? 1 : 0);

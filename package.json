@@ -1,0 +1,31 @@
+{
+  "name": "meditationbook-reader",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "fetch": "node scripts/fetch-upstream.mjs",
+    "compile": "node scripts/compile-book.mjs",
+    "dev": "npm run fetch && npm run compile && astro dev",
+    "build": "npm run fetch && npm run compile && astro build && pagefind --site dist",
+    "check:text": "node scripts/checks/text.mjs",
+    "check:links": "node scripts/checks/links.mjs",
+    "check:notice": "node scripts/checks/notice.mjs",
+    "check:older": "node scripts/checks/older.mjs",
+    "check:pages": "node scripts/checks/pages.mjs",
+    "check": "npm run check:text && npm run check:links && npm run check:notice"
+  },
+  "dependencies": {
+    "astro": "^7.5.2",
+    "cheerio": "^1.2.0",
+    "linkify-it": "^6.1.2",
+    "markdown-it": "^15.1.0",
+    "pagefind": "^1.6.0"
+  },
+  "devDependencies": {
+    "parse5": "^8.1.1",
+    "puppeteer-core": "^26.3.0"
+  }
+}

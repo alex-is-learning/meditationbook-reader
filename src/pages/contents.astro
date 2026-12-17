@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+import { book } from '../lib/book.js';
+---
+<Base title="Full table of contents" canonical={`${book.upstream.canonicalUrl}#full-table-of-contents`}>
+  <article class="page toc">
+    <h1 data-book set:html={book.contents.headingHtml} />
+    <div class="prose" data-book set:html={book.contents.html} />
+  </article>
+</Base>

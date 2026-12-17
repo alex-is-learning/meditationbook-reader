@@ -1,0 +1,41 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Tree from '../../../components/Tree.astro';
+import { book, duration, readable } from '../../../lib/book.js';
+export const getStaticPaths = () => book.volumes.map((v) => ({ params: { volume: String(v.number) }, props: { v } }));
+const { v } = Astro.props;
+const list = readable(v.items);
+const groups = (nodes, d = 0) => nodes.flatMap((n) => (n.isContainer && d < 2 ? [{ n, d }, ...groups(n.children, d + 1)] : []));
+const jumps = groups(v.items);
+const i = book.volumes.indexOf(v);
+const next = book.volumes[i + 1];
+---
+<Base title={`${v.number}. ${v.title}`} canonical={v.canonicalUrl}>
+  <div class:list={['list', { wide: jumps.length > 1 }]}>
+    <div class="head">
+      {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
+      <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a></p>
+      {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={v.introHtml.html} />}
+      {list.length > 12 && (
+        <div class="filters">
+          <div role="radiogroup" aria-label="Length">
+            <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
+            <button type="button" role="radio" aria-checked="false" data-len="0,3">Under 3 min</button>
+            <button type="button" role="radio" aria-checked="false" data-len="3,15">3 to 15</button>
+            <button type="button" role="radio" aria-checked="false" data-len="15,9999">Over 15</button>
+          </div>
+          <label><input type="checkbox" data-hide="unfinished">Hide drafts and stubs</label>
+          <label><input type="checkbox" data-hide="read">Hide what I’ve read</label>
+        </div>
+      )}
+    </div>
+    <ol class="rows"><Tree nodes={v.items} /></ol>
+    <p class="empty" hidden>Nothing matches. Change the filters above.</p>
+    {jumps.length > 1 && (
+      <nav class="jumps" aria-label="Groups in this volume">
+        {jumps.map(({ n, d }) => <a href={`#${n.id}`} style={`--d:${d}`}>{n.title}</a>)}
+      </nav>
+    )}
+    {next && <p class="after"><a href={`/v/${next.number}/`}>Volume {next.number}: {next.title}</a></p>}
+  </div>
+</Base>

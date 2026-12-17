@@ -1,0 +1,11 @@
+[
+  { "number": 1, "shelf": "core", "anchorId": "preliminary-and-introductory-things" },
+  { "number": 2, "shelf": "core", "anchorId": "opinionated-telic-soteriological-things" },
+  { "number": 3, "shelf": "core", "anchorId": "practice-preliminaries" },
+  { "number": 4, "shelf": "core", "anchorId": "practice" },
+  { "number": 5, "shelf": "reference", "anchorId": "lists-and-more" },
+  { "number": 6, "shelf": "reference", "anchorId": "neuroscience-speculative-snapshots" },
+  { "number": 7, "shelf": "reference", "anchorId": "teaching-and-learning-and-creating-and-relating-med" },
+  { "number": 8, "shelf": "reference", "anchorId": "bibliography-incomplete" },
+  { "number": 9, "shelf": "reference", "anchorId": "appendix-*", "title": "appendixes" }
+]
