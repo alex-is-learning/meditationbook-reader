@@ -36,7 +36,7 @@ button { cursor: pointer; }
 
 /* bar */
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 24px; padding: 8px 28px; background: var(--bg); border-bottom: 1px solid var(--rule); font: 13px/1.4 var(--sans); }
-.bar nav { display: flex; gap: 8px; min-width: 0; flex: 1; color: var(--mute); white-space: nowrap; }
+.bar nav { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; color: var(--mute); white-space: nowrap; }
 .bar nav a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; min-width: 3em; } .bar nav a:last-child { color: var(--ink); } .bar nav a:hover { color: var(--link); }
 .bar nav a:first-child { flex: 0 1 auto; } .short { display: none; }
 .tools { display: flex; gap: 8px; margin-left: auto; flex: none; }
