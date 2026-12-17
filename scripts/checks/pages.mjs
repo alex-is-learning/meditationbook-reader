@@ -110,6 +110,21 @@ for (const [q, first] of [['do less', '/v/9/appendix-2-preliminary-auxiliary-pra
   const got = await p2.$eval('.hits a', (a) => a.pathname + a.hash);
   ok(`a search for "${q}" puts its own section first`, got === first, got);
 }
+await p2.$eval('#search input', (i) => { i.value = 'zzqxv'; i.dispatchEvent(new Event('input')); });
+await (await front(p2)).waitForFunction(() => document.querySelector('#search').dataset.done === 'zzqxv', { timeout: 5000 });
+ok('a nonsense word finds nothing and says so', await p2.evaluate(() => !document.querySelector('.hits a') && !document.querySelector('.none').hidden));
+await p2.focus('#search input');
+await p2.keyboard.press('Escape');
+ok('one Escape closes search', !(await p2.$('#search[open]')));
+
+const deep = await open('/v/9/appendix-2-preliminary-auxiliary-practices-full/#sense-now', { w: 390, h: 844, touch: true, context: ctx });
+await wait(300);
+ok('a direct link to a small practice is clear of the filter box', await deep.evaluate(() => document.getElementById('sense-now').getBoundingClientRect().top >= document.querySelector('.filter').getBoundingClientRect().bottom - 1));
+await deep.goto(`${base}/v/5/`);
+ok('the groups of volume 5 are near the top on a phone', await deep.$eval('.jumps a', (a) => a.getBoundingClientRect().top < 900));
+const small = await deep.$$eval('.tools button, .filters button, .filters label', (b) => b.filter((x) => x.getBoundingClientRect().height < 36).map((x) => x.textContent));
+ok('phone controls are at least 36 px high', !small.length, small.join(', '));
+
 const aux = await open('/v/9/appendix-2-preliminary-auxiliary-practices-full/', { context: ctx });
 const ms = await aux.evaluate(async () => { const b = document.querySelector('[data-filter]'); b.value = 'breath'; const t = performance.now(); b.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 90)); await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); });
 const left = await aux.$$eval('.sub:not([hidden])', (s) => s.length);

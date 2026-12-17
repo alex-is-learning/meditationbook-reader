@@ -7,6 +7,7 @@ const { v } = Astro.props;
 const list = readable(v.items);
 const groups = (nodes, d = 0) => nodes.flatMap((n) => (n.isContainer && d < 2 ? [{ n, d }, ...groups(n.children, d + 1)] : []));
 const jumps = groups(v.items);
+const glossed = list.some((s) => s.glossBy === 'collaborator');
 const i = book.volumes.indexOf(v);
 const next = book.volumes[i + 1];
 ---
@@ -16,6 +17,7 @@ const next = book.volumes[i + 1];
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
       <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a></p>
       {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={v.introHtml.html} />}
+      {glossed && <p class="lede">The grey words after p1 to p9 are example glosses by a collaborator (br). After the others, they are from the practice’s own first lines.</p>}
       {list.length > 12 && (
         <div class="filters">
           <div role="radiogroup" aria-label="Length">
@@ -26,16 +28,17 @@ const next = book.volumes[i + 1];
           </div>
           <label><input type="checkbox" data-hide="unfinished">Hide drafts and stubs</label>
           <label><input type="checkbox" data-hide="read">Hide what I’ve read</label>
+          <span class="left" role="status"></span>
         </div>
       )}
     </div>
-    <ol class="rows"><Tree nodes={v.items} /></ol>
-    <p class="empty" hidden>Nothing matches. Change the filters above.</p>
     {jumps.length > 1 && (
       <nav class="jumps" aria-label="Groups in this volume">
         {jumps.map(({ n, d }) => <a href={`#${n.id}`} style={`--d:${d}`}>{n.title}</a>)}
       </nav>
     )}
+    <ol class="rows"><Tree nodes={v.items} /></ol>
+    <p class="empty" hidden>Nothing matches. Change the filters above.</p>
     {next && <p class="after"><a href={`/v/${next.number}/`}>Volume {next.number}: {next.title}</a></p>}
   </div>
 </Base>

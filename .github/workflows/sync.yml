@@ -22,10 +22,14 @@ jobs:
       - uses: actions/checkout@v4
       - id: compare
         run: |
-          new=$(git ls-remote https://github.com/meditationstuff/protocol_1.git HEAD | cut -f1)
+          for try in 1 2 3; do
+            new=$(git ls-remote https://github.com/meditationstuff/protocol_1.git HEAD | cut -f1)
+            [ -n "$new" ] && break
+            sleep 30
+          done
           old=$(jq -r .commitSha upstream-state.json)
           echo "book $new, last built $old"
-          [ -n "$new" ] || exit 1
+          if [ -z "$new" ]; then echo "missing=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$new" != "$old" ] || [ "${{ inputs.force }}" = "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
         if: steps.compare.outputs.go
@@ -33,6 +37,7 @@ jobs:
       - id: build
         if: steps.compare.outputs.go
         continue-on-error: true
+        env: { SYNC: 1 }
         run: |
           set -o pipefail
           { npm ci && npm run build && npm run check; } 2>&1 | tee build.log
@@ -47,5 +52,5 @@ jobs:
           git commit -m "Book version $(jq -r .commitShortSha upstream-state.json)"
           git push
       - name: Keep one issue with what needs a person
-        if: steps.compare.outputs.go
-        run: node scripts/sync-issue.mjs "${{ steps.build.outcome }}"
+        if: steps.compare.outputs.go || steps.compare.outputs.missing
+        run: node scripts/sync-issue.mjs "${{ steps.compare.outputs.missing && 'missing' || steps.build.outcome }}"

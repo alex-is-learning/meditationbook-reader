@@ -49,8 +49,8 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
 
   <dialog id="progress" aria-labelledby="progress-title">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-    <h2 id="progress-title">Move your ticks to another device</h2>
-    <p>Your ticks are saved in this browser only. Copy the code here, then paste it on the other device.</p>
+    <h2 id="progress-title"><span data-read-total>0</span> of {book.stats.sectionCount} sections read</h2>
+    <p>Your ticks are saved in this browser only. To see them on another device, copy this code and paste it there.</p>
     <p class="row-of-buttons"><button type="button" data-copy>Copy the code</button><button type="button" data-download>Save as a file</button></p>
     <label>Paste a code here<textarea rows="3" spellcheck="false" data-paste></textarea></label>
     <p class="row-of-buttons"><button type="button" data-import>Add these ticks</button><span role="status" data-said></span></p>

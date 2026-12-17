@@ -7,7 +7,7 @@ const shelves = ['core', 'reference'].map((shelf) => {
   const words = volumes.reduce((n, v) => n + v.totalWords, 0);
   return { shelf, volumes, words, minutes: Math.round(words / 250) };
 });
-const heads = { core: 'The core', reference: 'Everything else' };
+const heads = { core: 'Main text', reference: 'Lists, essays and appendixes' };
 const tourIds = new Set(guidedTour.flatMap((g) => g.sectionIds));
 const all = book.volumes.flatMap((v) => readable(v.items));
 const count = (list) => `${list.length} sections, ${duration(Math.round(list.reduce((n, s) => n + s.wordCount, 0) / 250))}`;
@@ -37,12 +37,12 @@ const kind = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : '
 
     <section class="library" aria-label="Volumes">
       <div class="lens" role="radiogroup" aria-label="Highlight">
-        <button type="button" role="radio" aria-checked="true" data-lens="all">Everything</button>
+        <button type="button" role="radio" aria-checked="true" data-lens="all">All</button>
         <button type="button" role="radio" aria-checked="false" data-lens="tour" data-note={count([...tourIds].map((id) => all.find((s) => s.id === id)))}>Guided tour</button>
-        <button type="button" role="radio" aria-checked="false" data-lens="done" data-note={count(all.filter((s) => s.status === 'standard'))}>Finished writing</button>
-        <button type="button" role="radio" aria-checked="false" data-lens="unread">Not read yet</button>
+        <button type="button" role="radio" aria-checked="false" data-lens="done" data-note={count(all.filter((s) => s.status === 'standard'))}>No drafts or stubs</button>
+        <button type="button" role="radio" aria-checked="false" data-lens="unread">Unread</button>
         <span class="lens-note" role="status"></span>
-        <span class="key"><i class="k done"></i>finished <i class="k draft"></i>draft <i class="k filler"></i>stub <i class="k is-read"></i>read by you</span>
+        <span class="key"><i class="k draft"></i>draft <i class="k filler"></i>stub <i class="k is-read"></i>read by you</span>
       </div>
       {shelves.map((sh) => (
         <ol class:list={['shelf', sh.shelf]}>

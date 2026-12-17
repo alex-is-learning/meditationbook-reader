@@ -63,7 +63,8 @@ function choose(button) {
   if (button.dataset.lens) {
     $('.library').dataset.lensNow = button.dataset.lens;
     $('.lens-note').innerHTML = '';
-    if (button.dataset.note) $('.lens-note').append(button.dataset.note);
+    const note = button.dataset.lens === 'unread' ? `${$$('.strip a:not(.is-read)').length} sections` : button.dataset.note;
+    if (note) $('.lens-note').append(note);
     if (button.dataset.lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
   }
   filterRows();
@@ -90,12 +91,16 @@ function filterRows() {
   const [lo, hi] = len.dataset.len.split(',').map(Number);
   const hide = Object.fromEntries($$('[data-hide]').map((b) => [b.dataset.hide, b.checked]));
   const list = $('.rows');
-  for (const r of $$('.row', list)) {
+  const rows = $$('.row', list);
+  let n = 0;
+  for (const r of rows) {
     const m = +r.dataset.min;
     r.hidden = m < lo || m >= hi || (hide.unfinished && !r.classList.contains('done')) || (hide.read && r.classList.contains('is-read'));
+    n += !r.hidden;
   }
+  $('.left').textContent = n < rows.length ? `${n} of ${rows.length}` : '';
   for (const g of $$('.group', list)) g.hidden = !$('.row:not([hidden])', g);
-  $('.empty').hidden = !!$('.row:not([hidden])', list);
+  $('.empty').hidden = n > 0;
 }
 
 // ---------- small practices ----------
@@ -219,7 +224,10 @@ async function byTitle(q) {
 async function byText(q) {
   const p = await engine();
   const found = await p.search(q);
-  const data = await Promise.all(found.results.slice(0, 10).map((r) => r.data()));
+  // Pagefind answers nonsense with its nearest guess, so a hit must hold the start of each word.
+  const stems = plain(q).split(' ').map((t) => t.slice(0, Math.max(4, Math.ceil(t.length * 0.7))));
+  const holds = (text) => { const t = plain(text.replace(/https?:\S+/g, ' ')); return stems.every((w) => t.includes(w)); };
+  const data = (await Promise.all(found.results.slice(0, 10).map((r) => r.data()))).filter((d) => holds(`${d.meta.title} ${d.content}`));
   return data.flatMap((d) => d.url.includes('/appendix-2-')
     ? d.sub_results.filter((s) => s.url.includes('#')).slice(0, 3).map((s) => ({ title: s.title, place: 'Small practice', url: s.url, excerpt: s.excerpt }))
     : [{ title: d.meta.title, place: d.meta.place ?? 'Front matter', url: d.url, excerpt: d.excerpt }]);
@@ -257,16 +265,14 @@ async function find(q) {
 let typing;
 $('input', search).addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(() => find(e.target.value), 60); });
 search.addEventListener('keydown', (e) => {
-  const links = $$('a', hits);
-  const i = links.findIndex((a) => a.classList.contains('on'));
+  if (e.key === 'Escape') { e.preventDefault(); search.close(); return; }
+  const stops = [$('input', search), ...$$('a', hits)];
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (step && links.length) {
+  if (step) {
     e.preventDefault();
-    const j = Math.min(Math.max(i + step, 0), links.length - 1);
-    links.forEach((a, n) => a.classList.toggle('on', n === j));
-    links[j].scrollIntoView({ block: 'nearest' });
+    stops[Math.min(Math.max(stops.indexOf(document.activeElement) + step, 0), stops.length - 1)].focus();
   }
-  if (e.key === 'Enter') { const a = links[i] ?? links[0]; if (a) { e.preventDefault(); a.click(); search.close(); } }
+  if (e.key === 'Enter' && document.activeElement === stops[0] && stops[1]) { e.preventDefault(); stops[1].click(); }
 });
 hits.addEventListener('click', () => search.close());
 

@@ -28,7 +28,7 @@ md.normalizeLinkText = (t) => t;
 
 // Mark writes phrases such as <this other person>. A browser reads them as unknown tags and hides the words.
 const keepAngleWords = (s) =>
-  s.replace(/(?<!\\)<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, _s, tag) => (TAGS.has(tag.toLowerCase()) ? m : m.replace('<', '&lt;')));
+  s.replace(/(\\*)<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, slashes, _s, tag) => (slashes.length % 2 || TAGS.has(tag.toLowerCase()) ? m : m.replace('<', '&lt;')));
 
 const BOILERPLATE = [
   /^\s*\[<a href="#[^"]*">Go up to this (?:section's|appendix') line in the (?:Full|Appendix) Table of Contents<\/a>\]\[<a href="#qq">Go to the Partial Guided Tour \(in the Quick Start Guide\)<\/a>\]\s*$/,
@@ -44,11 +44,14 @@ const cleanTitle = (html) => squash(cheerio.load(md.renderInline(keepAngleWords(
 
 function render(lines) {
   const $ = cheerio.load(md.render(keepAngleWords(stripBoilerplate(lines).join('\n'))), null, false);
+  $('img').each((_, el) => { $(el).replaceWith($('<a>').attr('href', el.attribs.src ?? '').text(el.attribs.alt || 'image')); });
+  // Nothing outside the list reaches a page as markup. The reader sees its source as text.
+  for (let el; (el = $('*').toArray().find((e) => !TAGS.has(e.name)));) $(el).replaceWith($('<span>').text($.html(el)));
   $('*').each((_, el) => {
     for (const name of Object.keys(el.attribs)) {
       if (!['id', 'href', 'start', 'class'].includes(name)) $(el).removeAttr(name);
     }
-    if (/^[\w-]+$/.test(el.attribs.href ?? '')) el.attribs.href = `#${el.attribs.href}`;
+    if (/^[\w-]+$/.test(el.attribs.href ?? '')) { el.attribs.href = `#${el.attribs.href}`; el.attribs['data-bare'] = ''; }
     const href = el.attribs.href;
     if (href && !/^(https?:|mailto:|#)/i.test(href)) $(el).removeAttr('href');
   });
@@ -90,8 +93,19 @@ const [index, ...others] = files.map(slice);
 const chunkById = new Map();
 for (const c of index.chunks) for (const id of c.ids) if (!chunkById.has(id)) chunkById.set(id, c);
 
-const appendices = others.filter((f) => f.chunks.length && f.chunks[0].primaryId);
-for (const f of others) if (!appendices.includes(f) && f.file !== 'footer.md') warn('file', `${f.file} has no heading with an id, so it has no page.`);
+const appendices = others.filter((f) => f.file !== 'footer.md');
+for (const f of appendices) {
+  const name = f.file.replace(/\.md$/, '').replace(/[^\w-]+/g, '-');
+  if (!f.chunks.length) {
+    warn('file', `${f.file} has no heading. Its page has the name of the file.`);
+    f.chunks.push({ file: f.file, line: 1, ids: [name], primaryId: name, heading: `# ${name}`, body: f.lead });
+    f.lead = [];
+  } else if (!f.chunks[0].primaryId) {
+    warn('file', `The first heading of ${f.file} has no id. The name of the file is its address.`);
+    f.chunks[0].ids = [name];
+    f.chunks[0].primaryId = name;
+  }
+}
 const appendixById = new Map();
 for (const f of appendices) for (const id of f.chunks[0].ids) appendixById.set(id, f);
 
@@ -170,7 +184,7 @@ function makeSection(row, found, volume, parentId) {
     parentId,
     depth: row.depth,
     title: row.title,
-    gloss: glossOf(row.title, chunk.body),
+    ...glossOf(row.title, chunk.body),
     status: statusOf(row.title, wordCount, text),
     isDialogue: /dialogue/i.test(row.title),
     wordCount,
@@ -186,14 +200,14 @@ function makeSection(row, found, volume, parentId) {
 const glossList = new Map([...read('index.md').matchAll(/^\* (p\d+) - ([^\[\n].*)$/gm)].map((m) => [m[1], m[2].trim()]));
 function glossOf(title, body) {
   const name = title.match(/^p\d+\b/)?.[0];
-  if (!name) return null;
-  if (glossList.has(name)) return cleanTitle(glossList.get(name));
+  if (!name) return { gloss: null };
+  if (glossList.has(name)) return { gloss: cleanTitle(glossList.get(name)), glossBy: 'collaborator' };
   const raw = body.map((l) => squash(cheerio.load(md.renderInline(keepAngleWords(l.replace(/^[\s*]+/, ''))), null, false).text())).filter(Boolean);
   const own = raw.slice(0, 12).map((l) => l.match(/^\[?(?:p\d+ |practice pith )?gloss: (.+?)\]?$/i)?.[1]).find(Boolean);
   const first = raw.findIndex((l) => l.length > 12 && !/^\[old names/i.test(l));
   const opening = first < 0 ? '' : raw[first].endsWith(':') ? `${raw[first]} ${raw[first + 1] ?? ''}` : raw[first];
-  const text = (own ?? opening).replace(/^(?:the )?full\/complete [^:]{0,40}:\s*/i, '').replace(/[\[\]"“”]/g, '');
-  return text.length <= 90 ? text.replace(/\.$/, '') : text.slice(0, 84).replace(/[\s,;/(]+\S*$/, '') + ' …';
+  const text = (own ?? opening).replace(/^(?:the )?full\/complete [^:]{0,40}:\s*/i, '').replace(/^\[([^[\]]*)\]$/, '$1').replace(/^"([^"]*)"$/, '$1');
+  return { gloss: text.length <= 90 ? text.replace(/\.$/, '') : text.slice(0, 84).replace(/[\s,;/("]+\S*$/, '') + ' …', glossBy: 'opening' };
 }
 
 const sections = new Map();
@@ -222,7 +236,7 @@ const firstVolumeRow = roots.findIndex((r) => volumesConfig.some((c) => matched(
 roots.forEach((row, i) => {
   const vol = volumes.find((v) => matched(v, row));
   if (vol) vol.roots.push(buildNode(row, vol));
-  else if (i > firstVolumeRow) {
+  else if (i > firstVolumeRow || (locate(row) && !usedChunks.has(locate(row).chunk))) {
     warn('volume', `The top-level contents entry "${row.title}" (#${row.target}) belongs to no known volume.`);
     moved.roots.push(buildNode(row, moved));
   } else if (!locate(row) && !idsIn(read('index.md')).includes(row.target)) {
@@ -328,32 +342,23 @@ const quick = frontChunks.find((c) => c.ids.includes('quick-start-guide'));
 const guidedTour = [];
 if (quick) {
   const from = quick.body.findIndex((l) => l.includes('id="qq"'));
-  let parents = [];
   for (const l of quick.body.slice(from + 1)) {
     const q = l.match(/^\* \*\*(.+)\*\*\s*$/);
-    if (q) { guidedTour.push({ question: cleanTitle(q[1]), targets: [] }); parents = []; continue; }
+    if (q) { guidedTour.push({ question: cleanTitle(q[1]), targets: [] }); continue; }
     const m = l.match(/^(\t+)\* (?:<a id="([^"]+)" )?/);
     if (!m || !guidedTour.length) continue;
     const a = l.match(/<a id="([^"]+)" href="#([^"]+)">/);
-    parents.length = Math.min(parents.length, m[1].length);
     if (!a) continue;
     const hit = anchors.get(a[2]) ?? anchors.get(numberFromLink(a[1])) ?? null;
     if (!hit?.sectionId) { warn('tour', `The guided tour link #${a[2]} has no section.`); continue; }
-    const t = { id: hit.sectionId, pointsDeeper: false };
-    for (const p of parents) if (p) p.pointsDeeper = true;
-    parents[m[1].length] = t;
-    guidedTour.at(-1).targets.push(t);
+    guidedTour.at(-1).targets.push(hit.sectionId);
   }
 }
 if (guidedTour.length !== 5) warn('tour', `The guided tour has ${guidedTour.length} questions, not 5.`);
 const leaves = (s) => { const out = []; walk([s], (n) => { if (!n.isContainer) out.push(n.id); }); return out; };
 for (const g of guidedTour) {
-  // A group heading that Mark lists alone means the whole group. One with links below it is only their label.
-  g.sectionIds = [...new Set(g.targets.flatMap((t) => {
-    const s = sections.get(t.id);
-    if (!s.isContainer) return [s.id];
-    return t.pointsDeeper ? [] : leaves(s);
-  }))];
+  // A link to a group heading means the whole group.
+  g.sectionIds = [...new Set(g.targets.flatMap((id) => (sections.get(id).isContainer ? leaves(sections.get(id)) : [id])))];
   g.totalMinutes = minutes(g.sectionIds.reduce((n, id) => n + sections.get(id).wordCount, 0));
   delete g.targets;
 }
@@ -375,6 +380,11 @@ function rewrite($, from, { countLinks = true, selfHeading = false } = {}) {
     if (!href.startsWith('#')) { $el.attr('rel', 'noopener'); return; }
     let id = decodeURIComponent(href.slice(1));
     if (id === el.attribs.id) { if (selfHeading) $el.removeAttr('href'); return; }
+    if ('data-bare' in el.attribs) {
+      $el.removeAttr('data-bare');
+      if (anchors.has(numberFromLink(id))) id = numberFromLink(id);
+      deadLinks.push({ href: href.slice(1), text: squash($el.text()).slice(0, 60), from: from.id ?? from.route, repaired: anchors.has(id) ? id : null });
+    }
     if (!anchors.has(id)) {
       const heading = $el.closest('h1,h2,h3,h4,h5,h6').length && anchors.has(el.attribs.id);
       const number = numberFromLink(el.attribs.id);
@@ -467,7 +477,7 @@ const tourIn = (id) => guidedTour.flatMap((g, i) => (g.sectionIds.includes(id) ?
 const node = (s) => {
   const refs = inLinks.get(s.id) ?? new Map();
   return {
-    id: s.id, aliasIds: s.aliasIds, volume: s.volume, parentId: s.parentId, depth: s.depth, title: s.title, gloss: s.gloss,
+    id: s.id, aliasIds: s.aliasIds, volume: s.volume, parentId: s.parentId, depth: s.depth, title: s.title, gloss: s.gloss, glossBy: s.glossBy,
     isContainer: s.isContainer, status: s.status, isDialogue: s.isDialogue, wordCount: s.wordCount, readMinutes: s.readMinutes,
     inLinkCount: [...refs.values()].reduce((a, b) => a + b, 0),
     referencedBy: [...refs.keys()],

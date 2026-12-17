@@ -6,7 +6,7 @@ import { book, bySection, duration } from '../lib/book.js';
 <Base title="Guided tour" canonical={`${book.upstream.canonicalUrl}#qq`}>
   <div class="list">
     <h1>Guided tour</h1>
-    <p class="lede">The author’s own selection and order. The original wording is in the <a href="/start/#qq">quick start guide</a>.</p>
+    <p class="lede">The author’s own selection and order. Where the author links to a group, the whole group is here. <a href="/start/#qq">Quick start guide</a>. <a href={`${book.upstream.canonicalUrl}#qq`}>Original</a></p>
     {book.guidedTour.map((g, i) => (
       <section class="tour" id={`q${i + 1}`}>
         <h2>{g.question} <span class="min">{duration(g.totalMinutes)}</span></h2>

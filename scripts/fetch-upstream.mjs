@@ -1,12 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const dir = process.env.UPSTREAM_DIR ?? '.upstream';
 const git = (...a) => execFileSync('git', a, { stdio: 'inherit' });
 
-if (existsSync(`${dir}/.git`)) {
-  git('-C', dir, 'fetch', '--depth', '60', 'origin', 'HEAD');
-  git('-C', dir, 'reset', '--hard', 'FETCH_HEAD');
-} else {
-  git('clone', '--depth', '60', 'https://github.com/meditationstuff/protocol_1.git', dir);
+// The daily sync asks for the newest version and checks it. Every other build uses the version that passed the checks.
+const want = process.env.SYNC ? 'HEAD' : JSON.parse(readFileSync('upstream-state.json', 'utf8')).commitSha;
+
+if (!existsSync(`${dir}/.git`)) {
+  git('init', '-q', dir);
+  git('-C', dir, 'remote', 'add', 'origin', 'https://github.com/meditationstuff/protocol_1.git');
 }
+git('-C', dir, 'fetch', '-q', '--depth', '60', 'origin', want);
+git('-C', dir, 'checkout', '-q', '--force', '--detach', 'FETCH_HEAD');

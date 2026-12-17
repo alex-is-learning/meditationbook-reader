@@ -5,6 +5,7 @@ import { book } from '../lib/book.js';
 <Base title="Full table of contents" canonical={`${book.upstream.canonicalUrl}#full-table-of-contents`}>
   <article class="page toc">
     <h1 data-book set:html={book.contents.headingHtml} />
+    <p class="lede"><a href={`${book.upstream.canonicalUrl}#full-table-of-contents`}>Original</a></p>
     <div class="prose" data-book set:html={book.contents.html} />
   </article>
 </Base>

@@ -15,6 +15,7 @@
     "check:notice": "node scripts/checks/notice.mjs",
     "check:older": "node scripts/checks/older.mjs",
     "check:pages": "node scripts/checks/pages.mjs",
+    "check:altered": "node scripts/checks/altered.mjs",
     "check": "npm run check:text && npm run check:links && npm run check:notice"
   },
   "dependencies": {
