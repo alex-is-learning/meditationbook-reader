@@ -16,7 +16,7 @@
     "check:older": "node scripts/checks/older.mjs",
     "check:pages": "node scripts/checks/pages.mjs",
     "check:altered": "node scripts/checks/altered.mjs",
-    "check": "npm run check:text && npm run check:links && npm run check:notice"
+    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered"
   },
   "dependencies": {
     "astro": "^7.5.2",

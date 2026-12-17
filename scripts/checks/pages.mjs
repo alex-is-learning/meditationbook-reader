@@ -110,6 +110,11 @@ for (const [q, first] of [['do less', '/v/9/appendix-2-preliminary-auxiliary-pra
   const got = await p2.$eval('.hits a', (a) => a.pathname + a.hash);
   ok(`a search for "${q}" puts its own section first`, got === first, got);
 }
+await (await front(p2)).focus('#search input');
+await p2.keyboard.press('ArrowDown');
+const onHit = await p2.evaluate(() => document.activeElement.matches('.hits a'));
+await p2.keyboard.type('x');
+ok('arrows move to a result, and a letter goes back to the search box', onHit && await p2.$eval('#search input', (i) => document.activeElement === i && i.value.endsWith('x')));
 await p2.$eval('#search input', (i) => { i.value = 'zzqxv'; i.dispatchEvent(new Event('input')); });
 await (await front(p2)).waitForFunction(() => document.querySelector('#search').dataset.done === 'zzqxv', { timeout: 5000 });
 ok('a nonsense word finds nothing and says so', await p2.evaluate(() => !document.querySelector('.hits a') && !document.querySelector('.none').hidden));

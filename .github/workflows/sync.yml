@@ -42,6 +42,8 @@ jobs:
           set -o pipefail
           { npm ci && npm run build && npm run check; } 2>&1 | tee build.log
       - name: Record the version, which makes Vercel deploy
+        id: record
+        continue-on-error: true
         if: steps.build.outcome == 'success'
         run: |
           node scripts/write-state.mjs
@@ -51,6 +53,9 @@ jobs:
           git config user.email "$(git log -1 --format=%ae)"
           git commit -m "Book version $(jq -r .commitShortSha upstream-state.json)"
           git push
-      - name: Keep one issue with what needs a person
-        if: steps.compare.outputs.go || steps.compare.outputs.missing
-        run: node scripts/sync-issue.mjs "${{ steps.compare.outputs.missing && 'missing' || steps.build.outcome }}"
+      - name: Keep one issue for each thing that needs a person
+        run: node scripts/sync-issue.mjs
+        env:
+          MISSING: ${{ steps.compare.outputs.missing }}
+          BUILD: ${{ steps.build.outcome }}
+          RECORD: ${{ steps.record.outcome }}

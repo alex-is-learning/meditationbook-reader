@@ -272,6 +272,7 @@ search.addEventListener('keydown', (e) => {
     e.preventDefault();
     stops[Math.min(Math.max(stops.indexOf(document.activeElement) + step, 0), stops.length - 1)].focus();
   }
+  if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) stops[0].focus();
   if (e.key === 'Enter' && document.activeElement === stops[0] && stops[1]) { e.preventDefault(); stops[1].click(); }
 });
 hits.addEventListener('click', () => search.close());

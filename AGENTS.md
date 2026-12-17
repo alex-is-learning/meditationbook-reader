@@ -16,7 +16,7 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 | `npm run build` | fetch the book version in `upstream-state.json`, compile, Astro, Pagefind. About 10 seconds |
 | `SYNC=1 npm run build` | the same with the newest book. Run the checks, then `node scripts/write-state.mjs` |
 | `npm run dev` | the same data with live reload (search needs a full build) |
-| `npm run check` | text, links and notice against his own built `index.html`. Run after each change to the compiler |
+| `npm run check` | text, links and notice against his own built `index.html`, then `check:altered`. Run after each change to the compiler. The sync runs it too |
 | `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface |
 | `npm run check:older` | compiles an older version of the book too |
 | `npm run check:altered` | changes a copy of the book (new files, moved volumes, code in the text) and makes sure that no word is lost and no code gets in |
