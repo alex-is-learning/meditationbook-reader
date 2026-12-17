@@ -8,13 +8,13 @@ Your call: Astro + Pagefind + Vercel. Front matter = "Start here" strip above Sh
 Don't touch: upstream repo, meditationbook-map, public visibility, domain (Q1), any message to Mark (Q2).
 
 ## Rubric
-- [ ] All of Mark's text is in the built site, word for word, against his own built index.html (mechanical: npm run check:text)
-- [ ] No broken internal link or anchor in dist, including the five named in the spec (mechanical: npm run check:links)
-- [ ] The compiler runs clean on upstream HEAD and on an older commit (mechanical: npm run check:older)
-- [ ] No sideways scroll at 390 px, no console errors, read state, lenses, filters, popovers and export/import work, search under 100 ms (mechanical: npm run check:pages)
-- [ ] Every page links to its place on meditationbook.page and shows the unofficial non-commercial notice and the upstream commit and date (mechanical: npm run check:notice)
-- [ ] The daily sync workflow ran on GitHub, and a private deployment serves the site (mechanical: run URL + HTTP check)
-- [ ] The home page shows all nine volumes at 1409 x 749 and a fresh reader can say what to read first (judgement)
+- [x] All of Mark's text is in the built site, word for word, against his own built index.html (mechanical: npm run check:text)
+- [x] No broken internal link or anchor in dist, including the five named in the spec (mechanical: npm run check:links)
+- [x] The compiler runs clean on upstream HEAD and on an older commit (mechanical: npm run check:older)
+- [x] No sideways scroll at 390 px, no console errors, read state, lenses, filters, popovers and export/import work, search under 100 ms (mechanical: npm run check:pages)
+- [x] Every page links to its place on meditationbook.page and shows the unofficial non-commercial notice and the upstream commit and date (mechanical: npm run check:notice)
+- [x] The daily sync workflow ran on GitHub, and a private deployment serves the site (mechanical: run URL + HTTP check): https://github.com/alex-is-learning/meditationbook-reader/actions/runs/50085237607, and https://meditationbook-reader.vercel.app/ gives 302 to a visitor with no login, 200 to Alex
+- [x] The home page shows all nine volumes at 1409 x 749 and a fresh reader can say what to read first (judgement)
 
 ## Decisions
 | Decision | Default taken | How to reverse |
