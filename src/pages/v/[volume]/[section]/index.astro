@@ -18,7 +18,7 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
-      {s.gloss && <><i>{s.gloss}</i><br></>}{time(s)}{s.status !== 'standard' && `, ${s.status}`}. <a href={s.canonicalUrl}>Original</a>
+      {s.gloss && <><i>{s.gloss}</i><br></>}{time(s)}. <a href={s.canonicalUrl}>Original</a>
     </p>
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>

@@ -121,7 +121,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 
 /* text */
 .page { max-width: 720px; margin: 0 auto; padding: 40px 28px 20px; }
-.page h1 + .lede { margin-bottom: 30px; } .page h2.big { font-size: 1.6rem; margin: 48px 0 14px; }
+.page h1 + .lede { margin-bottom: 30px; } .page h1 + .prose { margin-top: 26px; } .toc .prose li { margin-bottom: .1em; line-height: 1.4; } .page h2.big { font-size: 1.6rem; margin: 48px 0 14px; }
 .prose { font-size: 1.13rem; line-height: 1.58; overflow-wrap: anywhere; }
 .prose p { margin: 0 0 1.05em; } .prose ul, .prose ol { padding-left: 1.4em; margin: 0 0 1.05em; } .prose li { margin-bottom: .35em; } .prose li > :is(ul, ol) { margin: .35em 0 .35em; } .prose li > p { margin-bottom: .5em; }
 .prose :is(h2, h3, h4, h5, h6) { margin: 1.8em 0 .5em; font-size: 1.2rem; font-style: italic; } .prose h2 { font-size: 1.35rem; }
@@ -151,7 +151,7 @@ body:has(.front) .notice { max-width: 1340px; padding-inline: 40px; }
 #card { position: fixed; z-index: 8; width: min(360px, calc(100vw - 24px)); background: var(--lift); border: 1px solid var(--mute); border-radius: 4px; padding: 12px 16px; font-size: 1rem; line-height: 1.4; box-shadow: 0 4px 18px rgb(0 0 0 / .1); }
 #card b { font-weight: 400; font-size: 1.12rem; line-height: 1.25; display: block; } #card small { font: 13px/1.5 var(--sans); color: var(--mute); display: block; } #card p { margin: 6px 0 0; overflow-wrap: anywhere; } #card a.go { display: inline-block; margin-top: 8px; padding: 6px 0; color: var(--link); } #card i { color: var(--mute); }
 dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg); color: var(--ink); padding: 18px; width: min(680px, calc(100vw - 24px)); max-height: 80vh; margin-top: 10vh; overflow: auto; } dialog::backdrop { background: rgb(0 0 0 / .28); }
-.hits { list-style: none; } .hits li { border-bottom: 1px solid var(--rule); } .hits a { display: block; padding: 9px 8px; text-decoration: none; line-height: 1.35; } .hits a:hover, .hits a.on { background: color-mix(in srgb, var(--link) 9%, transparent); color: inherit; }
+.hits { list-style: none; } .hits:not(:empty) { margin-top: 8px; } .hits li { border-bottom: 1px solid var(--rule); } .hits a { display: block; padding: 9px 8px; text-decoration: none; line-height: 1.35; } .hits a:hover, .hits a.on { background: color-mix(in srgb, var(--link) 9%, transparent); color: inherit; }
 .hits small { font: 13px var(--sans); color: var(--mute); margin-left: 8px; } .hits p { margin: 2px 0 0; font-size: .95rem; color: var(--mute); overflow-wrap: anywhere; } .hits mark { background: none; color: var(--ink); font-weight: 700; } .none { color: var(--mute); }
 #progress { width: min(500px, calc(100vw - 24px)); padding: 22px 26px; } #progress h2 { font-size: 1.35rem; } #progress p { margin: 8px 0 14px; } #progress .close { float: right; border: 0; font-size: 22px; line-height: 1; padding: 2px 8px; } #progress label { font-size: 1rem; } #progress textarea { font-size: 13px; margin: 4px 0 2px; } .row-of-buttons { display: flex; gap: 10px; align-items: center; } [data-said] { color: var(--read); }
 

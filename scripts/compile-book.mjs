@@ -415,7 +415,7 @@ function dedupeIds(docs) {
 
 const headingHtml = ($) => {
   const inner = $('h1').html() ?? '';
-  return inner.replace(/:(\s*(?:<\/[^>]+>\s*)*)$/, '<span class="colon">:</span>$1').trim();
+  return inner.replace(/<br>\s*:\s*<br>/, '<br><span class="colon"> : </span>').replace(/:(\s*(?:<\/[^>]+>\s*)*)$/, '<span class="colon">:</span>$1').trim();
 };
 
 const previewsOf = (ids) => Object.fromEntries([...ids].map((id) => {
