@@ -12,7 +12,7 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 ## Address
 
 - https://meditationbookdotpage.beauty/ (`www` redirects to it). The older https://meditationbook-reader.vercel.app/ also works.
-- Alex bought the name through Vercel on 18 Dec 2026. The owner record is A Large Company Ltd. It renews each December for US$16.99, and Vercel holds its DNS.
+- Alex bought the name through Vercel on 18 Dec 2026. The owner record is A Large Company Ltd. It expires on 18 Dec each year, and Vercel takes the renewal payment (US$16.99) 30 days before, on 18 Nov. To stop a renewal, turn off auto-renew by 17 Nov: `vercel domains auto-renew disable meditationbookdotpage.beauty`. Alex has a calendar event with two email alerts for 17 Nov 2027. Vercel holds its DNS.
 - Each address asks for Alex's Vercel login (project setting `ssoProtection: all`). Only Alex makes the site public.
 
 ## Commands
