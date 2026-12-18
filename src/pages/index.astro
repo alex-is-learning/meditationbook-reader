@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { book, readable, duration, isFiller, longDate, shortDate, question, timeOf } from '../lib/book.js';
+import { book, readable, duration, kindOf as kind, longDate, shortDate, question, timeOf } from '../lib/book.js';
 const { stats, upstream, guidedTour } = book;
 const shelves = ['core', 'reference'].map((shelf) => {
   const volumes = book.volumes.filter((v) => v.shelf === shelf);
@@ -11,7 +11,6 @@ const heads = { core: 'Main text', reference: 'Lists, essays and appendixes' };
 const tourIds = new Set(guidedTour.flatMap((g) => g.sectionIds));
 const all = book.volumes.flatMap((v) => readable(v.items));
 const count = (list) => `${list.length} sections, ${duration(Math.round(list.reduce((n, s) => n + s.wordCount, 0) / 250))}`;
-const kind = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : 'done');
 // One full line of a volume's bar is two hours of reading, so the area of a bar is its length.
 const LINE = 30000;
 const linesOf = (list) => {
@@ -44,6 +43,7 @@ const linesOf = (list) => {
             {sh.volumes.map((v) => (
               <a href={`/v/${v.number}/`} style={`flex-grow:${v.totalWords}`} data-card={JSON.stringify({ title: v.title, meta: `Volume ${v.number}, ${duration(v.totalMinutes)}` })} aria-label={`Volume ${v.number}: ${v.title}`}>
                 <b>{v.number}</b>{v.totalWords > 40000 && <span>{v.title}</span>}
+                <i class="band" aria-hidden="true">{readable(v.items).map((s) => <i class={kind(s)} data-id={s.id} data-tour={tourIds.has(s.id) ? '' : undefined} style={`flex-grow:${Math.max(s.wordCount, 20)}`}></i>)}</i>
               </a>
             ))}
           </div>
@@ -55,11 +55,11 @@ const linesOf = (list) => {
     <section class="library" aria-label="Volumes">
       <div class="lens" role="radiogroup" aria-label="Highlight">
         <button type="button" role="radio" aria-checked="true" data-lens="all">All</button>
-        <button type="button" role="radio" aria-checked="false" data-lens="tour" data-note={count([...tourIds].map((id) => all.find((s) => s.id === id)))}>Guided tour</button>
+        <button type="button" role="radio" aria-checked="false" data-lens="tour" data-note={`${tourIds.size} sections`}>Guided tour</button>
         <button type="button" role="radio" aria-checked="false" data-lens="done" data-note={count(all.filter((s) => s.status === 'standard'))}>No drafts or stubs</button>
         <button type="button" role="radio" aria-checked="false" data-lens="unread">Unread</button>
         <span class="lens-note" role="status"></span>
-        <span class="key"><i class="k draft"></i>draft <i class="k filler"></i>stub <i class="k is-read"></i>read by you</span>
+        <span class="key"><i class="k" data-tour></i>guided tour, {duration(Math.round(book.stats.guidedTourWords / 250))} <i class="k draft"></i>draft <i class="k filler"></i>stub <i class="k is-read" data-tour></i>read by you</span>
       </div>
       {shelves.map((sh) => (
         <ol class:list={['shelf', sh.shelf]}>
@@ -90,7 +90,7 @@ const linesOf = (list) => {
     </section>
 
     <aside class="begin">
-      <h2>Start with the author’s guided tour</h2>
+      <h2><i class="k" data-tour></i>Start with the author’s guided tour</h2>
       <ol>
         {guidedTour.map((g, i) => (
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>

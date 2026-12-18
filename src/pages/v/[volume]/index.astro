@@ -1,7 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import Tree from '../../../components/Tree.astro';
-import { book, duration, readable } from '../../../lib/book.js';
+import { book, duration, readable, withStates } from '../../../lib/book.js';
 export const getStaticPaths = () => book.volumes.map((v) => ({ params: { volume: String(v.number) }, props: { v } }));
 const { v } = Astro.props;
 const list = readable(v.items);
@@ -16,7 +16,7 @@ const next = book.volumes[i + 1];
     <div class="head">
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
       <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a></p>
-      {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={v.introHtml.html} />}
+      {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={withStates(v.introHtml.html)} />}
       {glossed && <p class="lede">The grey words after p1 to p9 are example glosses by a collaborator (br). After the others, they are from the practice’s own first lines.</p>}
       {list.length > 12 && (
         <div class="filters">

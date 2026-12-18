@@ -67,7 +67,7 @@ function choose(button) {
     b.tabIndex = b === button ? 0 : -1;
   }
   if (button.dataset.lens) {
-    $('.library').dataset.lensNow = button.dataset.lens;
+    $('.front').dataset.lensNow = button.dataset.lens;
     $('.lens-note').innerHTML = '';
     const note = button.dataset.lens === 'unread' ? `${$$('.strip a:not(.is-read):not([data-part])').length} sections` : button.dataset.note;
     if (note) $('.lens-note').append(note);

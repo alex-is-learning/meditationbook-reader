@@ -59,13 +59,27 @@ const once = await home.$eval(`[data-vol="${split.vol}"] .count`, (c) => c.textC
 ok('a section that continues on a second line counts as one', once.startsWith('1 of'), once);
 await home.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
 await home.reload();
+const four = await home.evaluate(() => ['.strip a[data-tour].done', '.strip a.done:not([data-tour])', '.strip a.draft:not([data-tour])', '.strip a.filler:not([data-tour])'].map((s) => getComputedStyle(document.querySelector(s)).backgroundColor));
+ok('the guided tour, a draft, a stub and the rest each have their own colour', new Set(four).size === 4, four.join(' '));
+const band = await home.evaluate(() => {
+  const pieces = [...document.querySelectorAll('.band i')];
+  const colour = (e) => getComputedStyle(e).backgroundColor;
+  return { pieces: pieces.length, sections: document.querySelectorAll('.strip a:not([data-part])').length, same: pieces.every((b) => colour(b) === colour(document.querySelector(`.strip a[data-id="${CSS.escape(b.dataset.id)}"]`))) };
+});
+ok('the top band shows each section once, in the colour of its bar', band.pieces === band.sections && band.same, `${band.pieces} pieces, ${band.sections} sections`);
 
 const vol = await open('/v/4/', { context: ctx });
 await (await front(vol)).click('[data-id="p3"] .tick');
 ok('a tick on a volume page is saved under mfcstcm_read_v1', await vol.evaluate(() => !!JSON.parse(localStorage.mfcstcm_read_v1).p3?.readAt));
 await wait(50);
 ok('the open home page follows the tick', await home.evaluate(() => document.querySelector('.strip [data-id="p3"]').classList.contains('is-read') && document.querySelector('[data-vol="4"] .count').textContent.startsWith('1 of')));
+ok('a read section changes from the pale colour to the full colour, in its bar and in the top band', await home.evaluate(() => {
+  const colour = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
+  const full = colour('.key .k.is-read'), pale = colour('.key .k[data-tour]:not(.is-read)');
+  return full !== pale && colour('.strip [data-id="p3"]') === full && colour('.band [data-id="p3"]') === full && colour('.strip [data-id="p4"]') === pale;
+}));
 const sec = await open('/v/4/p3/', { context: ctx });
+ok('a section on the guided tour says so, and the words open its place in the tour', await sec.$eval('.lede', (l) => !!l.querySelector('.k[data-tour]') && /^\/tour\/#q\d$/.test(l.querySelector('a[href^="/tour/"]')?.getAttribute('href') ?? '')));
 ok('the section page shows the tick', await sec.$eval('.mark.big', (b) => b.getAttribute('aria-pressed') === 'true'));
 await (await front(sec)).click('.mark.big');
 ok('a second click removes it', await sec.evaluate(() => !JSON.parse(localStorage.mfcstcm_read_v1).p3));
@@ -73,10 +87,19 @@ ok('a second click removes it', await sec.evaluate(() => !JSON.parse(localStorag
 for (const lens of ['tour', 'done', 'all']) await (await front(home)).click(`[data-lens=${lens}]`);
 await (await front(home)).click('[data-lens=tour]');
 await wait(250);
-ok('the guided tour lens fades the other sections', await home.evaluate(() => { const o = (s) => +getComputedStyle(document.querySelector(s)).opacity; return o('.strip a[data-tour]') === 1 && o('.strip a:not([data-tour])') < 0.5; }));
+ok('the guided tour lens fades the other sections, in the bars and in the top band', await home.evaluate(() => { const o = (s) => +getComputedStyle(document.querySelector(s)).opacity; return o('.strip a[data-tour]') === 1 && o('.strip a:not([data-tour])') < 0.5 && o('.band i[data-tour]') === 1 && o('.band i:not([data-tour])') < 0.5; }));
+const row = await home.$eval('.lens', (l) => ({ h: Math.round(l.getBoundingClientRect().height), one: [...l.querySelectorAll('button')].every((b) => b.getBoundingClientRect().height < 34) }));
+ok('the note of a lens does not make the row of buttons taller at 1409 px', row.h <= 32 && row.one, `${row.h} px`);
 const orderBefore = await home.$$eval('.strip a', (a) => a.map((x) => x.dataset.id).join());
 await (await front(home)).click('[data-lens=all]');
 ok('a lens does not change the order', orderBefore === await home.$$eval('.strip a', (a) => a.map((x) => x.dataset.id).join()));
+
+const toc = await open('/contents/', { context: ctx });
+const lines = await toc.$$eval('.prose a[data-to]', (a) => a.map((x) => [x.hasAttribute('data-tour') ? 'tour' : x.dataset.to, getComputedStyle(x).textDecorationColor]));
+const byState = new Map();
+for (const [state, colour] of lines) byState.set(state, (byState.get(state) ?? new Set()).add(colour));
+ok('a link to a section has an underline in the colour of that section', byState.size === 4 && [...byState.values()].every((s) => s.size === 1) && new Set([...byState.values()].map((s) => [...s][0])).size === 4, `${lines.length} links, ${byState.size} states`);
+await toc.close();
 
 const v5 = await open('/v/5/', { context: ctx });
 const shown = () => v5.$$eval('.row:not([hidden])', (r) => r.length);

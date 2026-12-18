@@ -1,5 +1,6 @@
 ---
 import Row from './Row.astro';
+import { withStates } from '../lib/book.js';
 const { nodes, indent = 0 } = Astro.props;
 const level = Math.min(6, 2 + indent);
 const H = `h${level}`;
@@ -7,7 +8,7 @@ const H = `h${level}`;
 {nodes.map((n) => n.isContainer ? (
   <li class="group" style={`--d:${indent}`}>
     <H data-book set:html={n.headingHtml} />
-    {n.wordCount > 0 && <div class="prose intro" data-book set:html={n.html} />}
+    {n.wordCount > 0 && <div class="prose intro" data-book set:html={withStates(n.html)} />}
     <ol><Astro.self nodes={n.children} indent={indent + 1} /></ol>
   </li>
 ) : (

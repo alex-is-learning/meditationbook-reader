@@ -32,6 +32,24 @@ The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`.
 
 Home page bars: one full line is two hours of reading (`LINE` in `src/pages/index.astro`), so a long volume takes more lines. A section that crosses a line end has two pieces with one `data-id`, and the second piece has `data-part`. Count sections with `:not([data-part])`.
 
+## Colours
+
+The state of a section is its colour on every page. Alex chose this on 18 Dec 2026 ("tour, draft, stub", with "read fills").
+
+| Colour | State | Variables in `src/styles/site.css` |
+|---|---|---|
+| Green | on the author's guided tour (`guidedTourGroups` is not empty) | `--tour`, `--tour-un` |
+| Amber | a draft | `--rough`, `--rough-un` |
+| Red | a stub or a placeholder | `--stub`, `--stub-un` |
+| Grey | the rest. It has no label, because the site does not call a section "finished" | `--plain`, `--plain-un` |
+
+- The tour wins the main colour. A draft or a stub on the tour is green with an amber or red top edge.
+- A section is pale (the `-un` value) until the reader marks it as read. Then it has the full colour. A link in the text always has the full colour, so that a link stays easy to see.
+- The colour is on the home page (bars, the top band, the key), on volume and tour rows (length bar, ring of the tick), and on section pages (squares in the first line, link underlines, Next and Previous).
+- The values are plain hex. Each pale value is the full colour mixed 46% into the page colour. Green and grey differ in lightness, so a reader who cannot tell red from green can still tell the groups apart. If you change a value, check it in Chrome with a colour-blind simulation (`page.emulateVisionDeficiency`).
+- `kindOf`, `onTour`, `to` and `withStates` in `src/lib/book.js` give each bar, row and link its state. `withStates` adds only attributes to the author's links.
+- The wireframes and their builder are in `wireframes/` (git-ignored): `node wireframes/build-colour.mjs`.
+
 ## How it works
 
 1. `scripts/fetch-upstream.mjs` gets the book into `.upstream/`. Vercel and local builds get the commit in `upstream-state.json`, which passed the checks. Only the daily sync sets `SYNC` and gets the newest one.

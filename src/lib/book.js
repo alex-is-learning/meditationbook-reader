@@ -16,6 +16,17 @@ export const bySection = new Map(book.volumes.flatMap((v) => {
 export const inOrder = book.volumes.flatMap((v) => readable(v.items));
 export const volumeOf = (n) => book.volumes.find((v) => v.number === n);
 
+// The state of a section is its colour on every page: on the author's tour, a draft, a stub, or the rest.
+export const kindOf = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : 'done');
+export const onTour = (s) => s.guidedTourGroups.length > 0;
+export const to = (s) => ({ 'data-to': kindOf(s), 'data-id': s.id, 'data-tour': onTour(s) ? '' : undefined });
+const byRoute = new Map(inOrder.map((s) => [s.route, s]));
+// A link in the text gets the state of the section that it opens. The link's own words and address do not change.
+export const withStates = (html) => html.replace(/<a (?=[^>]*?href="(\/v\/\d+\/[^"#/]+\/)(?:#[^"]*)?")/g, (m, route) => {
+  const s = byRoute.get(route);
+  return s ? `<a data-to="${kindOf(s)}"${onTour(s) ? ' data-tour' : ''} ` : m;
+});
+
 export function duration(minutes) {
   if (minutes < 56) return `${minutes} min`;
   const half = Math.round(minutes / 30) / 2;
