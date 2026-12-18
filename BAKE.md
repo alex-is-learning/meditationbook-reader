@@ -19,8 +19,8 @@ Don't touch: upstream repo, meditationbook-map, public visibility, domain (Q1), 
 Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goal: a reader makes a sync code on one device, types it on a second, and the ticks stay in step, with no name and no email. Don't touch: public visibility, Mark, the key `mfcstcm_read_v1`, highlights and notes.
 - [x] Sync: the endpoint joins two devices, carries an un-tick, refuses a bad code, an unknown code and a too-large body, and deletes on request (mechanical: npm run check:sync): 25 ok, ALL PASS. The Opus reviewer ran it at 21 and read the tests
 - [x] Sync: in Chrome, browser A makes a code, browser B types it and gets the ticks of A, and an un-tick in B reaches A. The old tests pass (mechanical: npm run check:pages): 51 ok, ALL PASS
-- [ ] Sync: the live endpoint on meditationbookdotpage.beauty stores, returns and deletes a test set (mechanical: node scripts/checks/sync-live.mjs)
-- [ ] Sync: a stored record holds a hash and ticks only: no code, name, email or address (mechanical: read the stored record in the live check)
+- [x] Sync: the live endpoint on meditationbookdotpage.beauty stores, returns and deletes a test set (mechanical: node scripts/checks/sync-live.mjs): 7 ok, ALL PASS on deployment 2be2614, and the Opus reviewer ran it on bc966f4. A visitor with no login gets HTTP 401
+- [x] Sync: a stored record holds a hash and ticks only: no code, name, email or address (mechanical: read the stored record in the live check): the live check read the file from the store, 112 characters, keys `read` and `unread`, file name a 64-character hash
 - [x] Sync: text, links, notice and altered-book checks still pass (mechanical: npm run check): PASS text, links, notice, altered
 - [x] Sync: a fresh reader of the box behind "N of 296 read" can say how to get ticks to a second device (judgement): a Sonnet reader with only a picture of the box gave the right steps for both devices, and five unclear phrases were reworded
 
