@@ -57,15 +57,16 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
       <p class="row-of-buttons"><button type="button" data-sync-use>Use this code</button></p>
     </div>
     <div data-sync-on hidden>
-      <p>Type this code on another device to see the same ticks there.</p>
+      <p>Type this code on another device, or open the link there. The devices then share one set of ticks, and no tick is lost.</p>
       <p class="sync-code" data-sync-shown></p>
       <p class="row-of-buttons"><button type="button" data-sync-copy>Copy the code</button><button type="button" data-sync-link>Copy a link</button></p>
       <p>The site stores your ticks under this code, with no name and no email. Anyone who has the code can see and change them.</p>
-      <p class="row-of-buttons"><button type="button" data-sync-stop>Stop sync in this browser</button><button type="button" data-sync-forget>Delete the stored copy</button></p>
+      <p>Both of these leave your ticks in this browser.</p>
+      <p class="row-of-buttons"><button type="button" data-sync-stop>Stop sync in this browser</button><button type="button" data-sync-forget>Delete the copy on the site</button></p>
     </div>
     <p role="status" data-sync-said></p>
     <details class="by-hand">
-      <summary>Move ticks by hand</summary>
+      <summary>Move ticks by hand, with no sync code</summary>
       <p>Copy your ticks as text, and paste the text on another device. Nothing goes to the site.</p>
       <p class="row-of-buttons"><button type="button" data-copy>Copy my ticks</button><button type="button" data-download>Save as a file</button></p>
       <label>Paste ticks here<textarea rows="3" spellcheck="false" data-paste></textarea></label>

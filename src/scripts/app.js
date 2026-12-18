@@ -1,4 +1,4 @@
-import { CODE, merge, showCode, tidyCode } from '../../lib/merge.js';
+import { CODE, merge, okId, showCode, tidyCode } from '../../lib/merge.js';
 
 const KEY = 'mfcstcm_read_v1';
 // The sync code of this browser, and the time of each un-tick, so that an un-tick reaches the other devices.
@@ -21,8 +21,7 @@ const link = () => {
   } catch { return { unread: {} }; }
 };
 const setLink = (v) => localStorage.setItem(LINK, JSON.stringify(v));
-let changes = 0;
-const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); changes++; paint(); soon(); };
+const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); paint(); soon(); };
 const toggle = (id) => {
   const state = load(), now = new Date().toISOString(), l = link();
   if (state[id]) { delete state[id]; l.unread[id] = now; }
@@ -319,19 +318,24 @@ $('[data-import]').addEventListener('click', () => {
 
 // ---------- sync code: the same ticks on each device, with no name and no email ----------
 
-const time = (v) => { const d = new Date(v); return Number.isNaN(+d) ? new Date().toISOString() : d.toISOString(); };
-const snapshot = () => ({ read: Object.fromEntries(Object.entries(load()).map(([id, v]) => [id, time(v?.readAt)])), unread: link().unread });
+// A tick with no readable time (from text pasted by hand) gets an old time, so that it is the same in each snapshot.
+const time = (v) => { const d = new Date(v); return Number.isNaN(+d) ? '2000-01-01T00:00:00.000Z' : d.toISOString(); };
+const marksOf = (o, at) => Object.fromEntries(Object.entries(o).filter(([id]) => okId(id)).map(([id, v]) => [id, time(at(v))]));
+const snapshot = () => ({ read: marksOf(load(), (v) => v?.readAt), unread: marksOf(link().unread, (v) => v) });
+const canon = (s) => JSON.stringify([Object.entries(s.read).sort(), Object.entries(s.unread).sort()]);
 const SYNC_WORDS = {
-  ok: 'Your ticks are in step.',
+  ok: 'Synced.',
   offline: 'No connection. Your ticks stay in this browser, and the site tries again later.',
   failed: 'The site could not save your ticks. It tries again later.',
   shape: 'A code has 16 letters and numbers.',
   unknown: 'No ticks are stored under that code. Check each character.',
-  gone: 'The stored copy was deleted on another device. Your ticks stay in this browser.',
+  gone: 'The copy on the site was deleted from another device. Your ticks stay in this browser.',
   stopped: 'Sync is off in this browser. Your ticks stay here.',
-  forgotten: 'The stored copy is deleted. Your ticks stay in this browser.',
+  forgotten: 'The copy on the site is deleted. Your ticks stay in this browser.',
   copied: 'Copied.',
   link: 'Copied. Open the link on your other device.',
+  carried: 'This link carries a sync code. To share ticks with the device that made the link, click “Use this code”.',
+  taken: 'This browser has a sync code already. To use the code from the link, click “Stop sync in this browser” first.',
 };
 let lastSyncState = '';
 function showSync(state = '') {
@@ -352,22 +356,28 @@ const send = (body) => fetch('/api/sync/', { method: 'POST', headers: { 'content
 async function syncNow({ code = link().code, make = false } = {}) {
   if (!code) return '';
   clearTimeout(timer); timer = null;
-  const sent = changes;
+  const sent = snapshot();
   let res;
-  try { res = await send({ code, make, ...snapshot() }); } catch { return showSync('offline'); }
+  try { res = await send({ code, make, ...sent }); } catch { return showSync('offline'); }
   if (res.status === 404) {
     if (link().code !== code) return showSync('unknown');
     setLink({ unread: link().unread });
     return showSync('gone');
   }
-  if (!res.ok) return showSync('failed');
-  // A tick made while the answer was on its way is in snapshot(), so it is not lost.
-  const all = merge(await res.json(), snapshot());
+  const answer = res.ok ? await res.json().catch(() => null) : null;
+  if (!answer?.read || !answer.unread) return showSync('failed');
+  // If nothing changed in this browser while the answer was on its way, the answer replaces the ticks here.
+  // The server corrects a time from a clock that runs fast, and this browser must take that time, or it wins each later conflict.
+  // If a tick did change (in this tab or in another), keep it and sync again.
+  const here = snapshot();
+  const same = canon(here) === canon(sent);
+  const all = same ? answer : merge(answer, here);
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all.read).map(([id, readAt]) => [id, { readAt }]))));
   setLink({ code, unread: all.unread });
   lastSync = Date.now();
   paint();
-  if (changes !== sent) soon();
+  if (!same) soon();
+  $('[data-sync-code]').value = '';
   return showSync('ok');
 }
 
@@ -380,24 +390,29 @@ $('[data-sync-use]').addEventListener('click', useCode);
 $('[data-sync-code]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useCode(); } });
 $('[data-sync-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(showCode(link().code)); showSync('copied'); });
 $('[data-sync-link]').addEventListener('click', async () => { await navigator.clipboard.writeText(`${location.origin}/#sync=${link().code}`); showSync('link'); });
-$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); $('[data-sync-code]').value = ''; showSync('stopped'); });
+$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); showSync('stopped'); });
 $('[data-sync-forget]').addEventListener('click', async () => {
   clearTimeout(timer); timer = null;
   let res;
   try { res = await send({ code: link().code, forget: true }); } catch { res = null; }
   if (!res?.ok) { showSync(res ? 'failed' : 'offline'); return; }
   setLink({ unread: link().unread });
-  $('[data-sync-code]').value = '';
   showSync('forgotten');
 });
 
 // A link from another device carries the code after the # sign, which a browser does not send to a server.
+// The link only fills the box. The reader clicks "Use this code", so a link from a stranger cannot take the ticks of this browser.
 const carried = /^#sync=(.+)$/.exec(location.hash)?.[1];
 if (carried) {
   history.replaceState(null, '', location.pathname + location.search);
   const code = tidyCode(decodeURIComponent(carried));
-  $('#progress').showModal();
-  if (CODE.test(code)) syncNow({ code }); else showSync('shape');
+  if (code === link().code) { showSync(); syncNow(); }
+  else {
+    if (CODE.test(code)) $('[data-sync-code]').value = showCode(code);
+    $('#progress').showModal();
+    showSync(!CODE.test(code) ? 'shape' : link().code ? 'taken' : 'carried');
+    if (link().code) syncNow().then(() => showSync('taken'));
+  }
 } else { showSync(); syncNow(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastSync > 20_000) syncNow(); });
 // A tick just before the reader leaves the page: send it on the way out.

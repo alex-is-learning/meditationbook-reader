@@ -193,7 +193,7 @@ await (await front(laptop)).click('[data-import]');
 ok('text that is not from this site changes nothing', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code));
 
 // ---------- sync code: two browsers, one set of ticks ----------
-const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Your ticks are in step.', { timeout: 5000 }).then(() => true, () => false);
+const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
 const pressed = (p, id) => p.$eval(`[data-id="${id}"] .tick`, (t) => t.getAttribute('aria-pressed') === 'true');
 const one = await open('/v/4/', { context: await browser.createBrowserContext() });
 await (await front(one)).click('[data-id="p3"] .tick');
@@ -225,13 +225,33 @@ await three.click('[data-sync-use]');
 await three.waitForFunction(() => document.querySelector('[data-sync-said]').textContent !== '', { timeout: 5000 }).catch(() => {});
 ok('a code that the site does not know finds nothing and says so', (await three.$eval('[data-sync-said]', (s) => s.textContent)).startsWith('No ticks are stored under that code') && kept.map.size === 1 && await three.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code));
 const byLink = await open(`/#sync=${syncCode.replaceAll('-', '')}`, { context: await browser.createBrowserContext() });
-ok('a link with the code joins a third device and leaves no code in the address', await inStep(await front(byLink)) && await byLink.evaluate(() => location.hash === '' && Object.keys(JSON.parse(localStorage.mfcstcm_read_v1)).join() === 'p4'));
+await front(byLink);
+const asked = await byLink.evaluate(() => ({ hash: location.hash, joined: !!JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code, filled: document.querySelector('[data-sync-code]').value, said: document.querySelector('[data-sync-said]').textContent }));
+ok('a link with the code fills the box and waits for the reader, and leaves no code in the address', asked.hash === '' && !asked.joined && asked.filled === syncCode && asked.said.startsWith('This link carries a sync code'), asked.said.slice(0, 30));
+await byLink.click('[data-sync-use]');
+ok('"Use this code" then joins the third device', await inStep(byLink) && await byLink.evaluate(() => Object.keys(JSON.parse(localStorage.mfcstcm_read_v1)).join() === 'p4'));
+
+// A phone with a clock that runs a day fast ticks p6. The laptop then un-ticks it, and the un-tick must hold.
+await (await front(two)).evaluate(() => { const s = JSON.parse(localStorage.mfcstcm_read_v1); s.p6 = { readAt: new Date(Date.now() + 864e5).toISOString() }; localStorage.mfcstcm_read_v1 = JSON.stringify(s); });
+await two.reload({ waitUntil: 'load' });
+await two.waitForFunction(() => JSON.parse(localStorage.mfcstcm_read_v1).p6?.readAt <= new Date().toISOString(), { timeout: 5000 }).catch(() => {});
+const corrected = await two.evaluate(() => JSON.parse(localStorage.mfcstcm_read_v1).p6?.readAt <= new Date().toISOString());
+await (await front(one)).reload({ waitUntil: 'load' });
+await one.waitForFunction(() => document.querySelector('[data-id="p6"] .tick').getAttribute('aria-pressed') === 'true', { timeout: 5000 }).catch(() => {});
+await one.click('[data-id="p6"] .tick');
+await wait(1500);
+await (await front(two)).reload({ waitUntil: 'load' });
+await two.waitForFunction(() => document.querySelector('[data-id="p6"] .tick').getAttribute('aria-pressed') === 'false', { timeout: 5000 }).catch(() => {});
+await wait(1200);
+await (await front(one)).reload({ waitUntil: 'load' });
+await wait(1200);
+ok('a tick from a clock that runs fast gets the time of the server, and a later un-tick holds on both devices', corrected && !(await pressed(two, 'p6')) && !(await pressed(one, 'p6')));
 
 await (await front(one)).click('[data-open=progress]');
 await one.click('[data-sync-forget]');
-await one.waitForFunction(() => document.querySelector('[data-sync-said]').textContent.startsWith('The stored copy is deleted'), { timeout: 5000 }).catch(() => {});
+await one.waitForFunction(() => document.querySelector('[data-sync-said]').textContent.startsWith('The copy on the site is deleted'), { timeout: 5000 }).catch(() => {});
 await one.keyboard.press('Escape');
-ok('"Delete the stored copy" empties the store, and the ticks stay in the browser', kept.map.size === 0 && await pressed(one, 'p4') && await one.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+ok('"Delete the copy on the site" empties the store, and the ticks stay in the browser', kept.map.size === 0 && await pressed(one, 'p4') && await one.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
 await (await front(two)).reload({ waitUntil: 'load' });
 await two.waitForFunction(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code, { timeout: 5000 }).catch(() => {});
 ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 && await pressed(two, 'p4') && await two.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));

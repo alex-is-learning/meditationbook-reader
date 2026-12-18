@@ -20,6 +20,9 @@ const second = await call({ code, read: { p3: t(2) }, unread: { p1: t(3) } });
 ok('a second device adds a tick and an un-tick', second.status === 200 && Object.keys(second.body.read).join() === 'p2,p3' && second.body.unread.p1 === t(3));
 ok('an older tick does not undo a newer un-tick', !(await call({ code, read: { p1: t(2) } })).body.read.p1);
 ok('a newer tick does', (await call({ code, read: { p1: t(4) } })).body.read.p1 === t(4));
+ok('a section name with other letters and signs is kept', (await call({ code, read: { 'ünï/cödé: 見る': t(1) } })).body.read['ünï/cödé: 見る'] === t(1));
+const odd = await call({ code, read: { constructor: t(1), toString: t(1) }, unread: { valueOf: t(1) } });
+ok('a section named like a built-in word acts like each other section', odd.body.read.constructor === t(1) && odd.body.read.toString === t(1) && odd.body.unread.valueOf === t(1) && !Object.hasOwn((await call({ code, unread: { constructor: t(2), toString: t(2) }, read: { valueOf: t(2) } })).body.read, 'constructor'));
 const [a, b] = [{ read: { x: t(1) }, unread: { y: t(5) } }, { read: { y: t(5), z: t(2) }, unread: { x: t(3) } }];
 ok('two devices get the same result in either order, and a tick wins a tie', JSON.stringify(merge(a, b).read) === JSON.stringify({ y: t(5), z: t(2) }) && JSON.stringify(Object.entries(merge(b, a).read).sort()) === JSON.stringify(Object.entries(merge(a, b).read).sort()) && merge(a, b).unread.x === t(3));
 const future = await call({ code, read: { p9: '2999-01-01T00:00:00.000Z' } });
@@ -32,7 +35,9 @@ const refused = [
   ['a code with a letter that codes do not use', { code: 'K7QM2XPA9RTDHW4U', read: {} }, 400],
   ['no code', { read: { p1: t(1) } }, 400],
   ['text that is not JSON', '{nope', 400],
-  ['a section name with a slash', { code, read: { '../x': t(1) } }, 400],
+  ['a section name with a line break', { code, read: { 'a\nb': t(1) } }, 400],
+  ['a section name of 201 characters', { code, read: { ['x'.repeat(201)]: t(1) } }, 400],
+  ['the section name __proto__', { code, read: { ['__proto__']: t(1) } }, 400],
   ['a time in another format', { code, read: { p1: '2026-01-01' } }, 400],
   ['a list in place of ticks', { code, read: [t(1)] }, 400],
   ['a body over 60 KB', { code, read: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],

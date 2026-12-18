@@ -17,12 +17,12 @@ Don't touch: upstream repo, meditationbook-map, public visibility, domain (Q1), 
 - [x] The home page shows all nine volumes at 1409 x 749 and a fresh reader can say what to read first (judgement)
 
 Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goal: a reader makes a sync code on one device, types it on a second, and the ticks stay in step, with no name and no email. Don't touch: public visibility, Mark, the key `mfcstcm_read_v1`, highlights and notes.
-- [ ] Sync: the endpoint joins two devices, carries an un-tick, refuses a bad code, an unknown code and a too-large body, and deletes on request (mechanical: npm run check:sync)
-- [ ] Sync: in Chrome, browser A makes a code, browser B types it and gets the ticks of A, and an un-tick in B reaches A. The old tests pass (mechanical: npm run check:pages)
+- [x] Sync: the endpoint joins two devices, carries an un-tick, refuses a bad code, an unknown code and a too-large body, and deletes on request (mechanical: npm run check:sync): 25 ok, ALL PASS. The Opus reviewer ran it at 21 and read the tests
+- [x] Sync: in Chrome, browser A makes a code, browser B types it and gets the ticks of A, and an un-tick in B reaches A. The old tests pass (mechanical: npm run check:pages): 51 ok, ALL PASS
 - [ ] Sync: the live endpoint on meditationbookdotpage.beauty stores, returns and deletes a test set (mechanical: node scripts/checks/sync-live.mjs)
 - [ ] Sync: a stored record holds a hash and ticks only: no code, name, email or address (mechanical: read the stored record in the live check)
-- [ ] Sync: text, links, notice and altered-book checks still pass (mechanical: npm run check)
-- [ ] Sync: a fresh reader of the box behind "N of 296 read" can say how to get ticks to a second device (judgement)
+- [x] Sync: text, links, notice and altered-book checks still pass (mechanical: npm run check): PASS text, links, notice, altered
+- [x] Sync: a fresh reader of the box behind "N of 296 read" can say how to get ticks to a second device (judgement): a Sonnet reader with only a picture of the box gave the right steps for both devices, and five unclear phrases were reworded
 
 ## Decisions
 | Decision | Default taken | How to reverse |
@@ -34,6 +34,15 @@ Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goa
 | "Finished" | Not used. Only the author's own draft and stub marks show | `src/pages/index.astro` |
 | Privacy | Vercel login on every deployment, `noindex`, private repo | Vercel project settings, Deployment Protection |
 | Version that deploys | The commit in `upstream-state.json`. Only the sync moves it, after the checks | `scripts/fetch-upstream.mjs` |
+| Sync without email (run 2) | A 16-character code made in the browser. The server keeps ticks under a hash of the code | remove `api/`, `lib/`, the sync part of `src/scripts/app.js` and of the box in `src/layouts/Base.astro` |
+| Where the ticks are kept | Private Vercel Blob store `meditationbook-ticks`, London, the same kind as the funding directory | `vercel blob delete-store`, after a copy with `vercel blob list` and `get` |
+| Server shape | One root `api/` function beside the static Astro build. No Astro adapter, so `dist/` and the checks did not change | move the handler to an Astro endpoint with `@astrojs/vercel` |
+| Who can start a record | Only the device that made the code (`make: true`). A typing error then finds nothing | `handle()` in `lib/sync.js` |
+| Old copy-and-paste of ticks | Kept, closed by default, as "Move ticks by hand" | `src/layouts/Base.astro` |
+| A link that carries a code | It fills the box and waits for "Use this code". The first version joined at once, and the review showed that a stranger's link then takes a reader's ticks | the `carried` block in `src/scripts/app.js` |
+| Clock that runs fast | The server sets a future time to its own time, and the page takes the answer of the server. A slow clock can still lose its own newer un-tick | `handle()` and `syncNow()` |
+| Section ids | Any text of 1 to 200 characters with no control character, since an id is a key and never a file name. One bad id no longer stops sync | `okId` in `lib/merge.js` |
+| Rate limit | Not built. The Vercel login is the limit while the site is private. Named in `AGENTS.md` as a step before the site is public | Vercel Firewall rule for `/api/sync/` |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -45,4 +54,5 @@ Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goa
 ## Log
 - Built the compiler and the pages. A Sonnet worker wrote the five checks and their self-test without sight of the compiler. It found 1,900 lost words.
 - Live privately on Vercel. The sync ran on GitHub: https://github.com/alex-is-learning/meditationbook-reader/actions/runs/50083889739. A test with an older recorded version made the sync commit, and that commit deployed.
+- Run 2 (18 Dec 2026), sync code. Built by the lead in one lane, because the server rule and the page rule are one file. Live after about 30 minutes (commit 6cfbea3). Review by Opus (security) and Sonnet (first-time reader of the box): all rubric lines passed. Faults corrected after it: a link joined a device with no question, a fast clock won each conflict, one bad section id stopped sync, a section named like a built-in word lost its tick, five unclear phrases in the box. Not corrected, by choice: no rate limit and no expiry while the site is private, and a race of a few microseconds between two tabs.
 - Review 1 (Opus, text and licence) and review 2 (Sonnet, first-time reader) found 7 and 11 faults. All that were seen are corrected in 951b4a7. Both tested again and passed it. The small faults from the second pass are corrected too. Two stay: a shortened gloss can end inside an open bracket, and `<word>` in backticks would show an escaped sign (the book has none).

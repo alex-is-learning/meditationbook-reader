@@ -7,6 +7,7 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 - Never copy or edit his prose in this repo. `.upstream/` and `src/generated/` are git-ignored.
 - Never reorder, rename or summarise his sections. The only change to his page is that words his page hides are visible (see "Traps").
 - Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
+- The site knows a reader only by a sync code that the reader's browser makes. Do not add accounts, names or email addresses. See "Sync code".
 - The site is private and `noindex` until Alex makes it public.
 
 ## Address
@@ -26,6 +27,8 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 | `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface |
 | `npm run check:older` | compiles an older version of the book too |
 | `npm run check:altered` | changes a copy of the book (new files, moved volumes, code in the text) and makes sure that no word is lost and no code gets in |
+| `npm run check:sync` | the sync endpoint with a store in memory: input that the page never sends, and two devices at one moment. Run after each change in `lib/` |
+| `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
@@ -49,6 +52,20 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 - The values are plain hex. Each pale value is the full colour mixed 46% into the page colour. Green and grey differ in lightness, so a reader who cannot tell red from green can still tell the groups apart. If you change a value, check it in Chrome with a colour-blind simulation (`page.emulateVisionDeficiency`).
 - `kindOf`, `onTour`, `to` and `withStates` in `src/lib/book.js` give each bar, row and link its state. `withStates` adds only attributes to the author's links.
 - The wireframes and their builder are in `wireframes/` (git-ignored): `node wireframes/build-colour.mjs`.
+
+## Sync code
+
+A reader can keep the same ticks on each device with no account. Alex chose this on 18 Dec 2026.
+
+- The box behind "N of 296 read" has "Make a sync code". The browser makes 16 random characters (no I, L, O or U). The reader types the code on a second device, or opens a link that carries it after the `#` sign. The link only fills the box, and the reader clicks "Use this code". Do not make a link join a device by itself: a link from a stranger then takes the ticks of the reader.
+- `api/sync.js` is the only server code: one POST endpoint at `/api/sync/`. The logic is `handle()` in `lib/sync.js`. The store is a private Vercel Blob store, `meditationbook-ticks`, in London (`lib/store.js`, token `BLOB_READ_WRITE_TOKEN` on the host and in the git-ignored `.env.local`).
+- The store holds one file for each reader: `sync/<hash of the code>.json` with `{ read, unread }`, each a list of section ids with a time. It holds no code, name, email or address. Do not add a field to it without a new line in the box that tells the reader.
+- `lib/merge.js` is the one rule for the page and the server: for each section the newest mark wins. `unread` holds the time of each un-tick, so that an un-tick reaches the other devices. Do not write a second copy of this rule. `okId` in the same file is the one test of a section id.
+- The server changes a time in the future to its own time. When no tick changed in the browser during the request, the page takes the answer as its new ticks and does not merge it. Keep this: a device with a fast clock otherwise wins each later conflict. A device with a slow clock can lose its own newer un-tick. That is the limit of "the newest time wins".
+- Only the device that made a code can start a record (`make: true`). A code with a typing error finds nothing, and the box says so.
+- "Delete the stored copy" removes the file. Each browser keeps its own ticks in `localStorage` (`mfcstcm_read_v1`) and its code and un-tick times in `mfcstcm_sync_v1`.
+- `npm run dev` has no endpoint. Test sync with `npm run check:pages`, which serves `/api/sync/` from memory, or on the deployed site.
+- Before the site is public: add a rate limit for `/api/sync/` in the Vercel Firewall. Today the Vercel login is the only limit on how many records a visitor can make. A record never expires. Each page view by a reader with a code makes one request.
 
 ## How it works
 
