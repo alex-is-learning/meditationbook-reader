@@ -50,10 +50,27 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
   <dialog id="progress" aria-labelledby="progress-title">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
     <h2 id="progress-title"><span data-read-total>0</span> of {book.stats.sectionCount} sections read</h2>
-    <p>Your ticks are saved in this browser only. To see them on another device, copy this code and paste it there.</p>
-    <p class="row-of-buttons"><button type="button" data-copy>Copy the code</button><button type="button" data-download>Save as a file</button></p>
-    <label>Paste a code here<textarea rows="3" spellcheck="false" data-paste></textarea></label>
-    <p class="row-of-buttons"><button type="button" data-import>Add these ticks</button><span role="status" data-said></span></p>
+    <div data-sync-off>
+      <p>Your ticks are saved in this browser only. A sync code keeps them the same on your other devices. It needs no name and no email.</p>
+      <p class="row-of-buttons"><button type="button" data-sync-make>Make a sync code</button></p>
+      <label>Or type a code from another device<input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-sync-code></label>
+      <p class="row-of-buttons"><button type="button" data-sync-use>Use this code</button></p>
+    </div>
+    <div data-sync-on hidden>
+      <p>Type this code on another device to see the same ticks there.</p>
+      <p class="sync-code" data-sync-shown></p>
+      <p class="row-of-buttons"><button type="button" data-sync-copy>Copy the code</button><button type="button" data-sync-link>Copy a link</button></p>
+      <p>The site stores your ticks under this code, and nothing else about you. Anyone who has the code can see and change them.</p>
+      <p class="row-of-buttons"><button type="button" data-sync-stop>Stop sync in this browser</button><button type="button" data-sync-forget>Delete the stored copy</button></p>
+    </div>
+    <p role="status" data-sync-said></p>
+    <details class="by-hand">
+      <summary>Move ticks by hand</summary>
+      <p>Copy your ticks as text, and paste the text on another device. Nothing goes to the site.</p>
+      <p class="row-of-buttons"><button type="button" data-copy>Copy my ticks</button><button type="button" data-download>Save as a file</button></p>
+      <label>Paste ticks here<textarea rows="3" spellcheck="false" data-paste></textarea></label>
+      <p class="row-of-buttons"><button type="button" data-import>Add these ticks</button><span role="status" data-said></span></p>
+    </details>
   </dialog>
 
   <aside id="card" hidden></aside>

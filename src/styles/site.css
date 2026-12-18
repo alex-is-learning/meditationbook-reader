@@ -154,7 +154,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .directory [id] { scroll-margin-top: 70px; }
 .filter span, .left { white-space: nowrap; }
 .filter { position: sticky; top: 44px; background: var(--bg); padding: 12px 0; margin: 18px 0 0; z-index: 2; display: flex; gap: 16px; align-items: center; font: 14px var(--sans); color: var(--mute); border-bottom: 1px solid var(--ink); }
-input[type=search], textarea { background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; width: 100%; font: 16px/1.4 var(--sans); } .filter input { max-width: 340px; }
+input[type=search], input[type=text], textarea { background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; width: 100%; font: 16px/1.4 var(--sans); } .filter input { max-width: 340px; }
 .end { max-width: 720px; margin: 24px auto 0; padding: 0 28px 48px; display: grid; gap: 18px; }
 .mark[aria-pressed=true] { border-color: var(--ink) !important; }
 .mark.big { justify-self: start; background: var(--ink); color: var(--bg); border: 1px solid var(--ink); border-radius: 4px; padding: 11px 22px; font: 15px/1.3 var(--sans); } .mark.big[aria-pressed=true] { background: none; color: var(--ink); }
@@ -170,7 +170,9 @@ body:has(.front) .notice { max-width: 1340px; padding-inline: 40px; }
 dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg); color: var(--ink); padding: 18px; width: min(680px, calc(100vw - 24px)); max-height: 80vh; margin-top: 10vh; overflow: auto; } dialog::backdrop { background: rgb(0 0 0 / .28); }
 .hits { list-style: none; } .hits:not(:empty) { margin-top: 8px; } .hits li { border-bottom: 1px solid var(--rule); } .hits a { display: block; padding: 9px 8px; text-decoration: none; line-height: 1.35; } .hits a:hover, .hits a:focus { background: color-mix(in srgb, var(--link) 9%, transparent); color: inherit; }
 .hits small { font: 13px var(--sans); color: var(--mute); margin-left: 8px; } .hits p { margin: 2px 0 0; font-size: .95rem; color: var(--mute); overflow-wrap: anywhere; } .hits mark { background: none; color: var(--ink); font-weight: 700; } .none { color: var(--mute); }
-#progress { width: min(500px, calc(100vw - 24px)); padding: 22px 26px; } #progress h2 { font-size: 1.35rem; } #progress p { margin: 8px 0 14px; } #progress .close { float: right; border: 0; font-size: 22px; line-height: 1; padding: 2px 8px; } #progress label { font-size: 1rem; } #progress textarea { font-size: 13px; margin: 4px 0 2px; } .row-of-buttons { display: flex; gap: 10px; align-items: center; } [data-said] { color: var(--mute); }
+#progress { width: min(500px, calc(100vw - 24px)); padding: 22px 26px; } #progress h2 { font-size: 1.35rem; } #progress p { margin: 8px 0 14px; } #progress .close { float: right; border: 0; font-size: 22px; line-height: 1; padding: 2px 8px; } #progress label { font-size: 1rem; } #progress textarea { font-size: 13px; margin: 4px 0 2px; } .row-of-buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } [data-said], [data-sync-said] { color: var(--mute); } [data-sync-said]:empty { display: none; }
+#progress input[type=text] { margin: 4px 0 2px; letter-spacing: .06em; } .sync-code { font: 600 1.3rem/1.3 var(--sans); letter-spacing: .08em; user-select: all; }
+.by-hand { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); } .by-hand summary { font: 13px/1.5 var(--sans); color: var(--mute); cursor: pointer; }
 
 @media (max-width: 1060px) {
   .front { grid-template-columns: minmax(0, 1fr); } .title h1 { padding-right: 0; } .begin { grid-row: 3; margin-bottom: 26px; } .bar.home { position: static; padding: 10px 28px 0; }

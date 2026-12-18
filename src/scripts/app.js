@@ -1,4 +1,8 @@
+import { CODE, merge, showCode, tidyCode } from '../../lib/merge.js';
+
 const KEY = 'mfcstcm_read_v1';
+// The sync code of this browser, and the time of each un-tick, so that an un-tick reaches the other devices.
+const LINK = 'mfcstcm_sync_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -10,11 +14,20 @@ const load = () => {
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch { return {}; }
 };
-const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); paint(); };
+const link = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LINK) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? { ...v, unread: v.unread && typeof v.unread === 'object' ? v.unread : {} } : { unread: {} };
+  } catch { return { unread: {} }; }
+};
+const setLink = (v) => localStorage.setItem(LINK, JSON.stringify(v));
+let changes = 0;
+const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); changes++; paint(); soon(); };
 const toggle = (id) => {
-  const state = load();
-  if (state[id]) delete state[id];
-  else state[id] = { readAt: new Date().toISOString() };
+  const state = load(), now = new Date().toISOString(), l = link();
+  if (state[id]) { delete state[id]; l.unread[id] = now; }
+  else { state[id] = { readAt: now }; delete l.unread[id]; }
+  setLink(l);
   save(state);
 };
 
@@ -50,7 +63,7 @@ document.addEventListener('click', (e) => {
   const mark = e.target.closest('[data-mark]');
   if (mark) toggle(mark.dataset.mark);
 });
-addEventListener('storage', (e) => { if (e.key === KEY) paint(); });
+addEventListener('storage', (e) => { if (e.key === KEY) paint(); if (e.key === LINK) showSync(); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
 document.addEventListener('mouseover', (e) => {
   const a = e.target.closest?.('.strip a');
@@ -194,7 +207,7 @@ for (const b of $$('[data-open]')) b.addEventListener('click', () => open(b.data
 for (const d of [search, progress]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 function open(name) {
   hideCard();
-  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; progress.showModal(); }
+  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; showSync(); progress.showModal(); }
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hideCard();
@@ -296,10 +309,97 @@ $('[data-import]').addEventListener('click', () => {
   try { given = JSON.parse($('[data-paste]').value); } catch { given = null; }
   const good = given && typeof given === 'object' && !Array.isArray(given) && Object.entries(given).filter(([, v]) => v && typeof v.readAt === 'string');
   if (!good?.length) { say('That isn’t a code from this site.'); return; }
+  const l = link();
+  for (const [id] of good) delete l.unread[id];
+  setLink(l);
   save({ ...load(), ...Object.fromEntries(good.map(([id, v]) => [id, { readAt: v.readAt }])) });
   $('[data-paste]').value = '';
   say(`Added ${good.length} ${good.length === 1 ? 'tick' : 'ticks'}.`);
 });
+
+// ---------- sync code: the same ticks on each device, with no name and no email ----------
+
+const time = (v) => { const d = new Date(v); return Number.isNaN(+d) ? new Date().toISOString() : d.toISOString(); };
+const snapshot = () => ({ read: Object.fromEntries(Object.entries(load()).map(([id, v]) => [id, time(v?.readAt)])), unread: link().unread });
+const SYNC_WORDS = {
+  ok: 'Your ticks are in step.',
+  offline: 'No connection. Your ticks stay in this browser, and the site tries again later.',
+  failed: 'The site could not save your ticks. It tries again later.',
+  shape: 'A code has 16 letters and numbers.',
+  unknown: 'No ticks are stored under that code. Check each character.',
+  gone: 'The stored copy was deleted on another device. Your ticks stay in this browser.',
+  stopped: 'Sync is off in this browser. Your ticks stay here.',
+  forgotten: 'The stored copy is deleted. Your ticks stay in this browser.',
+  copied: 'Copied.',
+  link: 'Copied. Open the link on your other device.',
+};
+function showSync(state = '') {
+  const { code } = link();
+  $('[data-sync-off]').hidden = !!code;
+  $('[data-sync-on]').hidden = !code;
+  $('[data-sync-shown]').textContent = code ? showCode(code) : '';
+  $('[data-sync-said]').textContent = SYNC_WORDS[state] ?? '';
+  return state;
+}
+
+let timer = null, lastSync = 0;
+function soon() { if (!link().code) return; clearTimeout(timer); timer = setTimeout(syncNow, 800); }
+const send = (body) => fetch('/api/sync/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+// Sends the ticks of this browser, and takes back the ticks of all devices. `make` is true only for a new code.
+async function syncNow({ code = link().code, make = false } = {}) {
+  if (!code) return '';
+  clearTimeout(timer); timer = null;
+  const sent = changes;
+  let res;
+  try { res = await send({ code, make, ...snapshot() }); } catch { return showSync('offline'); }
+  if (res.status === 404) {
+    if (link().code !== code) return showSync('unknown');
+    setLink({ unread: link().unread });
+    return showSync('gone');
+  }
+  if (!res.ok) return showSync('failed');
+  // A tick made while the answer was on its way is in snapshot(), so it is not lost.
+  const all = merge(await res.json(), snapshot());
+  localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all.read).map(([id, readAt]) => [id, { readAt }]))));
+  setLink({ code, unread: all.unread });
+  lastSync = Date.now();
+  paint();
+  if (changes !== sent) soon();
+  return showSync('ok');
+}
+
+$('[data-sync-make]').addEventListener('click', () => {
+  const letters = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  syncNow({ code: [...crypto.getRandomValues(new Uint8Array(16))].map((n) => letters[n % 32]).join(''), make: true });
+});
+const useCode = () => { const code = tidyCode($('[data-sync-code]').value); if (CODE.test(code)) syncNow({ code }); else showSync('shape'); };
+$('[data-sync-use]').addEventListener('click', useCode);
+$('[data-sync-code]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useCode(); } });
+$('[data-sync-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(showCode(link().code)); showSync('copied'); });
+$('[data-sync-link]').addEventListener('click', async () => { await navigator.clipboard.writeText(`${location.origin}/#sync=${link().code}`); showSync('link'); });
+$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); $('[data-sync-code]').value = ''; showSync('stopped'); });
+$('[data-sync-forget]').addEventListener('click', async () => {
+  clearTimeout(timer); timer = null;
+  let res;
+  try { res = await send({ code: link().code, forget: true }); } catch { res = null; }
+  if (!res?.ok) { showSync(res ? 'failed' : 'offline'); return; }
+  setLink({ unread: link().unread });
+  $('[data-sync-code]').value = '';
+  showSync('forgotten');
+});
+
+// A link from another device carries the code after the # sign, which a browser does not send to a server.
+const carried = /^#sync=(.+)$/.exec(location.hash)?.[1];
+if (carried) {
+  history.replaceState(null, '', location.pathname + location.search);
+  const code = tidyCode(decodeURIComponent(carried));
+  $('#progress').showModal();
+  if (CODE.test(code)) syncNow({ code }); else showSync('shape');
+} else { showSync(); syncNow(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastSync > 20_000) syncNow(); });
+// A tick just before the reader leaves the page: send it on the way out.
+addEventListener('pagehide', () => { if (timer && link().code) navigator.sendBeacon('/api/sync/', new Blob([JSON.stringify({ code: link().code, ...snapshot() })], { type: 'application/json' })); });
 
 // ---------- old links: /#slug from meditationbook.page, or a section that moved ----------
 

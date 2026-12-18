@@ -16,6 +16,14 @@ Don't touch: upstream repo, meditationbook-map, public visibility, domain (Q1), 
 - [x] The daily sync workflow ran on GitHub, and a private deployment serves the site (mechanical: run URL + HTTP check): https://github.com/alex-is-learning/meditationbook-reader/actions/runs/50085237607, and https://meditationbook-reader.vercel.app/ gives 302 to a visitor with no login, 200 to Alex
 - [x] The home page shows all nine volumes at 1409 x 749 and a fresh reader can say what to read first (judgement)
 
+Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goal: a reader makes a sync code on one device, types it on a second, and the ticks stay in step, with no name and no email. Don't touch: public visibility, Mark, the key `mfcstcm_read_v1`, highlights and notes.
+- [ ] Sync: the endpoint joins two devices, carries an un-tick, refuses a bad code, an unknown code and a too-large body, and deletes on request (mechanical: npm run check:sync)
+- [ ] Sync: in Chrome, browser A makes a code, browser B types it and gets the ticks of A, and an un-tick in B reaches A. The old tests pass (mechanical: npm run check:pages)
+- [ ] Sync: the live endpoint on meditationbookdotpage.beauty stores, returns and deletes a test set (mechanical: node scripts/checks/sync-live.mjs)
+- [ ] Sync: a stored record holds a hash and ticks only: no code, name, email or address (mechanical: read the stored record in the live check)
+- [ ] Sync: text, links, notice and altered-book checks still pass (mechanical: npm run check)
+- [ ] Sync: a fresh reader of the box behind "N of 296 read" can say how to get ticks to a second device (judgement)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|

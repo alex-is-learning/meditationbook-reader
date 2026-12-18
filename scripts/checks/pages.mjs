@@ -2,12 +2,23 @@ import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { handle } from '../../lib/sync.js';
+import { memoryStore } from '../../lib/store.js';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.wasm': 'application/wasm' };
 
-const server = createServer((req, res) => {
+const kept = memoryStore();
+const server = createServer(async (req, res) => {
+  if (new URL(req.url, 'http://x').pathname === '/api/sync/') {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const answer = await handle(new Request('http://x/api/sync/', { method: req.method, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), kept);
+    res.writeHead(answer.status, { 'content-type': 'application/json' });
+    res.end(await answer.text());
+    return;
+  }
   let f = join(DIST, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
   const found = existsSync(f);
@@ -173,12 +184,57 @@ const code = await vol.evaluate(() => localStorage.mfcstcm_read_v1);
 const other = await browser.createBrowserContext();
 const laptop = await open('/', { context: other });
 await (await front(laptop)).click('[data-open=progress]');
+await laptop.$eval('.by-hand', (d) => { d.open = true; });
 await laptop.$eval('[data-paste]', (t, c) => { t.value = c; }, code);
 await (await front(laptop)).click('[data-import]');
-ok('ticks move to a second browser by code', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code) && (await laptop.$eval('[data-said]', (s) => s.textContent)) === 'Added 2 ticks.');
+ok('ticks move to a second browser by hand', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code) && (await laptop.$eval('[data-said]', (s) => s.textContent)) === 'Added 2 ticks.');
 await laptop.$eval('[data-paste]', (t) => { t.value = 'rubbish'; });
 await (await front(laptop)).click('[data-import]');
-ok('a wrong code changes nothing', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code));
+ok('text that is not from this site changes nothing', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code));
+
+// ---------- sync code: two browsers, one set of ticks ----------
+const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Your ticks are in step.', { timeout: 5000 }).then(() => true, () => false);
+const pressed = (p, id) => p.$eval(`[data-id="${id}"] .tick`, (t) => t.getAttribute('aria-pressed') === 'true');
+const one = await open('/v/4/', { context: await browser.createBrowserContext() });
+await (await front(one)).click('[data-id="p3"] .tick');
+await one.click('[data-open=progress]');
+await one.click('[data-sync-make]');
+const made = await inStep(one);
+const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
+ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
+const [[syncFile, syncRecord]] = [...kept.map];
+ok('the store holds a hash and the ticks, and not the code', kept.map.size === 1 && /^sync\/[0-9a-f]{64}\.json$/.test(syncFile) && !(syncFile + syncRecord).includes(syncCode.replaceAll('-', '')) && Object.keys(JSON.parse(syncRecord)).join() === 'read,unread', syncFile.slice(0, 18));
+
+const two = await open('/v/4/', { context: await browser.createBrowserContext() });
+await (await front(two)).click('[data-open=progress]');
+await two.type('[data-sync-code]', syncCode.toLowerCase().replaceAll('-', ' '));
+await two.click('[data-sync-use]');
+ok('a second browser with the code gets the ticks, typed in lower case with spaces', await inStep(two) && await pressed(two, 'p3') && !(await pressed(two, 'p4')));
+await two.keyboard.press('Escape');
+await two.click('[data-id="p3"] .tick');
+await two.click('[data-id="p4"] .tick');
+await wait(1500);
+await (await front(one)).reload({ waitUntil: 'load' });
+await one.waitForFunction(() => document.querySelector('[data-id="p4"] .tick').getAttribute('aria-pressed') === 'true', { timeout: 5000 }).catch(() => {});
+ok('a new tick and an un-tick reach the first browser', await pressed(one, 'p4') && !(await pressed(one, 'p3')));
+
+const three = await open('/', { context: await browser.createBrowserContext() });
+await (await front(three)).click('[data-open=progress]');
+await three.type('[data-sync-code]', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ');
+await three.click('[data-sync-use]');
+await three.waitForFunction(() => document.querySelector('[data-sync-said]').textContent !== '', { timeout: 5000 }).catch(() => {});
+ok('a code that the site does not know finds nothing and says so', (await three.$eval('[data-sync-said]', (s) => s.textContent)).startsWith('No ticks are stored under that code') && kept.map.size === 1 && await three.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code));
+const byLink = await open(`/#sync=${syncCode.replaceAll('-', '')}`, { context: await browser.createBrowserContext() });
+ok('a link with the code joins a third device and leaves no code in the address', await inStep(await front(byLink)) && await byLink.evaluate(() => location.hash === '' && Object.keys(JSON.parse(localStorage.mfcstcm_read_v1)).join() === 'p4'));
+
+await (await front(one)).click('[data-open=progress]');
+await one.click('[data-sync-forget]');
+await one.waitForFunction(() => document.querySelector('[data-sync-said]').textContent.startsWith('The stored copy is deleted'), { timeout: 5000 }).catch(() => {});
+await one.keyboard.press('Escape');
+ok('"Delete the stored copy" empties the store, and the ticks stay in the browser', kept.map.size === 0 && await pressed(one, 'p4') && await one.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+await (await front(two)).reload({ waitUntil: 'load' });
+await two.waitForFunction(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code, { timeout: 5000 }).catch(() => {});
+ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 && await pressed(two, 'p4') && await two.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
 
 for (const [from, to] of [['/#95', '/v/4/preliminary-auxiliary-practices/'], ['/#do-less', '/v/9/appendix-2-preliminary-auxiliary-practices-full/'], ['/v/3/p2/', '/v/4/p2/']]) {
   const p = await open(from, { context: ctx });
