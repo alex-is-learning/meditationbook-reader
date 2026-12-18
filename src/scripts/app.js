@@ -207,7 +207,7 @@ for (const b of $$('[data-open]')) b.addEventListener('click', () => open(b.data
 for (const d of [search, progress]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 function open(name) {
   hideCard();
-  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; showSync(); progress.showModal(); }
+  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; showSync(link().code ? lastSyncState : ''); progress.showModal(); }
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hideCard();
@@ -333,8 +333,10 @@ const SYNC_WORDS = {
   copied: 'Copied.',
   link: 'Copied. Open the link on your other device.',
 };
+let lastSyncState = '';
 function showSync(state = '') {
   const { code } = link();
+  if (['ok', 'offline', 'failed'].includes(state)) lastSyncState = state;
   $('[data-sync-off]').hidden = !!code;
   $('[data-sync-on]').hidden = !code;
   $('[data-sync-shown]').textContent = code ? showCode(code) : '';
