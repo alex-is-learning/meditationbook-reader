@@ -50,6 +50,15 @@ const ctx = await browser.createBrowserContext();
 const home = await open('/', { context: ctx });
 const last = await home.$$eval('.vol', (v) => ({ n: v.length, bottom: Math.round(Math.max(...v.map((x) => x.getBoundingClientRect().bottom))) }));
 ok('nine volumes are visible at 1409 x 749 without a scroll', last.n >= 9 && last.bottom <= 749, `${last.n} rows, last ends at ${last.bottom}`);
+const scale = await home.$$eval('.vol', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a')]; return a.reduce((n, e) => n + e.getBoundingClientRect().width, 0) / a.reduce((n, e) => n + +e.style.flexGrow, 0); }));
+ok('each volume bar is drawn at one scale, so its length is its reading time', Math.max(...scale) / Math.min(...scale) < 1.15, `pixels for each word: ${Math.min(...scale).toFixed(4)} to ${Math.max(...scale).toFixed(4)}`);
+const split = await home.$eval('.strip a[data-part]', (a) => ({ id: a.dataset.id, vol: a.closest('.vol').dataset.vol }));
+await home.evaluate((id) => localStorage.setItem('mfcstcm_read_v1', JSON.stringify({ [id]: { readAt: new Date().toISOString() } })), split.id);
+await home.reload();
+const once = await home.$eval(`[data-vol="${split.vol}"] .count`, (c) => c.textContent);
+ok('a section that continues on a second line counts as one', once.startsWith('1 of'), once);
+await home.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
+await home.reload();
 
 const vol = await open('/v/4/', { context: ctx });
 await (await front(vol)).click('[data-id="p3"] .tick');

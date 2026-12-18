@@ -9,6 +9,12 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 - Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
 - The site is private and `noindex` until Alex makes it public.
 
+## Address
+
+- https://meditationbookdotpage.beauty/ (`www` redirects to it). The older https://meditationbook-reader.vercel.app/ also works.
+- Alex bought the name through Vercel on 18 Dec 2026. The owner record is A Large Company Ltd. It renews each December for US$16.99, and Vercel holds its DNS.
+- Each address asks for Alex's Vercel login (project setting `ssoProtection: all`). Only Alex makes the site public.
+
 ## Commands
 
 | Command | Does |
@@ -23,6 +29,8 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
+
+Home page bars: one full line is two hours of reading (`LINE` in `src/pages/index.astro`), so a long volume takes more lines. A section that crosses a line end has two pieces with one `data-id`, and the second piece has `data-part`. Count sections with `:not([data-part])`.
 
 ## How it works
 

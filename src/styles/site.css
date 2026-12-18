@@ -77,10 +77,11 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .reference .num, .reference .name { font-size: 1.05rem; } .reference .vol { min-height: 40px; padding: 6px 0; }
 .time, .count, .min { font: 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--mute); text-align: right; white-space: nowrap; }
 .time { color: var(--ink); }
-.strip { display: flex; height: 18px; position: relative; z-index: 1; }
+.strip { display: flex; flex-direction: column; gap: 3px; position: relative; z-index: 1; }
+.line { display: flex; height: 10px; } .line i { flex: 1 1 0; }
 .strip a { flex: 1 1 0; min-width: 1.5px; background: var(--k-done); box-shadow: inset -1px 0 var(--bg); transition: opacity .15s; }
 .strip a.draft { background-color: var(--k-draft); } .strip a.filler { background-color: var(--k-filler); } .strip a.is-read { background-color: var(--k-read); }
-.strip a:hover { background-color: var(--link); }
+.strip a:hover, .strip a.on { background-color: var(--link); }
 [data-lens-now=tour] .strip a:not([data-tour]), [data-lens-now=done] .strip a:not(.done), [data-lens-now=unread] .strip a.is-read { opacity: .16; }
 
 .begin h2 { font-size: 1.2rem; font-style: italic; margin-bottom: 4px; padding-top: 4px; }
@@ -167,7 +168,7 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .front { padding: 12px 18px; } .title h1 { font-size: 1.65rem; } .title p { font-size: .95rem; }
   .map { gap: 8px; } .segments a span { display: none; } .segments a { justify-content: center; padding: 0; min-width: 7px; } .segments a:not(:has(span)) b { font-size: 10px; } .core .segments a:not(:has(span)) b { font-size: 0; } .reference .segments a:not(:has(span)) b { font-size: 0; }
   .lens { flex-wrap: wrap; margin-left: -8px; } .lens button { padding: 7px 8px; } .lens-note { width: 100%; margin: 0 8px; } .key { margin: 4px 0 4px -2px; }
-  .vol, .reference .vol { grid-template-columns: 1.4rem minmax(0, 1fr) auto; padding: 11px 0 12px; row-gap: 7px; } .strip { grid-column: 2 / -1; grid-row: 2; pointer-events: none; height: 12px; } .count { grid-column: 2 / -1; grid-row: 3; text-align: left; display: none; } .vol.begun .count { display: block; }
+  .vol, .reference .vol { grid-template-columns: 1.4rem minmax(0, 1fr) auto; padding: 11px 0 12px; row-gap: 7px; } .strip { grid-column: 2 / -1; grid-row: 2; pointer-events: none; } .line { height: 8px; } .count { grid-column: 2 / -1; grid-row: 3; text-align: left; display: none; } .vol.begun .count { display: block; }
   .list, .page { padding: 24px 18px 32px; } .list h1, .page h1 { font-size: 1.7rem; } .end, .notice, body:has(.front) .notice { padding-inline: 18px; }
   .row { grid-template-columns: 24px minmax(0, 1fr) 3.4rem; padding: 9px 0 9px calc(var(--d, 0) * .5rem); } .row .len { display: none; } .gloss { display: block; margin: 0; } .group > :is(h2, h3, h4, h5, h6) { padding-left: calc(var(--d, 0) * .5rem); } .tick { width: 22px; height: 22px; } .tick[aria-pressed=true]::after { left: 7px; top: 3.5px; }
   .filters { margin-left: -8px; } .filters button { padding: 7px 8px; } .filters label { padding: 4px 8px; }

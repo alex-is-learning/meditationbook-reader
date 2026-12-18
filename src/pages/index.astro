@@ -12,6 +12,23 @@ const tourIds = new Set(guidedTour.flatMap((g) => g.sectionIds));
 const all = book.volumes.flatMap((v) => readable(v.items));
 const count = (list) => `${list.length} sections, ${duration(Math.round(list.reduce((n, s) => n + s.wordCount, 0) / 250))}`;
 const kind = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : 'done');
+// One full line of a volume's bar is two hours of reading, so the area of a bar is its length.
+const LINE = 30000;
+const linesOf = (list) => {
+  const out = [];
+  let pieces = [], room = LINE;
+  for (const s of list) {
+    let left = Math.max(s.wordCount, 20), part = false;
+    while (left > 0) {
+      const words = Math.min(left, room);
+      pieces.push({ s, words, part });
+      left -= words; room -= words; part = true;
+      if (room === 0) { out.push({ pieces, room }); pieces = []; room = LINE; }
+    }
+  }
+  if (pieces.length) out.push({ pieces, room });
+  return out;
+};
 ---
 <Base home>
   <div class="front">
@@ -53,9 +70,14 @@ const kind = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : '
                 <span class="num">{v.number || '?'}</span>
                 <a class="name" href={`/v/${v.number}/`}>{v.title}</a>
                 <span class="strip">
-                  {list.map((s) => (
-                    <a class={kind(s)} tabindex="-1" aria-hidden="true" href={s.route} data-id={s.id} data-tour={tourIds.has(s.id) ? '' : undefined} style={`flex-grow:${Math.max(s.wordCount, 20)}`}
-                      data-card={JSON.stringify({ title: s.title, gloss: s.gloss ?? undefined, meta: timeOf(s) })}></a>
+                  {linesOf(list).map((line) => (
+                    <span class="line">
+                      {line.pieces.map(({ s, words, part }) => (
+                        <a class={kind(s)} tabindex="-1" aria-hidden="true" href={s.route} data-id={s.id} data-part={part ? '' : undefined} data-tour={tourIds.has(s.id) ? '' : undefined} style={`flex-grow:${words}`}
+                          data-card={JSON.stringify({ title: s.title, gloss: s.gloss ?? undefined, meta: timeOf(s) })}></a>
+                      ))}
+                      {line.room > 0 && <i style={`flex-grow:${line.room}`}></i>}
+                    </span>
                   ))}
                 </span>
                 <span class="time">{duration(v.totalMinutes)}</span>

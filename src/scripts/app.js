@@ -32,7 +32,7 @@ function paint() {
   }
   for (const el of $$('[data-read-total]')) el.textContent = Object.keys(state).length;
   for (const vol of $$('.vol')) {
-    const n = $$('.strip .is-read', vol).length;
+    const n = $$('.strip .is-read:not([data-part])', vol).length;
     vol.classList.toggle('begun', n > 0);
     countInto($('.count', vol), n);
   }
@@ -51,6 +51,12 @@ document.addEventListener('click', (e) => {
   if (mark) toggle(mark.dataset.mark);
 });
 addEventListener('storage', (e) => { if (e.key === KEY) paint(); });
+// A long section continues on the next line of a volume's bar: light every piece of it together.
+document.addEventListener('mouseover', (e) => {
+  const a = e.target.closest?.('.strip a');
+  for (const el of $$('.strip a.on')) el.classList.remove('on');
+  if (a) for (const el of $$(`.strip a[data-id="${CSS.escape(a.dataset.id)}"]`)) el.classList.add('on');
+});
 addEventListener('pageshow', (e) => { if (e.persisted) paint(); });
 
 // ---------- radio groups, lens, filters ----------
@@ -63,7 +69,7 @@ function choose(button) {
   if (button.dataset.lens) {
     $('.library').dataset.lensNow = button.dataset.lens;
     $('.lens-note').innerHTML = '';
-    const note = button.dataset.lens === 'unread' ? `${$$('.strip a:not(.is-read)').length} sections` : button.dataset.note;
+    const note = button.dataset.lens === 'unread' ? `${$$('.strip a:not(.is-read):not([data-part])').length} sections` : button.dataset.note;
     if (note) $('.lens-note').append(note);
     if (button.dataset.lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
   }
