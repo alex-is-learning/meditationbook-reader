@@ -6,3 +6,4 @@ src/generated/
 .vercel/
 .DS_Store
 *.log
+wireframes/
