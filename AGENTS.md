@@ -1,16 +1,17 @@
 # meditationbook-reader
 
-A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mastery* (https://meditationbook.page/, source https://github.com/meditationstuff/protocol_1). Every build pulls his Markdown and compiles the site from it. Run record: `BAKE.md`.
+A static reader for *Meditation from Cold Start to Complete Mastery* by “meditationstuff” and collaborators (https://meditationbook.page/, source https://github.com/meditationstuff/protocol_1). Every build pulls his Markdown and compiles the site from it. Run record: `BAKE.md`.
 
 ## Rules
 
+- In this repo and on the site, the author has the name that the book gives: “meditationstuff”.
 - Never copy or edit his prose in this repo. `.upstream/` and `src/generated/` are git-ignored.
 - Never reorder, rename or summarise his sections. The only change to his page is that words his page hides are visible (see "Traps").
 - Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
 - The site knows a reader only by a sync code that the reader's browser makes. Do not add accounts, names or email addresses. See "Sync code".
 - The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
 - The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
-- Alex's name is at the foot of the home page and on the About page, and on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
+- Alex's name is at the foot of the home page, and on an About page when the site has one. It is on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
 - Write the site's own sentences as a person talks, with contractions. Do not write them in a controlled English: Alex found the first version clunky. Alex reads each new sentence before it goes live.
 
 ## Address
@@ -69,7 +70,7 @@ A reader can keep the same ticks on each device with no account. Alex chose this
 - Only the device that made a code can start a record (`make: true`). A code with a typing error finds nothing, and the box says so.
 - "Delete the copy on the site" removes the file. Each browser keeps its own ticks in `localStorage` (`mfcstcm_read_v1`) and its code and un-tick times in `mfcstcm_sync_v1`.
 - `npm run dev` has no endpoint. Test sync with `npm run check:pages`, which serves `/api/sync/` from memory, or on the deployed site.
-- The Vercel Firewall has one rule, "Sync request limit": 30 requests a minute from one address to `/api/sync`, then HTTP 429 (`vercel firewall rules list`). The rule is a project setting and is not in the repo. A record never expires. Each page view by a reader with a code makes one request. The Vercel team is on the Pro plan, so use above the included Blob amounts costs money.
+- The Vercel Firewall has one rule, "Sync request limit": 30 requests a minute from one address to `/api/sync`, then HTTP 429 (`vercel firewall rules list`). The rule is a project setting and is not in the repo. A record never expires. Each page view by a reader with a code makes one request. Use above the included Blob amounts of the Vercel plan costs money.
 
 ## How it works
 
@@ -80,7 +81,7 @@ A reader can keep the same ticks on each device with no account. Alex chose this
 
 A new top-level contents entry that matches no volume goes to volume 0, "recently moved". An appendix file with no heading id gets its file name as the address. Nothing is dropped.
 
-If the repo becomes public, GitHub stops the daily schedule after 60 days with no commit. Start it again in the Actions tab.
+The repo is public, so GitHub stops the daily schedule after 60 days with no commit. Start it again in the Actions tab.
 
 ## Traps
 

@@ -93,7 +93,7 @@ export function buildFakeDist(upstreamDir, outDir, { aliases = true } = {}) {
   });
   const chrome = (title, canon, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body>
 <header><a href="/">Home</a> <a data-canonical href="${canon}">Read on meditationbook.page</a></header>
-<p data-notice>This is an unofficial, non-commercial reader for a book by Mark Lippmann.</p>
+<p data-notice>This is an unofficial, non-commercial reader for a book by meditationstuff.</p>
 <p data-commit>${sha} · ${date}</p>
 ${body}
 </body></html>`;

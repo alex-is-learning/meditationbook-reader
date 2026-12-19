@@ -1,5 +1,5 @@
 # BAKE — meditationbook-reader (2026-12-17)
-Goal: a private, working reader for Mark Lippmann's book, compiled from meditationstuff/protocol_1 on every build, with a daily sync.
+Goal: a private, working reader for the book by “meditationstuff”, compiled from meditationstuff/protocol_1 on every build, with a daily sync.
 Budget: 3 hours, started 2026-12-17T14:32:15Z
 Lead: Fable 5.2; workers: Sonnet
 Spec: in Alex's private notes.
@@ -38,10 +38,10 @@ Run 3, link preview and public repo (2026-12-19, budget 45 minutes, lead Fable 5
 | Group headings | A parent with children and under 150 words of its own sits on the volume page. The spec said 20 words | `INLINE_INTRO_WORDS` in the compiler |
 | Guided tour | A link to a group means the whole group: 111 sections, 6.5 hours | `guidedTour` in the compiler |
 | "Finished" | Not used. Only the author's own draft and stub marks show | `src/pages/index.astro` |
-| Privacy | Vercel login on every deployment, `noindex`, private repo | Vercel project settings, Deployment Protection |
+| Privacy | Vercel login on every deployment, `noindex`, private repo. All three until 19 Dec 2026: see the rows below | Vercel project settings, Deployment Protection |
 | Version that deploys | The commit in `upstream-state.json`. Only the sync moves it, after the checks | `scripts/fetch-upstream.mjs` |
 | Sync without email (run 2) | A 16-character code made in the browser. The server keeps ticks under a hash of the code | remove `api/`, `lib/`, the sync part of `src/scripts/app.js` and of the box in `src/layouts/Base.astro` |
-| Where the ticks are kept | Private Vercel Blob store `meditationbook-ticks`, London, the same kind as the funding directory | `vercel blob delete-store`, after a copy with `vercel blob list` and `get` |
+| Where the ticks are kept | Private Vercel Blob store `meditationbook-ticks`, London | `vercel blob delete-store`, after a copy with `vercel blob list` and `get` |
 | Server shape | One root `api/` function beside the static Astro build. No Astro adapter, so `dist/` and the checks did not change | move the handler to an Astro endpoint with `@astrojs/vercel` |
 | Who can start a record | Only the device that made the code (`make: true`). A typing error then finds nothing | `handle()` in `lib/sync.js` |
 | Old copy-and-paste of ticks | Kept, closed by default, as "Move ticks by hand" | `src/layouts/Base.astro` |
@@ -49,9 +49,14 @@ Run 3, link preview and public repo (2026-12-19, budget 45 minutes, lead Fable 5
 | Clock that runs fast | The server sets a future time to its own time, and the page takes the answer of the server. A slow clock can still lose its own newer un-tick | `handle()` and `syncNow()` |
 | Section ids | Any text of 1 to 200 characters with no control character, since an id is a key and never a file name. One bad id no longer stops sync | `okId` in `lib/merge.js` |
 | Rate limit | Live since 19 Dec 2026: Vercel Firewall rule "Sync request limit", 30 requests a minute from one address to `/api/sync`, then HTTP 429. Tested: request 31 of 36 got 429 | `vercel firewall rules remove "Sync request limit"`, then `vercel firewall publish` |
-| Site is public (19 Dec 2026) | Alex: "I want meditationbookdotpage.beauty to be public facing!" The Vercel login is off. The GitHub repo stays private | `vercel project protection enable --sso` |
+| Site is public (19 Dec 2026) | Alex: "I want meditationbookdotpage.beauty to be public facing!" The Vercel login is off | `vercel project protection enable --sso` |
 | Search engines | The pages keep `noindex`. The site is a copy of another person's book, and a listed page is slow to remove. Alex decides when this changes | Delete the `robots` line in `src/layouts/Base.astro` |
 | Header button | A second button, "Save your progress", opens the box. Alex found that "0 of 296 read" did not show that a click gives a sync code. With a code it says "Progress saved", and "Not saved yet" after a sync that failed. Below 900 px only the home page shows it, because the other headers are full | Delete the `data-sync-open` button in `src/layouts/Base.astro` and its line in `showSync` |
+| Link preview picture | `public/card.png`, 1200 by 630: the home page at 1380 px with the buttons and the side column hidden. Tried 1200 px (large type, volume 9 cut off) and 1500 px (all volumes, small type). 1380 px is the widest that shows all nine | `CARD_W=1200 node scripts/make-card.mjs` |
+| Credit | "Site built by Alex Large. Code on GitHub." at the foot of the home page only. Alex: "I wouldn't want to plaster my name on every page" | Delete the `data-credit` line in `src/layouts/Base.astro` |
+| GitHub repo is public (19 Dec 2026) | Alex chose it. The history stays. A reviewer (Opus) read the files and the history first: no secret, none of the author's prose, and small owner details in old commits only | `gh repo edit alex-is-learning/meditationbook-reader --visibility private --accept-visibility-change-consequences` |
+| Name of the author | The repo files say “meditationstuff”, as the book does | - |
+| The site's own sentences | A second model (GPT-6 Astra) made a first pass at Alex's request: 13 pieces with new words, 16 kept, and a draft of an About page. They wait for Alex in a document. Nothing of it is live | - |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
