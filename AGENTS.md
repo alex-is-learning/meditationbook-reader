@@ -4,7 +4,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 
 ## Rules
 
-- In this repo and on the site, the author has the name that the book gives: “meditationstuff”.
+- The site's own sentences call the author "Mark", never "the author". Alex and Mark are in the same online community, and most readers know Mark. The line under the title and the rights line keep “meditationstuff”, the name on the book.
 - Never copy or edit his prose in this repo. `.upstream/` and `src/generated/` are git-ignored.
 - Never reorder, rename or summarise his sections. The only change to his page is that words his page hides are visible (see "Traps").
 - Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
@@ -12,7 +12,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 - The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
 - The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
 - Alex's name is at the foot of the home page, and on an About page when the site has one. It is on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
-- Write the site's own sentences as a person talks, with contractions. Do not write them in a controlled English: Alex found the first version clunky. Alex reads each new sentence before it goes live.
+- Write the site's own sentences as a relaxed person talks to friends, with contractions. Do not write them in a controlled English or in the voice of an institution: Alex found the first version clunky and the second too formal. Alex reads each new sentence before it goes live.
 
 ## Address
 
