@@ -170,7 +170,7 @@ await wait(300);
 ok('a direct link to a small practice is clear of the filter box', await deep.evaluate(() => document.getElementById('sense-now').getBoundingClientRect().top >= document.querySelector('.filter').getBoundingClientRect().bottom - 1));
 await deep.goto(`${base}/v/5/`);
 ok('the groups of volume 5 are near the top on a phone', await deep.$eval('.jumps a', (a) => a.getBoundingClientRect().top < 900));
-const small = await deep.$$eval('.tools button, .filters button, .filters label', (b) => b.filter((x) => x.getBoundingClientRect().height < 36).map((x) => x.textContent));
+const small = await deep.$$eval('.tools button, .filters button, .filters label', (b) => b.filter((x) => x.getClientRects().length && x.getBoundingClientRect().height < 36).map((x) => x.textContent));
 ok('phone controls are at least 36 px high', !small.length, small.join(', '));
 
 const aux = await open('/v/9/appendix-2-preliminary-auxiliary-practices-full/', { context: ctx });
@@ -197,9 +197,12 @@ const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync
 const pressed = (p, id) => p.$eval(`[data-id="${id}"] .tick`, (t) => t.getAttribute('aria-pressed') === 'true');
 const one = await open('/v/4/', { context: await browser.createBrowserContext() });
 await (await front(one)).click('[data-id="p3"] .tick');
-await one.click('[data-open=progress]');
+const saveLabel = (p) => p.$eval('[data-sync-open]', (b) => b.textContent);
+const labelBefore = await saveLabel(one);
+await one.click('[data-sync-open]');
 await one.click('[data-sync-make]');
 const made = await inStep(one);
+ok('the header says "Save your progress", and "Progress saved" after the reader makes a code', labelBefore === 'Save your progress' && made && await saveLabel(one) === 'Progress saved', `${labelBefore} / ${await saveLabel(one)}`);
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
 ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
 const [[syncFile, syncRecord]] = [...kept.map];
@@ -255,6 +258,10 @@ ok('"Delete the copy on the site" empties the store, and the ticks stay in the b
 await (await front(two)).reload({ waitUntil: 'load' });
 await two.waitForFunction(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code, { timeout: 5000 }).catch(() => {});
 ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 && await pressed(two, 'p4') && await two.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+ok('the header then says "Save your progress" again in both browsers', await saveLabel(one) === 'Save your progress' && await saveLabel(two) === 'Save your progress');
+const narrow = await open('/', { w: 320, h: 640, touch: true, context: await browser.createBrowserContext() });
+const fits = await narrow.evaluate(() => { const b = document.querySelector('[data-sync-open]').getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, shown: b.width > 0 && b.left >= 0 && b.right <= innerWidth }; });
+ok('"Save your progress" shows on the home page of a 320 px phone with no sideways scroll', fits.over <= 0 && fits.shown, `over ${fits.over}`);
 
 for (const [from, to] of [['/#95', '/v/4/preliminary-auxiliary-practices/'], ['/#do-less', '/v/9/appendix-2-preliminary-auxiliary-practices-full/'], ['/v/3/p2/', '/v/4/p2/']]) {
   const p = await open(from, { context: ctx });

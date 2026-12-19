@@ -345,6 +345,7 @@ function showSync(state = '') {
   $('[data-sync-on]').hidden = !code;
   $('[data-sync-shown]').textContent = code ? showCode(code) : '';
   $('[data-sync-said]').textContent = SYNC_WORDS[state] ?? '';
+  $('[data-sync-open]').textContent = !code ? 'Save your progress' : lastSyncState === 'ok' || !lastSyncState ? 'Progress saved' : 'Not saved yet';
   return state;
 }
 

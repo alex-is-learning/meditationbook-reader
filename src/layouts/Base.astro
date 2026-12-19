@@ -32,6 +32,7 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
+      <button type="button" data-open="progress" data-sync-open>Save your progress</button>
     </div>
   </header>
   <main id="main"><slot /></main>
@@ -51,7 +52,7 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
     <h2 id="progress-title"><span data-read-total>0</span> of {book.stats.sectionCount} sections read</h2>
     <div data-sync-off>
-      <p>Your ticks are saved in this browser only. A sync code keeps them the same on your other devices. It needs no name and no email.</p>
+      <p>Your ticks are in this browser only, and a browser can clear them. A sync code saves them on the site and keeps them the same on your other devices. It needs no name and no email.</p>
       <p class="row-of-buttons"><button type="button" data-sync-make>Make a sync code</button></p>
       <label>Or type a code from another device<input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-sync-code></label>
       <p class="row-of-buttons"><button type="button" data-sync-use>Use this code</button></p>
