@@ -192,6 +192,17 @@ await laptop.$eval('[data-paste]', (t) => { t.value = 'rubbish'; });
 await (await front(laptop)).click('[data-import]');
 ok('text that is not from this site changes nothing', await laptop.evaluate((c) => localStorage.mfcstcm_read_v1 === c, code));
 
+// ---------- the card that X and chat apps show for a link, and the credit ----------
+const tagsOf = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('meta[property^="og:"], meta[name="twitter:card"]')].map((m) => [m.getAttribute('property') ?? m.name, m.content])));
+const [homeTags, volTags] = [await tagsOf(home), await tagsOf(vol)];
+const picture = readFileSync(join(DIST, 'card.png'));
+ok('a link to a page has a card: title, line, its own address, and a picture of 1200 by 630',
+  homeTags['og:title'] === 'Meditation from Cold Start to Complete Mastery' && homeTags['og:url'] === 'https://meditationbookdotpage.beauty/' && volTags['og:url'] === `https://meditationbookdotpage.beauty${new URL(vol.url()).pathname}` && volTags['og:title'] !== homeTags['og:title']
+  && [homeTags, volTags].every((t) => t['og:description'] && t['og:image'] === 'https://meditationbookdotpage.beauty/card.png' && t['twitter:card'] === 'summary_large_image')
+  && picture.readUInt32BE(16) === 1200 && picture.readUInt32BE(20) === 630, `${picture.readUInt32BE(16)} x ${picture.readUInt32BE(20)}, ${Math.round(picture.length / 1024)} KB`);
+const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
+ok('the credit is at the foot of the home page and on no other page', (await credit(home)).includes('https://x.com/alexanderlarge_') && !(await credit(vol)).length && !(await credit(aux)).length);
+
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
 const pressed = (p, id) => p.$eval(`[data-id="${id}"] .tick`, (t) => t.getAttribute('aria-pressed') === 'true');

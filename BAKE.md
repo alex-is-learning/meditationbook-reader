@@ -2,8 +2,7 @@
 Goal: a private, working reader for Mark Lippmann's book, compiled from meditationstuff/protocol_1 on every build, with a daily sync.
 Budget: 3 hours, started 2026-12-17T14:32:15Z
 Lead: Fable 5.2; workers: Sonnet
-Spec: /Users/alexanderlarge/coding/organisation/vault/3 Projects/learning/meditation-from-cold-start/Meditationbook reader — architecture and UI spec (2026-12-17).md
-Ticket: ADM-133
+Spec: in Alex's private notes.
 Your call: Astro + Pagefind + Vercel. Front matter = "Start here" strip above Shelf 1 (spec Q3).
 Don't touch: upstream repo, meditationbook-map, public visibility, domain (Q1), any message to Mark (Q2).
 
@@ -23,6 +22,13 @@ Run 2, sync code (2026-12-18, budget 1 hour, lead Fable 5.2, reviewer Opus). Goa
 - [x] Sync: a stored record holds a hash and ticks only: no code, name, email or address (mechanical: read the stored record in the live check): the live check read the file from the store, 112 characters, keys `read` and `unread`, file name a 64-character hash
 - [x] Sync: text, links, notice and altered-book checks still pass (mechanical: npm run check): PASS text, links, notice, altered
 - [x] Sync: a fresh reader of the box behind "N of 296 read" can say how to get ticks to a second device (judgement): a Sonnet reader with only a picture of the box gave the right steps for both devices, and five unclear phrases were reworded
+
+Run 3, link preview and public repo (2026-12-19, budget 45 minutes, lead Fable 5.2, reviewer Opus). Goal: a link to the site shows a card on X, the GitHub repo is public with no owner details in its files, and the home page foot has a small credit. Don't touch: the author's text, a message to the author, `noindex`, the owner's name on a page that is not the home page or the About page.
+- [ ] Card: each page has `og:title`, `og:description`, `og:image` and `twitter:card`, and the picture on the live site is a 1200 x 630 PNG (mechanical: npm run check:pages, and curl of the live picture)
+- [ ] Credit: the foot of the home page has the credit with the X link and the code link, and no other page has it (mechanical: npm run check:pages)
+- [ ] Checks: text, links, notice, altered, sync and pages pass (mechanical: npm run check, check:sync, check:pages)
+- [ ] Repo content: no secret in the history, no owner detail in the tracked files, none of the author's prose in the repo (mechanical: gitleaks, git grep, and an Opus reviewer before the repo opens)
+- [ ] Repo: public on GitHub, a visitor with no login gets the page, and a push still makes a deployment (mechanical: gh repo view, curl, vercel ls)
 
 ## Decisions
 | Decision | Default taken | How to reverse |

@@ -1,6 +1,6 @@
 # meditationbook-reader
 
-A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mastery* (https://meditationbook.page/, source https://github.com/meditationstuff/protocol_1). Every build pulls his Markdown and compiles the site from it. Run record: `BAKE.md`. Ticket: ADM-133.
+A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mastery* (https://meditationbook.page/, source https://github.com/meditationstuff/protocol_1). Every build pulls his Markdown and compiles the site from it. Run record: `BAKE.md`.
 
 ## Rules
 
@@ -8,12 +8,15 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 - Never reorder, rename or summarise his sections. The only change to his page is that words his page hides are visible (see "Traps").
 - Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
 - The site knows a reader only by a sync code that the reader's browser makes. Do not add accounts, names or email addresses. See "Sync code".
-- The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can. The GitHub repo stays private.
+- The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
+- The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
+- Alex's name is at the foot of the home page and on the About page, and on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
+- Write the site's own sentences as a person talks, with contractions. Do not write them in a controlled English: Alex found the first version clunky. Alex reads each new sentence before it goes live.
 
 ## Address
 
 - https://meditationbookdotpage.beauty/ (`www` redirects to it). The older https://meditationbook-reader.vercel.app/ also works.
-- Alex bought the name through Vercel on 18 Dec 2026. The owner record is A Large Company Ltd. It expires on 18 Dec each year, and Vercel takes the renewal payment (US$16.99) 30 days before, on 18 Nov. To stop a renewal, turn off auto-renew by 17 Nov: `vercel domains auto-renew disable meditationbookdotpage.beauty`. Alex has a calendar event with two email alerts for 17 Nov 2027. Vercel holds its DNS.
+- The name is registered through Vercel, and Vercel holds its DNS. The renewal details are in Alex's private notes, not in this repo.
 - Each address is open to all visitors. Alex had the Vercel login turned off on 19 Dec 2026 (`vercel project protection disable --sso`). `vercel project protection enable --sso` puts the login back.
 
 ## Commands
@@ -30,6 +33,7 @@ A static reader for Mark Lippmann's *Meditation from Cold Start to Complete Mast
 | `npm run check:sync` | the sync endpoint with a store in memory: input that the page never sends, and two devices at one moment. Run after each change in `lib/` |
 | `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
+| `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page changes. Needs Chrome on the computer |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
