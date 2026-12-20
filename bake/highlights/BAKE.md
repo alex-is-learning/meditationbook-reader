@@ -45,6 +45,9 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| A public endpoint with limits in place of a test of its input (review 2: the counter file could reach 24 MB; review 3: made-up keys still made the list empty) | Rung 1, code: the endpoint accepts only a section and a key of the built book, so a made-up row cannot exist | `scripts/make-hl-keys.mjs`, `lib/popular.js`, proof in `scripts/checks/hl-keys.mjs` |
+| A check that proved the small case only (review 1: 40 highlights of 6,000 characters passed while 16,000 failed; review 3: two batches passed while four went round for ever) | Rung 2, checks: the sync journey has 400 highlights in 8 batches, counts the requests after the last batch, and has the 1,001 case | `scripts/checks/hl-sync.mjs`, `scripts/checks/sync.mjs` |
+| A site sentence that claimed more than the code does (the sync box: "It can’t read your highlights"; the counter: "doesn’t know who you are") | Rung 3, a rule, because no check can judge if a sentence is true: the section "Highlights and notes" says what each sentence can claim | `AGENTS.md` |
 
 ## Log
 - Step 1: Brief given. Lead wrote the shared code and the spec. Three lanes start side by side.
@@ -61,4 +64,5 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 - Step 8: A fresh Sonnet reviewer passed all 7 rubric lines at `010a25d`, with its own build and check runs on the server and its own reading of each check.
 - Step 9: A second fresh Opus review of the fixes said "not safe to put live". One real sync fault: the list of ids that the page knows as sent was written again from each request alone, so a set of more than two batches went round in a loop and only part reached the site (experiment: 400 highlights, 200 in the store). One real weakness of the counter: made-up keys in real sections. 20 requests put 60 false rows at the top and the list showed nothing, and about 2,000 requests filled the file. Both went back to the workers. The counter fix is rung 1 of the ladder: the server accepts only a section and a key that are in the built book, so the limits and the eviction are not needed.
 - A "Highlights" link is in the home page list under the tour (as "Starred" is), so that a phone reader finds the list. The sentence under "Most highlighted" now says when a count is sent.
+- Step 10: Both faults of step 9 are corrected and merged. Sync: the map of sent ids now starts from the stored map, and the new checks failed on the old code (400 highlights: only 106 reached the site, and the requests never stopped). Counter: each build writes `dist/hl-keys.json` (296 sections, 15,239 keys, 217 KB), Chrome and the build script agree on every section page, and the endpoint refuses each other section and key. The live check passes against the preview with the new endpoint, so the function can load the list from the site's own address on the host.
 
