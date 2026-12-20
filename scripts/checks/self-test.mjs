@@ -53,7 +53,7 @@ const mutations = [
   ['remove an id', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); }, /\(b\)/],
   ['move id to wrong page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); wr(d, 'start/index.html', rd(d, 'start/index.html').replace('</body>', '<span id="95"></span></body>')); }, /\(c\)/],
   ['duplicate id in a page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace('</body>', '<span id="95"></span><span id="95"></span></body>')); }, /\(e\)/],
-  ['change an external href', 'links', (d) => { const f = find(d, /^v\//).find((x) => /<a [^>]*href="https:\/\/(?!meditationbook)/.test(rd(d, x))); wr(d, f, rd(d, f).replace(/(<a [^>]*href=")https:\/\/(?!meditationbook)/, '$1https://changed.example/')); }, /\(f\)/],
+  ['change an external href', 'links', (d) => { const f = find(d, /^v\//).find((x) => /<a (?!data-donate)[^>]*href="https:\/\/(?!meditationbook)/.test(rd(d, x))); wr(d, f, rd(d, f).replace(/(<a (?!data-donate)[^>]*href=")https:\/\/(?!meditationbook)/, '$1https://changed.example/')); }, /\(f\)/],
   ['bad anchors.json route', 'links', (d) => wr(d, 'anchors.json', JSON.stringify({ '1auxiliary': '/v/9/nothing/#do-less' })), /anchors\.json/],
   ['anchors.json removed', 'links', (d) => { fs.rmSync(path.join(d, 'anchors.json')); }, /\(b\)/],
   ['remove the notice', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(' data-notice', '')), /no \[data-notice\]/],
