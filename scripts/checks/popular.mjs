@@ -84,16 +84,14 @@ const section1001 = await call({ s: 'newsection', k: ['abcdef'] });
 ok('a 1,001st section gets 507 when no count-1 key can leave', section1001.status === 507 && store.map.get(FILE) === filled);
 
 const mixed = fill(1000, 20, 1);
-delete mixed['sec-0'];
 mixed['sec-1'] = Object.fromEntries(Object.keys(mixed['sec-1']).map((x, i) => [x, i === 0 ? 5 : 1]));
-mixed.keep = { keeper: 2 };
-delete mixed['sec-2'];
+mixed['sec-5'] = { keeper: 2 };
 store.map.set(FILE, JSON.stringify(mixed));
 const wasFull = keysIn(mixed);
 const room = await call({ s: 'fresh', k: ['newkey1', 'newkey2'] });
 const after = stored();
 ok('a full file drops the count-1 keys and the new counts go in', wasFull > 18_000 && room.status === 200 && after.fresh.newkey1 === 1 && after.fresh.newkey2 === 1);
-ok('a count of 2 or more stays, and a section that is then empty leaves', after.keep.keeper === 2 && Object.values(after['sec-1']).join() === '5' && !('sec-3' in after) && Object.keys(after).length === 3);
+ok('a count of 2 or more stays, and a section that is then empty leaves', after['sec-5'].keeper === 2 && Object.values(after['sec-1']).join() === '5' && !('sec-3' in after) && Object.keys(after).length === 3);
 {
   const full20k = fill(1000, 20, 1);
   store.map.set(FILE, JSON.stringify(full20k));
