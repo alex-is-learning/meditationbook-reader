@@ -210,8 +210,8 @@ const clearOfTitle = async (w) => {
   await p.close();
   return free;
 };
-const shown = (p) => p.$eval('.tools [data-pdfs]', (a) => a.getAttribute('href') === '/pdf/' && getComputedStyle(a).display !== 'none');
-ok('the header has a PDFs link on the home page and on a volume page, and the tools do not cover the title at 1409, 1180, 1100 and 1061 px', await shown(home) && await shown(vol) && (await Promise.all([1409, 1180, 1100, 1061].map(clearOfTitle))).every(Boolean));
+const pdfsShown = (p) => p.$eval('.tools [data-pdfs]', (a) => a.getAttribute('href') === '/pdf/' && getComputedStyle(a).display !== 'none');
+ok('the header has a PDFs link on the home page and on a volume page, and the tools do not cover the title at 1409, 1180, 1100 and 1061 px', await pdfsShown(home) && await pdfsShown(vol) && (await Promise.all([1409, 1180, 1100, 1061].map(clearOfTitle))).every(Boolean));
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
