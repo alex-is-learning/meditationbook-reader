@@ -56,35 +56,44 @@ try {
   ok('the code then finds nothing', (await post('/api/sync/', { code, read: {} })).status === 404);
 }
 
-// The counter. The test section is not in the book, so no page shows it.
-const section = 'zz-live-check', key = 'zzlive' + [...randomBytes(3)].map((n) => (n % 36).toString(36)).join('');
+// The counter. The site accepts a count only for a real paragraph, so the test counts one real paragraph twice and then takes the two counts out again.
+const real = await (await fetch(`${base}/hl-keys.json`)).json().catch(() => null);
+const section = real ? Object.keys(real).find((s) => real[s].length > 0) : null;
+const key = section ? real[section][0] : null;
+ok('/hl-keys.json lists the real paragraphs of each section', !!key && Object.values(real).every((keys) => Array.isArray(keys) && keys.every((k) => /^[0-9a-z]{6,13}$/.test(k))), real ? `${Object.keys(real).length} sections` : 'no list');
+const fileNow = async () => JSON.parse((await stored('popular/v1.json')) ?? '{}');
+let counted = 0;
+const before = token && key ? (await fileNow())[section]?.[key] ?? 0 : null;
 try {
   const top = await fetch(`${base}/api/popular/?t=${Date.now()}`);
   const list = await top.json().catch(() => null);
   ok('GET /api/popular/ answers with a list', top.status === 200 && Array.isArray(list?.top), `status ${top.status}`);
   ok('a count of the wrong shape is refused', (await post('/api/popular/', { s: section, k: ['Not A Key'] })).status === 400 && (await post('/api/popular/', '{"s":')).status === 400);
+  ok('a count for a paragraph that is not in the book is refused', (await post('/api/popular/', { s: section, k: ['zzlive0000'] })).status === 400 && (await post('/api/popular/', { s: 'zz-live-check', k: [key] })).status === 400);
   const one = await post('/api/popular/', { s: section, k: [key] });
+  if (one.body?.ok === true) counted++;
   const two = await post('/api/popular/', { s: section, k: [key] });
-  ok('two counts for one paragraph are accepted', one.status === 200 && one.body?.ok === true && two.body?.ok === true, `status ${one.status} ${two.status}`);
+  if (two.body?.ok === true) counted++;
+  ok('two counts for one real paragraph are accepted', counted === 2, `status ${one.status} ${two.status}`);
   const after = await (await fetch(`${base}/api/popular/?t=${Date.now()}b`)).json().catch(() => null);
   const row = after?.top?.find((r) => r[0] === section && r[1] === key);
-  ok('the list then holds the paragraph with a count of 2', row?.[2] === 2, JSON.stringify(row ?? null));
+  ok('the list then holds the paragraph with a count of 2 or more', row?.[2] >= 2, JSON.stringify(row ?? null));
   if (token) {
-    const text = (await stored('popular/v1.json')) ?? '';
-    const all = JSON.parse(text || '{}');
-    ok('the stored file holds only section ids, keys and counts', Object.values(all).every((keys) => keys && typeof keys === 'object' && Object.entries(keys).every(([k, n]) => /^[0-9a-z]{6,13}$/.test(k) && Number.isInteger(n))), `${text.length} characters, ${Object.keys(all).length} sections`);
+    const all = await fileNow();
+    ok('the stored file holds only real sections, real keys and counts', Object.entries(all).every(([s, keys]) => Object.hasOwn(real, s) && Object.entries(keys).every(([k, n]) => real[s].includes(k) && Number.isInteger(n) && n > 0)), `${Object.keys(all).length} sections`);
+    ok('the stored count went up by two', all[section]?.[key] === before + 2, `${before} to ${all[section]?.[key]}`);
   }
 } finally {
-  if (token) {
-    // Take the test section out again. A count that a reader sends at the same moment can be lost: accepted.
+  if (token && counted) {
+    // Take the test counts out again. A count that a reader sends at the same moment can be lost: accepted.
     const { blobStore } = await import('../../lib/store.js');
     const store = await blobStore();
-    const all = JSON.parse((await store.get('popular/v1.json')) ?? '{}');
-    delete all[section];
+    const all = await fileNow();
+    const left = (all[section]?.[key] ?? 0) - counted;
+    if (all[section]) { if (left > 0) all[section][key] = left; else delete all[section][key]; if (!Object.keys(all[section]).length) delete all[section]; }
     if (Object.keys(all).length) await store.put('popular/v1.json', JSON.stringify(all)); else await store.del('popular/v1.json');
-    const left = JSON.parse((await store.get('popular/v1.json')) ?? '{}');
-    ok('the test section is out of the stored file again', !Object.hasOwn(left, section));
-  } else console.log('the test section stays in the stored file (no BLOB_READ_WRITE_TOKEN): remove "zz-live-check" by hand');
+    ok('the test counts are out of the stored file again', ((await fileNow())[section]?.[key] ?? 0) === before);
+  } else if (counted) console.log(`${counted} test counts stay in the stored file for section "${section}", key "${key}" (no BLOB_READ_WRITE_TOKEN)`);
 }
 console.log(bad ? `${bad} failed` : 'ALL PASS');
 process.exit(bad ? 1 : 0);
