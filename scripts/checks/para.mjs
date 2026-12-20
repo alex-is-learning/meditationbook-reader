@@ -1,0 +1,325 @@
+// Paragraph mode in Chrome. Part A: on every section page, the steps together show each word of the normal page, in order. Part B: real key presses, clicks and reloads.
+// PARA_ONLY=id,id limits Part A to those section ids.
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { chrome } from './chrome.mjs';
+
+const { base, browser, open, ok, finish, DIST } = await chrome();
+const KEY = 'mfcstcm_para_v1';
+const JOURNEY = '/v/5/taking-refuge-can-reshape-the-local-environment-and/';
+const waitFn = (p, fn, ...args) => p.waitForFunction(fn, { timeout: 5000 }, ...args).then(() => true, () => false);
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+
+// Runs in the page. The text nodes that Chrome renders inside the book text of the section.
+function COLLECT() {
+  const article = document.querySelector('article.page');
+  const shown = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (cs.display === 'contents') return true;
+    return el.getBoundingClientRect().height > 0;
+  };
+  const out = [], parents = new Set();
+  let media = false;
+  const walk = (el) => {
+    if (!shown(el)) return;
+    if (['table', 'img', 'svg', 'pre'].includes(el.localName)) media = true;
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) {
+        if (/\S/.test(c.data)) { out.push(c); parents.add(el); }
+      } else if (c.nodeType === 1) walk(c);
+    }
+  };
+  if (article && shown(article)) for (const el of article.querySelectorAll('[data-book]')) walk(el);
+  return { out, parents, media };
+}
+
+const WALK = (src) => {
+  const collect = new Function(`return (${src})`)();
+  const mf = window.mfPara;
+  const baseNodes = [...new Set(collect().out)];
+  const index = new Map(baseNodes.map((n, i) => [n, i]));
+  mf.go(0);
+  const n = mf.n;
+  const steps = [];
+  for (let i = 0; i < n; i++) {
+    mf.go(i);
+    const { out, parents, media } = collect();
+    const nodes = [...new Set(out)];
+    let top = Infinity, bottom = -Infinity;
+    for (const el of parents) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0) { top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom); }
+    }
+    steps.push({
+      idx: nodes.map((x) => index.get(x)).filter((x) => x !== undefined),
+      words: nodes.reduce((sum, x) => sum + x.data.trim().split(/\s+/).length, 0),
+      media,
+      tall: bottom - top > innerHeight,
+    });
+  }
+  mf.go(n);
+  const end = document.querySelector('nav.end');
+  const art = document.querySelector('article.page');
+  const endOk = document.documentElement.classList.contains('pm-end') && !!end && getComputedStyle(end).display !== 'none' && end.getBoundingClientRect().height > 0 && (!art || getComputedStyle(art).display === 'none' || art.getBoundingClientRect().height === 0);
+  mf.stop();
+  sessionStorage.removeItem('mfcstcm_para_v1');
+
+  const first = new Map(), seen = new Map();
+  steps.forEach((s, k) => s.idx.forEach((x) => { if (!first.has(x)) first.set(x, k); seen.set(x, (seen.get(x) ?? 0) + 1); }));
+  const snip = (x) => baseNodes[x].data.trim().split(/\s+/).slice(0, 4).join(' ');
+  const missing = [];
+  baseNodes.forEach((_, x) => { if (!first.has(x)) missing.push(x); });
+  let orderBad = 0, prev = -1;
+  const orderSample = [];
+  for (let x = 0; x < baseNodes.length; x++) {
+    if (!first.has(x)) continue;
+    if (first.get(x) < prev) { orderBad++; if (orderSample.length < 3) orderSample.push(snip(x)); }
+    prev = first.get(x);
+  }
+  const lead = (node) => {
+    let el = node.parentElement;
+    while (el && getComputedStyle(el).display.startsWith('inline')) el = el.parentElement;
+    return !!el && el.localName === 'li';
+  };
+  const repeats = [];
+  for (const [x, c] of seen) if (c > 1 && !lead(baseNodes[x])) repeats.push(x);
+  return {
+    base: baseNodes.length,
+    n,
+    endOk,
+    steps: steps.map(({ words, media, tall }) => ({ words, media, tall })),
+    missing: [missing.length, missing.slice(0, 3).map(snip)],
+    orderBad: [orderBad, orderSample],
+    repeats: [repeats.length, repeats.slice(0, 3).map(snip)],
+  };
+};
+
+const dirs = (p) => readdirSync(p).filter((d) => statSync(`${p}/${d}`).isDirectory());
+const only = process.env.PARA_ONLY ? new Set(process.env.PARA_ONLY.split(',').map((s) => s.trim()).filter(Boolean)) : null;
+const pages = dirs(`${DIST}/v`).flatMap((v) => dirs(`${DIST}/v/${v}`).filter((id) => existsSync(`${DIST}/v/${v}/${id}/index.html`) && (!only || only.has(id))).map((id) => ({ id, path: `/v/${v}/${id}/` })));
+ok(`found section pages to walk${only ? ' (PARA_ONLY)' : ''}`, pages.length > 0, `${pages.length} pages`);
+if (!pages.length) await finish();
+
+const fail = { load: [], coverage: [], order: [], repeats: [], small: [], n: [] };
+const nOf = new Map(), tall = [], words = [];
+let chunks = 0;
+const p = await open('');
+for (const [k, pg] of pages.entries()) {
+  if (k > 0 && k % 40 === 0) console.log(`  ${k} of ${pages.length} pages`);
+  let r = null;
+  try {
+    await p.goto(base + pg.path, { waitUntil: 'load' });
+    if (!(await waitFn(p, () => window.mfPara))) { fail.load.push(`${pg.id}: no window.mfPara`); continue; }
+    r = await p.evaluate(WALK, COLLECT.toString());
+  } catch (e) {
+    fail.load.push(`${pg.id}: ${String(e.message).slice(0, 80)}`);
+    continue;
+  }
+  nOf.set(pg.path, r.n);
+  if (r.missing[0]) fail.coverage.push(`${pg.id}: ${r.missing[0]} of ${r.base} missed [${r.missing[1].join(' | ')}]`);
+  if (r.orderBad[0]) fail.order.push(`${pg.id}: ${r.orderBad[0]} out of order [${r.orderBad[1].join(' | ')}]`);
+  if (r.repeats[0]) fail.repeats.push(`${pg.id}: ${r.repeats[0]} repeated [${r.repeats[1].join(' | ')}]`);
+  if (r.n < 1 || !r.endOk) fail.n.push(`${pg.id}: n ${r.n}, end panel ${r.endOk ? 'ok' : 'wrong'}`);
+  r.steps.forEach((s, i) => {
+    chunks++;
+    words.push(s.words);
+    if (s.tall) tall.push({ path: pg.path, id: pg.id, step: i });
+    if (r.n > 1 && s.words < 25 && !s.media) fail.small.push({ id: pg.id, step: i, words: s.words });
+  });
+}
+await p.close();
+
+const list = (a) => `${a.length} pages; ${a.slice(0, 3).join(' | ')}`;
+ok('every section page has window.mfPara and the walk ran', fail.load.length === 0, list(fail.load));
+ok('coverage: each rendered text node of the normal page shows in at least one step', fail.coverage.length === 0, list(fail.coverage));
+ok('order: the first step of each text node never goes back', fail.order.length === 0, list(fail.order));
+ok('repeats: only the lead text of a split list item shows in two steps', fail.repeats.length === 0, list(fail.repeats));
+fail.small.sort((a, b) => a.words - b.words);
+ok('no small chunk: each step has 25 words or more, unless it holds a table, picture or code', fail.small.length === 0, `${fail.small.length} steps; worst ${fail.small.slice(0, 3).map((s) => `${s.id} step ${s.step}: ${s.words}`).join(' | ')}`);
+ok('n is at least 1, and the end step shows nav.end and not the article', fail.n.length === 0, list(fail.n));
+console.log(`pages ${pages.length}, chunks ${chunks}, median words per chunk ${median(words)}, chunks taller than the viewport ${tall.length}`);
+
+let journey = existsSync(`${DIST}${JOURNEY}index.html`) ? JOURNEY : [...nOf].find(([, n]) => n >= 5)?.[0];
+ok('found the page for the key journey', !!journey, journey ?? 'none with 5 chunks or more');
+if (!journey) await finish();
+
+const counted = (p) => p.evaluate(() => (document.querySelector('[data-para-count]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
+const modeOn = (p) => p.evaluate(() => document.documentElement.classList.contains('pm'));
+const measure = (p) => p.evaluate((src) => ({ h: document.documentElement.scrollHeight, nodes: new Set(new Function(`return (${src})`)().out).size }), COLLECT.toString());
+const rendered = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; }, sel);
+const settle = (p) => p.evaluate(() => new Promise((res) => { let last = -1, same = 0; const f = () => { same = scrollY === last ? same + 1 : 0; last = scrollY; same >= 3 ? res() : requestAnimationFrame(f); }; f(); }));
+const blur = (p) => p.evaluate(() => document.activeElement?.blur());
+const ready = (p) => waitFn(p, () => window.mfPara);
+const inMode = (p) => waitFn(p, () => document.documentElement.classList.contains('pm') && !!document.querySelector('[data-para-count]'));
+const off = (p) => waitFn(p, () => !document.documentElement.classList.contains('pm') && !document.documentElement.classList.contains('pm-end'));
+
+// A key that moves to the step with the count `want`. A press that only scrolls is repeated.
+async function press(p, key, want) {
+  for (let k = 0; k < 40; k++) {
+    const y0 = await p.evaluate(() => scrollY);
+    await p.keyboard.press(key);
+    const moved = await waitFn(p, (want, y0) => (document.querySelector('[data-para-count]')?.textContent ?? '').replace(/\s+/g, ' ').trim() === want || scrollY !== y0, want, y0);
+    if (!moved) return false;
+    await settle(p);
+    if ((await counted(p)) === want) return true;
+  }
+  return false;
+}
+async function navigates(p, key, path) {
+  try {
+    await Promise.all([p.waitForNavigation({ timeout: 5000, waitUntil: 'load' }), p.keyboard.press(key)]);
+  } catch { return false; }
+  return new URL(p.url()).pathname === path;
+}
+
+let n = nOf.get(journey);
+if (!n) {
+  const q = await open(journey);
+  await ready(q);
+  n = await q.evaluate(() => { window.mfPara.go(0); return window.mfPara.n; });
+  await q.close();
+}
+
+const jp = await open(journey);
+ok('the journey page has window.mfPara', await ready(jp));
+const before = await measure(jp);
+
+await jp.keyboard.press('p');
+ok('p starts the mode', await inMode(jp));
+ok('the key is in sessionStorage', await jp.evaluate((k) => sessionStorage.getItem(k) === '1', KEY));
+ok('the header, the footer and the part list are not rendered', !(await rendered(jp, '.bar')) && !(await rendered(jp, '.notice')) && !(await rendered(jp, 'nav.parts')));
+ok(`the count reads 1 / ${n}`, (await counted(jp)) === `1 / ${n}`, await counted(jp));
+ok(`ArrowRight gives 2 / ${n}`, await press(jp, 'ArrowRight', `2 / ${n}`), await counted(jp));
+ok(`Space gives 3 / ${n}`, await press(jp, 'Space', `3 / ${n}`), await counted(jp));
+ok(`ArrowLeft gives 2 / ${n}`, await press(jp, 'ArrowLeft', `2 / ${n}`), await counted(jp));
+
+await jp.evaluate((src) => { window.__first = new Function(`return (${src})`)().out[0].parentElement; }, COLLECT.toString());
+await jp.keyboard.press('Escape');
+ok('Escape leaves the mode', await off(jp));
+const gone = await jp.evaluate((k) => ({
+  pm: document.documentElement.classList.contains('pm') || document.documentElement.classList.contains('pm-end'),
+  prefixed: [...document.querySelectorAll('*')].filter((e) => [...e.classList].some((c) => c.startsWith('pm-'))).length,
+  key: sessionStorage.getItem(k),
+  inView: (() => { const r = window.__first.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })(),
+}), KEY);
+ok('after Escape: no pm class, no pm- class anywhere, no key, the first element of the chunk is in view', !gone.pm && gone.prefixed === 0 && gone.key === null && gone.inView, JSON.stringify(gone));
+const same = await waitFn(jp, (h) => document.documentElement.scrollHeight === h, before.h);
+const after = await measure(jp);
+ok('after Escape the page height and the rendered text nodes are as before', same && after.nodes === before.nodes, `height ${before.h} / ${after.h}, nodes ${before.nodes} / ${after.nodes}`);
+await blur(jp);
+let clicked = true;
+try { await jp.click('button[data-para]'); } catch { clicked = false; }
+ok('a click on button[data-para] starts the mode', clicked && (await inMode(jp)));
+try { await jp.click('[data-para-off]'); } catch { clicked = false; }
+ok('a click on [data-para-off] leaves the mode', clicked && (await off(jp)) && (await jp.evaluate((k) => sessionStorage.getItem(k) === null, KEY)));
+
+await jp.keyboard.press('p');
+await inMode(jp);
+const picked = await jp.evaluate((src) => {
+  const node = new Set(new Function(`return (${src})`)().out);
+  const t = [...node].find((x) => x.data.length >= 60 && !x.parentElement.closest('a, code, mark, h1, h2'));
+  if (!t) return null;
+  t.parentElement.scrollIntoView({ block: 'center' });
+  getSelection().setBaseAndExtent(t, 5, t, 45);
+  return getSelection().toString();
+}, COLLECT.toString());
+ok('found words to highlight in the first chunk', !!picked);
+if (picked) {
+  const marks = () => jp.evaluate(() => [...document.querySelectorAll('mark.hl')].map((m) => ({ text: m.textContent, shown: m.getClientRects().length > 0 && getComputedStyle(m).visibility !== 'hidden' })));
+  const words = picked.replace(/\s+/g, '');
+  const holds = async () => { const m = await marks(); return m.length > 0 && m.every((x) => x.shown) && m.map((x) => x.text).join('').replace(/\s+/g, '') === words; };
+  const bar = await jp.waitForSelector('#hl-bar:not([hidden])', { timeout: 3000 }).then(() => true, () => false);
+  if (bar) await jp.click('#hl-bar [data-c="2"]');
+  ok('a highlight made in the mode has its marks', bar && (await waitFn(jp, () => document.querySelectorAll('mark.hl').length > 0)) && (await holds()));
+  await blur(jp);
+  await press(jp, 'ArrowRight', `2 / ${n}`);
+  ok('one step on, the mark is not rendered', !(await marks()).some((x) => x.shown));
+  await press(jp, 'ArrowLeft', `1 / ${n}`);
+  ok('one step back, the mark is there and rendered', await holds());
+  await jp.keyboard.press('Escape');
+  await off(jp);
+  const m = await marks();
+  ok('after leaving the mode the mark is still there', m.length > 0 && m.map((x) => x.text).join('').replace(/\s+/g, '') === words);
+}
+
+await jp.evaluate(() => { window.mfPara.go(0); window.mfPara.go(window.mfPara.n); });
+ok('go(n) shows the end panel', await waitFn(jp, () => document.documentElement.classList.contains('pm-end') && !!document.querySelector('nav.end') && document.querySelector('nav.end').getBoundingClientRect().height > 0));
+const nextHref = await jp.evaluate(() => document.querySelector('.end .next')?.getAttribute('href'));
+ok('the end panel has a link to the next section', !!nextHref, String(nextHref));
+if (nextHref) {
+  const nextPath = new URL(nextHref, base).pathname;
+  await blur(jp);
+  ok('ArrowRight at the end opens the next section', await navigates(jp, 'ArrowRight', nextPath), jp.url());
+  ok('the next section is in the mode at step 1', (await ready(jp)) && (await inMode(jp)) && (await jp.evaluate(() => window.mfPara.i === 0)));
+  const n2 = await jp.evaluate(() => window.mfPara.n);
+  ok(`its count reads 1 / ${n2}`, (await counted(jp)) === `1 / ${n2}`, await counted(jp));
+  ok('ArrowLeft at step 0 opens the first page again', await navigates(jp, 'ArrowLeft', journey), jp.url());
+  ok(`the first page is in the mode at its last chunk (${n} / ${n})`, (await ready(jp)) && (await inMode(jp)) && (await waitFn(jp, (w) => (document.querySelector('[data-para-count]')?.textContent ?? '').replace(/\s+/g, ' ').trim() === w, `${n} / ${n}`)), await counted(jp));
+}
+await jp.evaluate((k) => { window.mfPara?.stop(); sessionStorage.removeItem(k); }, KEY);
+await jp.close();
+
+if (!tall.length) ok('a tall chunk: ArrowRight scrolls first, then moves on', true, 'no tall chunk in the book');
+else {
+  const t = tall[0];
+  const tp = await open(t.path);
+  await ready(tp);
+  await tp.evaluate((i) => { window.mfPara.go(0); window.mfPara.go(i); }, t.step);
+  await settle(tp);
+  await blur(tp);
+  const y0 = await tp.evaluate(() => scrollY);
+  await tp.keyboard.press('ArrowRight');
+  const scrolled = await waitFn(tp, (y0) => scrollY > y0, y0);
+  await settle(tp);
+  const stayed = await tp.evaluate((i) => window.mfPara.i === i, t.step);
+  ok(`tall chunk (${t.id}, step ${t.step}): the first ArrowRight raises scrollY and keeps the step`, scrolled && stayed);
+  let moved = false;
+  for (let k = 0; k < 40 && !moved; k++) {
+    await tp.keyboard.press('ArrowRight');
+    moved = await waitFn(tp, (i) => window.mfPara.i === i + 1, t.step);
+    if (!moved) await settle(tp);
+  }
+  ok('repeated presses reach the next step', moved);
+  await tp.close();
+}
+
+{
+  const np = await open(journey, { w: 390, h: 800, touch: true });
+  await ready(np);
+  const frames = () => np.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))));
+  ok('narrow touch screen: the button is not rendered', !(await rendered(np, 'button[data-para]')));
+  await np.keyboard.press('p');
+  await frames();
+  ok('narrow touch screen: p does nothing', !(await modeOn(np)));
+  await np.evaluate((k) => sessionStorage.setItem(k, '1'), KEY);
+  await np.reload({ waitUntil: 'load' });
+  await ready(np);
+  await frames();
+  ok('narrow touch screen: a page that loads with the key set is the normal page', !(await modeOn(np)) && (await rendered(np, 'article.page')));
+  await np.evaluate((k) => sessionStorage.removeItem(k), KEY);
+  await np.close();
+}
+
+{
+  const hp = await open(journey);
+  await ready(hp);
+  const id = await hp.evaluate(() => {
+    const els = [...document.querySelectorAll('article.page [data-book][id], article.page [data-book] [id]')].filter((e) => e.id && e.textContent.trim() && e.getClientRects().length > 0);
+    const deep = els.filter((e) => e.getBoundingClientRect().top + scrollY > 1.5 * innerHeight);
+    return (deep.length ? deep : els).at(-1)?.id ?? null;
+  });
+  if (!id) ok('a hash starts the mode on the step with that element', true, 'no element with an id in the text of the journey page');
+  else {
+    await hp.evaluate((k) => sessionStorage.setItem(k, '1'), KEY);
+    await hp.goto(`${base}/`, { waitUntil: 'load' });
+    await hp.goto(`${base}${journey}#${encodeURIComponent(id)}`, { waitUntil: 'load' });
+    await ready(hp);
+    const started = await inMode(hp);
+    const shows = await hp.evaluate((id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }, id);
+    ok(`a hash starts the mode on the step with that element (#${id.slice(0, 40)})`, started && shows, `mode ${started}, element rendered ${shows}`);
+    await hp.evaluate((k) => { window.mfPara?.stop(); sessionStorage.removeItem(k); }, KEY);
+  }
+  await hp.close();
+}
+
+await finish();
