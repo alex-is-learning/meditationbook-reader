@@ -214,7 +214,7 @@ function start() {
     }
   });
   document.addEventListener('click', (e) => {
-    if (pop.open && !pop.contains(e.target) && !e.target.closest('mark.hl:not(.shared)')) closePop();
+    if (pop.open && !pop.contains(e.target) && !bar.contains(e.target) && !e.target.closest('mark.hl:not(.shared)')) closePop();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
