@@ -596,6 +596,7 @@ await sh.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
 await sh.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 await sh.reload({ waitUntil: 'load' });
 ok('the home page list under the tour has a Starred link', await sh.$eval('.also a[href="/starred/"]', (a) => a.textContent === 'Starred'));
+ok('the home page list under the tour has a Highlights link', await sh.$eval('.also a[href="/highlights/"]', (a) => a.textContent === 'Highlights'));
 
 const order = await sh.evaluate(() => {
   const vols = [...document.querySelectorAll('.vol[data-vol]')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
