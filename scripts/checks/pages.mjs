@@ -122,9 +122,60 @@ const all = await shown();
 await (await front(v5)).click('[data-len="15,9999"]');
 const long = await shown();
 await (await front(v5)).click('[data-len="0,9999"]');
-await (await front(v5)).click('[data-hide=unfinished]');
+await (await front(v5)).click('[data-lens=done]');
 const finished = await shown();
 ok('volume 5 filters by length and by drafts', long > 0 && long < 30 && finished > long && finished < all, `${all} all, ${long} long, ${finished} finished`);
+
+// lens on a volume page (begin)
+// The volume with the most even mix of tour rows and other rows, and the short volume with the most drafts and stubs, by the bars of the home page.
+const vols = await home.$$eval('.vol[data-vol]', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a:not([data-part])')], tour = a.filter((y) => y.hasAttribute('data-tour')).length; return { n: x.dataset.vol, all: a.length, mix: Math.min(tour, a.length - tour), rough: a.filter((y) => !y.classList.contains('done')).length }; }));
+const mixed = vols.filter((v) => v.all > 12).sort((a, b) => b.mix - a.mix)[0];
+const little = vols.filter((v) => v.all > 1 && v.all <= 12).sort((a, b) => b.rough - a.rough)[0];
+const lensWords = (p, s) => p.$$eval(`${s} [data-lens]`, (b) => b.map((x) => `${x.dataset.lens}:${x.textContent}`).join());
+const lv = await open(`/v/${mixed.n}/`, { context: ctx });
+const words = await lensWords(lv, '.filters');
+ok('a volume page has the lenses of the home page, with the same words', words.split(',').length === 4 && words === await lensWords(home, '.lens'), words);
+await lv.goto(`${base}/`, { waitUntil: 'load' });
+await (await front(lv)).click('[data-lens=tour]');
+await Promise.all([lv.waitForNavigation({ waitUntil: 'load' }), lv.click(`.vol[data-vol="${mixed.n}"] .name`)]);
+const rowsNow = () => lv.evaluate(() => {
+  const r = [...document.querySelectorAll('.row')], on = r.filter((x) => !x.hidden);
+  return {
+    all: r.length, shown: on.length, tour: r.filter((x) => x.hasAttribute('data-tour')).length, done: r.filter((x) => x.classList.contains('done')).length, read: r.filter((x) => x.classList.contains('is-read')).length,
+    onlyTour: on.every((x) => x.hasAttribute('data-tour')), shortTour: r.filter((x) => x.hasAttribute('data-tour') && +x.dataset.min < 3).length,
+    lens: document.querySelector('[data-lens][aria-checked=true]')?.dataset.lens, len: !!document.querySelector('[data-len]'), left: document.querySelector('.left').textContent,
+    groups: [...document.querySelectorAll('.group')].every((g) => g.hidden === !g.querySelector('.row:not([hidden])')),
+    jumps: [...document.querySelectorAll('.jumps a')].every((a) => a.hidden === !!document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('.group')?.hidden),
+    jumpsGone: [...document.querySelectorAll('.jumps a')].filter((a) => a.hidden).length,
+  };
+});
+const tourOnly = await rowsNow();
+ok('the guided tour lens of the home page goes with the reader into a volume, which then shows only its tour rows', tourOnly.lens === 'tour' && tourOnly.onlyTour && tourOnly.shown === tourOnly.tour && tourOnly.tour > 0 && tourOnly.tour < tourOnly.all && tourOnly.left === `${tourOnly.shown} of ${tourOnly.all}`, `volume ${mixed.n}: ${tourOnly.shown} of ${tourOnly.all}`);
+ok('a group with no row left is hidden, and so is its link in the list of groups', tourOnly.groups && tourOnly.jumps, `${tourOnly.jumpsGone} links hidden`);
+await lv.click('[data-len="0,3"]');
+const shortOnly = await rowsNow();
+ok('a lens and a length work together', shortOnly.shown === shortOnly.shortTour && shortOnly.shown <= tourOnly.shown, `${shortOnly.shown} short tour rows`);
+await lv.click('[data-len="0,9999"]');
+const mine = await lv.$eval('.row:not([hidden]):not(.is-read)', (r) => r.dataset.id);
+await lv.click(`.row[data-id="${mine}"] .tick`);
+await lv.click('[data-lens=unread]');
+const unread = await rowsNow();
+ok('the unread lens hides each row that has a tick', unread.read > 0 && unread.shown === unread.all - unread.read, `${unread.read} read, ${unread.shown} of ${unread.all} shown`);
+await lv.click('[data-lens=all]');
+const everything = await rowsNow();
+ok('“All” shows each row again', everything.shown === everything.all && everything.left === '' && everything.jumpsGone === 0);
+await lv.click(`.row[data-id="${mine}"] .tick`);
+await lv.click('[data-lens=done]');
+await lv.goto(`${base}/v/${little.n}/`, { waitUntil: 'load' });
+const shortVol = await rowsNow();
+ok('a short volume has the lenses and no length buttons, and it opens with the lens of the tab', shortVol.lens === 'done' && !shortVol.len && shortVol.shown === shortVol.done, `volume ${little.n}: ${shortVol.shown} of ${shortVol.all}`);
+await lv.goto(`${base}/`, { waitUntil: 'load' });
+ok('the home page opens with the lens of the tab', await lv.evaluate(() => document.querySelector('[data-lens][aria-checked=true]').dataset.lens === 'done' && document.querySelector('.front').dataset.lensNow === 'done'));
+await lv.close();
+const newTab = await open(`/v/${mixed.n}/`, { context: ctx });
+ok('a new tab starts with all sections', await newTab.evaluate(() => document.querySelector('[data-lens][aria-checked=true]').dataset.lens === 'all' && !document.querySelector('.row[hidden]')));
+await newTab.close();
+// lens on a volume page (end)
 
 const p2 = await open('/v/4/p2/', { context: ctx });
 await (await front(p2)).hover('.prose a[data-preview]');
@@ -221,12 +272,20 @@ ok('the header has a PDFs link on the home page and on a volume page, and the to
 const pdfList = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : [];
 const partList = pdfList.filter((e) => e.part);
 const pdfPage = await open('/pdf/', { context: ctx });
-const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), click: r.querySelector('a').dataset.goatcounterClick })));
+const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => { const [a, b] = r.querySelectorAll('a'); return { part: r.classList.contains('part'), href: a.getAttribute('href'), click: a.dataset.goatcounterClick, alexHref: b?.getAttribute('href'), alexClick: b?.dataset.goatcounterClick }; }));
+const alexOf = (e) => `/pdf/${e?.alex?.file}`;
+ok('every row of the /pdf/ page has a second link to its own -alex file, with the same counter name plus -alex', pdfList.length > 0 && rows.length === pdfList.length && rows.every((r, i) => r.alexHref === alexOf(pdfList.find((e) => `/pdf/${e.file}` === r.href)) && /^\/pdf\/alex\/.+-alex\.pdf$/.test(r.alexHref) && r.alexClick === `${r.click}-alex`) && rows.some((r) => r.alexClick === 'pdf-5-alex') && rows.some((r) => r.alexClick === 'pdf-9-2-alex') && rows[0].alexClick === 'pdf-tour-alex', `${rows.length} rows`);
 const at9 = rows.findIndex((r) => !r.part && /^\/pdf\/meditationbook-9-/.test(r.href));
 const under9 = rows.slice(at9 + 1, at9 + 1 + partList.length);
 ok('the /pdf/ page lists the parts of volume 9 under its row, each with its own file and counter name', partList.length === 14 && at9 >= 0 && under9.length === 14 && under9.every((r, i) => r.part && r.href === `/pdf/${partList[i].file}` && r.click === `pdf-9-${i + 1}`) && rows[at9].click === 'pdf-9' && rows.filter((r) => r.part).length === 14, `${rows.length} rows, ${under9.length} parts under volume 9`);
 const allLink = await pdfPage.$eval('a[data-goatcounter-click="pdf-all"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
 ok('the /pdf/ page has a "Download all" link to the zip, and the zip is in the build', allLink?.href === '/pdf/meditationbook-pdfs.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allLink.text) && existsSync(join(DIST, 'pdf/meditationbook-pdfs.zip')), JSON.stringify(allLink));
+const allAlex = await pdfPage.$eval('a[data-goatcounter-click="pdf-all-alex"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
+ok('the /pdf/ page has a second "Download all" link to the zip of Alex\'s version, and that zip is in the build', allAlex?.href === '/pdf/alex/meditationbook-pdfs-alex.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allAlex.text) && existsSync(join(DIST, 'pdf/alex/meditationbook-pdfs-alex.zip')), JSON.stringify(allAlex));
+const headings = await pdfPage.$$eval('thead th', (ths) => ths.map((t) => t.firstChild.textContent.trim()));
+ok('the /pdf/ page has the columns File, A4 and Alex\'s version, and the "Download all" links sit under the last two headings', headings.join('|') === "File|A4|Alex's version" && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-alex'), headings.join('|'));
+const fitsAt = async (w, h) => { const q = await open('/pdf/', { w, h, context: ctx }); const r = await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); await q.close(); return r; };
+ok('the /pdf/ page has no sideways scroll at 1409 and at 390 px', await fitsAt(1409, 749) && await fitsAt(390, 800));
 await pdfPage.close();
 const sample = partList[1];
 const sectionPage = await open(`/v/9/${sample?.section}/`, { context: ctx });
@@ -240,8 +299,8 @@ await otherSection.close();
 // ---------- the PDF of the guided tour ----------
 const tourEntry = pdfList.find((e) => e.tour);
 const tourRow = await open('/pdf/', { context: ctx });
-const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.querySelector('a').textContent, pages: r.children[1].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
-ok('the /pdf/ page has the guided tour as its first row, with its page count', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages === String(tourEntry.pages) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
+const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, alexPages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
+ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.alexPages.startsWith(`${tourEntry.alex.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
 await tourRow.close();
 const tourPage = await open('/tour/', { context: ctx });
 const tourLink = await tourPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
@@ -619,14 +678,64 @@ await dA.click('[data-open=progress]');
 await dA.click('[data-sync-stop]');
 await dA.keyboard.press('Escape');
 ok('"Stop sync in this browser" leaves the stars and the ticks in the browser', await starOn(dA, 'p5') && await pressed(dA, 'p6') && await dA.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+// A shared list: a link shows a list and never changes the stars of the reader. Only "Add these to my stars" does.
+const stubClipboard = (p) => p.evaluateOnNewDocument(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
+const errorsBefore = errors.length;
+const shareA = await open(null, { context: await fresh() });
+await stubClipboard(shareA);
+await seedStars(shareA, [order.hi, 'p3', order.lo]);
+await shareA.goto(`${base}/starred/`, { waitUntil: 'load' });
+const wantLink = `${base}/starred/#list=${[order.lo, 'p3', order.hi].map(encodeURIComponent).join(',')}`;
+await (await front(shareA)).click('[data-share-copy]');
+ok('"Copy a link to this list" copies the link with the starred ids in book order, and says "Copied."', await shareA.evaluate(() => window.copied) === wantLink && await shareA.$eval('[data-share-said]', (s) => s.textContent) === 'Copied.' && await shareA.$eval('[data-share-copy]', (b) => b.textContent) === 'Copy a link to this list', await shareA.evaluate(() => window.copied));
+ok('a browser with no stars has no copy button', await blank.$eval('[data-share-copy]', (b) => b.hidden));
+
+const shareB = await open(null, { context: await fresh() });
+await shareB.goto(wantLink, { waitUntil: 'load' });
+const sharedView = () => shareB.evaluate(() => ({ h1: document.querySelector('h1').textContent, ids: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id), stars: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).every((r) => r.querySelector('.star').getClientRects().length), none: document.querySelector('.none-yet').hidden, add: document.querySelector('[data-share-add]').textContent, addShown: !document.querySelector('[data-share-add]').hidden, copyShown: !document.querySelector('[data-share-copy]').hidden, stored: localStorage.getItem('mfcstcm_star_v1') }));
+const view = await sharedView();
+ok('a second browser that opens the link sees "A list someone sent you" with the same sections in book order, and its own storage does not change', view.h1 === 'A list someone sent you' && view.ids.join() === [order.lo, 'p3', order.hi].join() && view.stars && view.none && view.addShown && !view.copyShown && view.add === 'Add these to my stars' && view.stored === null, JSON.stringify(view));
+const narrowShare = await open(null, { w: 390, h: 844, touch: true, context: await fresh() });
+await narrowShare.goto(wantLink, { waitUntil: 'load' });
+ok('the shared view has no sideways scroll at 390 px', await narrowShare.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length === 3 && [...document.querySelectorAll('.share button')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth)));
+await narrowShare.close();
+await (await front(shareB)).click('[data-id="p3"] .star');
+const mid = await sharedView();
+ok('a row star in the shared view changes the reader\'s own star and leaves the list as it is', mid.ids.join() === [order.lo, 'p3', order.hi].join() && Object.keys((await starsOf(shareB)).star).join() === 'p3' && mid.h1 === 'A list someone sent you');
+await shareB.click('[data-share-add]');
+const added = await sharedView();
+ok('"Add these to my stars" stars each section of the list, takes #list out of the address and shows the own list as "Starred"', Object.keys((await starsOf(shareB)).star).sort().join() === [order.lo, 'p3', order.hi].sort().join() && added.h1 === 'Starred' && added.ids.join() === [order.lo, 'p3', order.hi].join() && !added.addShown && added.copyShown && await shareB.evaluate(() => location.hash === '' && location.pathname === '/starred/'), JSON.stringify(added));
+
+const own = await open(null, { context: await fresh() });
+await seedStars(own, [order.lo]);
+await own.goto(`${base}/starred/#list=p3`, { waitUntil: 'load' });
+const ownShared = await own.evaluate(() => [document.querySelector('h1').textContent, [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id).join()]);
+await own.evaluate(() => { location.hash = '#x'; });
+await own.waitForFunction(() => document.querySelector('h1').textContent === 'Starred', { timeout: 3000 }).catch(() => {});
+ok('a shared list does not use the own stars, and a change of the address brings the reader back to the own list', ownShared[0] === 'A list someone sent you' && ownShared[1] === 'p3' && await own.evaluate(() => document.querySelector('h1').textContent === 'Starred' && [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length === 1));
+await own.goto(`${base}/starred/#list=p3`, { waitUntil: 'load' });
+await own.waitForSelector('[data-stars]', { visible: true });
+await own.click('[data-stars]');
+await own.waitForFunction(() => document.querySelector('h1').textContent === 'Starred', { timeout: 3000 }).catch(() => {});
+ok('the header star link brings the reader back to the own list', await own.evaluate(() => document.querySelector('h1').textContent === 'Starred' && !location.hash));
+
+const junk = await open(null, { context: await fresh() });
+await junk.goto(`${base}/starred/#list=__proto__,nosuchid,%3Cimg%20src%3Dx%20onerror%3Dwindow.hit%3D1%3E,<b>x</b>,%E0%A4%A,p3,p3`, { waitUntil: 'load' });
+const j1 = await junk.evaluate(() => ({ h1: document.querySelector('h1').textContent, ids: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id).join(), img: document.querySelectorAll('[data-starred-list] img, [data-starred-list] b').length, hit: window.hit ?? null, stored: localStorage.getItem('mfcstcm_star_v1') }));
+ok('a link with junk among a valid id shows only the valid id, adds no markup, and changes no storage', j1.h1 === 'A list someone sent you' && j1.ids === 'p3' && j1.img === 0 && j1.hit === null && j1.stored === null, JSON.stringify(j1));
+await junk.goto(`${base}/starred/#list=__proto__,nosuchid,%3Cb%3Ex%3C%2Fb%3E,%E0%A4%A,%`, { waitUntil: 'load' });
+await junk.reload({ waitUntil: 'load' });
+const j2 = await junk.evaluate(() => ({ h1: document.querySelector('h1').textContent, rows: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length, none: !document.querySelector('.none-yet').hidden, add: document.querySelector('[data-share-add]').hidden, shared: document.querySelector('[data-starred-list]').hasAttribute('data-shared') }));
+ok('a link with no valid id shows the own list as usual', j2.h1 === 'Starred' && j2.rows === 0 && j2.none && j2.add && !j2.shared, JSON.stringify(j2));
+ok('no page error came from a shared link', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
 // ---------- stars (end) ----------
 
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
 ok('every page has the Suggest features link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
-const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge/.test(h)).map(([f]) => f);
-ok("the owner's name is on the home page and the About page only", named.sort().join() === 'about/index.html,index.html', named.slice(0, 3).join(', '));
+const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge|Alex's version/.test(h)).map(([f]) => f);
+ok("the owner's name is on the home page and the About page, and the label \"Alex's version\" is on the /pdf/ page, and nowhere else", named.sort().join() === 'about/index.html,index.html,pdf/index.html', named.slice(0, 4).join(', '));
 const aboutless = htmls.filter(([, h]) => !/<a data-about href="\/about\/">About this site<\/a>/.test(h)).map(([f]) => f);
 ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! Alexander here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
 ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));

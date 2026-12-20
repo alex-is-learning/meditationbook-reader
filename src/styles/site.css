@@ -135,7 +135,10 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .star::after { content: ""; position: absolute; inset: -8px -4px; }
 .row:hover .star, .star:focus-visible, .star[aria-pressed=true] { opacity: 1; } .star[aria-pressed=true] { color: var(--ink); }
 @media (hover: none) { .star { opacity: .6; } .star[aria-pressed=true] { opacity: 1; } }
-[data-starred-list] .row:not(.is-starred), [data-starred-list] .group:not(:has(.is-starred)) { display: none; }
+[data-starred-list]:not([data-shared]) .row:not(.is-starred), [data-starred-list]:not([data-shared]) .group:not(:has(.is-starred)), [data-starred-list][data-shared] .row:not(.in-list), [data-starred-list][data-shared] .group:not(:has(.in-list)) { display: none; }
+.share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 0; } .share:not(:has(button:not([hidden]))) { display: none; }
+.share button { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); } .share button:hover { border-color: var(--mute); }
+.share [role=status] { font: 13px/1.4 var(--sans); color: var(--mute); }
 .tick { width: 20px; height: 20px; padding: 0; border: 2px solid var(--ring); border-radius: 50%; background: none; position: relative; }
 .tick::before { content: ""; position: absolute; inset: -9px; }
 .tick:hover { box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 12px var(--pale); }

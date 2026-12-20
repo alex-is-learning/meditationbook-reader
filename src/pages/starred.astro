@@ -7,6 +7,7 @@ const groups = book.volumes.map((v) => ({ v, list: readable(v.items) })).filter(
 <Base title="Starred" crumbs={[{ href: '/starred/', title: 'Starred' }]}>
   <div class="list" data-starred-list>
     <h1>Starred</h1>
+    <p class="share"><button type="button" data-share-copy hidden>Copy a link to this list</button><button type="button" data-share-add hidden>Add these to my stars</button><span role="status" data-share-said></span></p>
     <p class="none-yet" hidden>Nothing starred yet. Hit ☆ on a section and it’ll show up here.</p>
     <ol class="rows">
       {groups.map(({ v, list }) => (
