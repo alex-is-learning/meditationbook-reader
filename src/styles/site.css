@@ -54,6 +54,10 @@ button { cursor: pointer; }
 .tools a { text-decoration: none; color: inherit; }
 .die { fill: currentColor; } .die rect { fill: none; stroke: currentColor; } [data-random] { display: flex; align-items: center; } [data-random] .die { display: block; } .roll .die { width: .8em; height: .8em; margin-right: .3em; vertical-align: -.06em; }
 .tools button:hover, .tools a:hover, dialog button:hover { border-color: var(--mute); }
+[data-tip] { position: relative; }
+[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); padding: 4px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--lift); box-shadow: 0 2px 10px rgb(0 0 0 / .12); color: var(--ink); font: 12px/1.4 var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
+[data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
+@media (hover: hover) { [data-tip]:hover::after { opacity: 1; visibility: visible; transition: opacity .1s .15s, visibility 0s .15s; } }
 kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; margin-left: 8px; }
 .bar.home { position: absolute; right: 0; border: 0; background: none; padding: 22px 40px; }
 [data-stars] { display: none; } :root[data-starred] .tools [data-stars] { display: block; }

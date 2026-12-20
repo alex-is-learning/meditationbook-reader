@@ -985,6 +985,19 @@ for (const w of [1409, 1180, 1100, 1061]) {
     await g.evaluate(() => localStorage.setItem('mfcstcm_look_v1', JSON.stringify({ theme: 'light', size: 'm', font: 'serif', width: 'medium' })));
     await g.reload({ waitUntil: 'load' });
     ok('a look choice stored before this switch existed means On', (await line(g, first)).style === 'dotted' && await g.evaluate(() => document.documentElement.dataset.theme === 'light' && !document.documentElement.dataset.gloss));
+    // A browser shows a title attribute after 1 to 2 seconds, so the die has its own label.
+    const tp = await front(await open(route, { context: hx }));
+    const tipNow = () => tp.$eval('.tools [data-random]', (a) => { const s = getComputedStyle(a, '::after'); return { title: a.hasAttribute('title'), text: s.content, shown: s.visibility === 'visible' && s.opacity === '1' }; });
+    await away(tp);
+    const tipBefore = await tipNow();
+    const dieAt = await tp.$eval('.tools [data-random]', (a) => { const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await tp.mouse.move(dieAt.x, dieAt.y);
+    await wait(500);
+    const tipOn = await tipNow();
+    await away(tp);
+    const tipAfter = await tipNow();
+    ok('the die shows its label half a second after the mouse arrives, has no title attribute, and hides the label when the mouse leaves', !tipBefore.title && !tipBefore.shown && tipOn.shown && tipOn.text.includes('Random section (r)') && !tipAfter.shown, JSON.stringify([tipBefore, tipOn, tipAfter]));
+    await tp.close();
     await g.close();
     await mouse.close();
 
