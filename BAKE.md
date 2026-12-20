@@ -167,6 +167,7 @@ Run 10 (20 Dec 2026): glossary hover cards. The owner asked for the definition o
 | The label column of the "Aa" box (run 10) | 7.4em, was 4.6em, so that "Glossary hints" fits | `.look-row` in `site.css` |
 | New words on the site (run 10) | "Unofficial definition", "Glossary", "In the book:" (as on the Glossary page), "Glossary hints", "On", "Off". Live only after the owner's yes. No line on the About page | `app.js`, `Base.astro`, and both strings are in `check:pages` |
 | Definitions that fit the book loosely (run 10) | Unchanged, because they are the text of the Glossary page: "transitive" (he writes "transitive closure"), "mundane / supramundane", "deconvolve", and "indicative / subjunctive" and "antecedent / consequent" (labels in long lists) | `def` in `glossary.json` |
+| The title of the section in the mode (run 9, after the owner's first read) | A small grey copy of the title stays above the text from the second chunk on, at most two lines. The full-size title on each chunk was the other option: it takes about a third of the window, so the chunks get small | `.pm-head` in `src/styles/para.css` and `start()` in `src/scripts/para.js` |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -239,3 +240,5 @@ Run 10 (20 Dec 2026): glossary hover cards. The owner asked for the definition o
 - Run 10. Open after the run: the owner's yes, then `git push origin glossary-hover:main` after a merge of `main`. A line for the About page, if the owner wants one. The follow-up in the correction ladder.
 - Run 10. Clean-up: the three worker worktrees and branches (also on GitHub) and their server folders are removed. The lead's worktree, the branch `glossary-hover` and one server folder stay until the feature is live.
 - Run 10. The owner read the six words on the preview and said "ship" (20 Dec 2026). `main` did not move after the last check run, so the branch goes to `main` with this commit as a fast-forward, with no new check run.
+- Run 9, after the run. The owner read a section in the mode and said that from the second chunk on he did not know what he read. The mode now keeps a small copy of the title above the text (`914a42b`). Box, full walk: 296 pages, every rule passes, with three new lines for the running title. Live after about 90 seconds.
+- Run 9, after the run. GitHub check run 50626782737 at `914a42b`: RESULT: success.
