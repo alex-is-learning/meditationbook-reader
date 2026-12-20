@@ -70,7 +70,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <p>This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a data-canonical href={canonical}>meditationbook.page</a> and may be newer than this.
     Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
     All rights in the text belong to “meditationstuff” and collaborators.</p>
-    {home ? <p class="more"><a data-about href="/about/">About this site</a>. <span data-credit>Site built by <a href="https://www.alexanderlarge.com/">Alexander Large</a> (but you know, by Claude really). GitHub code <a href="https://github.com/alex-is-learning/meditationbook-reader">here</a>. Suggest features <a data-suggest href={suggest}>here</a>.</span></p> : <p class="more"><a data-about href="/about/">About this site</a>. Suggest features <a data-suggest href={suggest}>here</a>.</p>}
+    {home ? <p class="more"><a data-about href="/about/">About this site</a>. <a data-glossary href="/glossary/">Glossary</a>. <span data-credit>Site built by <a href="https://www.alexanderlarge.com/">Alexander Large</a> (but you know, by Claude really). GitHub code <a href="https://github.com/alex-is-learning/meditationbook-reader">here</a>. Suggest features <a data-suggest href={suggest}>here</a>.</span></p> : <p class="more"><a data-about href="/about/">About this site</a>. <a data-glossary href="/glossary/">Glossary</a>. Suggest features <a data-suggest href={suggest}>here</a>.</p>}
   </footer>
 
   <dialog id="search" aria-label="Search the book">

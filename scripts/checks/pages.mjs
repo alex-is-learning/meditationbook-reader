@@ -759,6 +759,27 @@ ok('a link with no valid id shows the own list as usual', j2.h1 === 'Starred' &&
 ok('no page error came from a shared link', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
 // ---------- stars (end) ----------
 
+// ---------- glossary (begin) ----------
+const gl = await open('/glossary/');
+const glStats = await gl.evaluate(() => ({
+  total: document.querySelectorAll('.glossary-list .sub').length,
+  markLinks: document.querySelectorAll('.glossary-mark a').length,
+  cats: document.querySelectorAll('[data-glossary-cat]').length,
+  fitsWide: document.documentElement.scrollWidth <= innerWidth,
+}));
+ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 6 && glStats.fitsWide, JSON.stringify(glStats));
+await gl.click('[data-glossary-cat="math"]');
+const mathCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
+ok('the glossary topic filter narrows to that topic', mathCount > 10 && mathCount < glStats.total, `${mathCount} of ${glStats.total}`);
+await gl.click('[data-glossary-cat="all"]');
+await gl.type('[data-glossary-filter]', 'nonmonotonic');
+await new Promise((r) => setTimeout(r, 90));
+const searchCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
+ok('the glossary search box filters terms as you type', searchCount >= 1 && searchCount <= 5, `${searchCount} left`);
+const glNar = await open('/glossary/', { w: 390, h: 844, touch: true });
+ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+// ---------- glossary (end) ----------
+
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
