@@ -85,7 +85,6 @@ if (pdftotext) {
   $n('body script, body noscript, body #darkmode, body .paypal-button').remove();
   $n('ol').each((_, ol) => { $n(ol).children('li').each((i, li) => { $n(li).prepend(`${Number($n(ol).attr('start') ?? 1) + i}.`); }); });
   const expectedPdf = compact($n('body').text(), false);
-  const lost = expectedPdf.length - all.length;
   const have2 = new Set(all);
   const shortOf = [...new Set(expectedPdf)].filter((c) => !have2.has(c));
   if (shortOf.length) faults.push(`characters on his page that no PDF text holds: ${shortOf.map((c) => 'U+' + c.codePointAt(0).toString(16)).join(' ')}`);

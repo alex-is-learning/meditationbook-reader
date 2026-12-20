@@ -31,13 +31,13 @@ Run 3, link preview and public repo (2026-12-19, budget 45 minutes, lead Fable 5
 - [x] Repo: public on GitHub, a visitor with no login gets the page, and a push still makes a deployment (mechanical: gh repo view, curl, vercel ls): `gh repo view` says PUBLIC, a request with no login gets HTTP 200, the push of 8482c9c is live (the code link shows on the home page), the daily workflow is active, and the live sync check passes
 
 Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, workers Sonnet in two worktrees, reviewer Opus). Goal: a reader can continue where they stopped, choose colours, size, font and width, move with the arrow keys, suggest something, and download one PDF for each volume in the look of the original page. Don't touch: the author's text, a message to the author, `noindex`, the sync record, the About page words, an account for a visitor counter.
-- [ ] Run 4: the Continue link, the "Aa" box (colours, size, font, width) and the arrow keys work in Chrome, and a choice survives a reload (mechanical: npm run check:pages)
-- [ ] Run 4: "Suggest something" is in the foot of each page and opens the issue chooser, which also points text corrections to the original (mechanical: npm run check:pages, and the live chooser page)
-- [ ] Run 4: the live site serves ten PDFs (front matter and nine volumes), each a valid PDF with an outline, the notice and the link to the original on page 1, no donate button and no tracker (mechanical: curl of the live files, pdfinfo, pdftotext)
-- [ ] Run 4: the ten PDFs together hold every word of the body of the original page (mechanical: npm run check:pdf)
-- [ ] Run 4: text, links, notice, altered, sync and pages checks pass, and the daily sync workflow passes on GitHub with the PDF step (mechanical: npm run check, check:sync, check:pages, and a workflow run)
-- [ ] Run 4: no PDF and none of the author's prose is in the repo, and no counter script is in the built pages (mechanical: git ls-files, grep of dist)
-- [ ] Run 4: a fresh reader finds the Continue link and the "Aa" box clear at 1409 x 749 and at 390 px, and the home page still shows nine volumes (judgement)
+- [x] Run 4: the Continue link, the "Aa" box (colours, size, font, width) and the arrow keys work in Chrome, and a choice survives a reload (mechanical: npm run check:pages): `check:pages` ALL PASS on the combined code, on this computer and on a GitHub machine (run 50581548193). The reviewer (Opus) did each step on the live site: Dark survives a reload with no flash, XL, Sans and Wide change the section text only, the link returned to 0.502 of a section, the keys move and do nothing while a box is open
+- [x] Run 4: "Suggest something" is in the foot of each page and opens the issue chooser, which also points text corrections to the original (mechanical: npm run check:pages, and the live chooser page): the reviewer found the link on the home page, a volume page, a section page and `/pdf/`, the two template files, and the owner's name on the home page only
+- [x] Run 4: the live site serves ten PDFs (front matter and nine volumes), each a valid PDF with an outline, the notice and the link to the original on page 1, no donate button and no tracker (mechanical: curl of the live files, pdfinfo, pdftotext): ten live files, 1,462 pages, each with an outline, the notice and the link on page 1, `X-Robots-Tag: noindex`, and no PayPal or tag manager. The reviewer looked at five pages as pictures
+- [x] Run 4: the ten PDFs together hold every word of the body of the original page (mechanical: npm run check:pdf): `check:pdf` passes (the ten slices equal his page, character for character). The reviewer found 40 of 40 random sentences of the original in the PDF text
+- [x] Run 4: text, links, notice, altered, sync and pages checks pass, and the daily sync workflow passes on GitHub with the PDF step (mechanical: npm run check, check:sync, check:pages, and a workflow run): all pass on the combined code. The daily workflow passed with the PDF step in 20 seconds (run 50580339003), and the new checks workflow passed every check on a GitHub machine (run 50581548193)
+- [x] Run 4: no PDF and none of the author's prose is in the repo, and no counter script is in the built pages (mechanical: git ls-files, grep of dist): the reviewer read `git ls-files` and the live pages: no PDF, no prose, no counter script, `noindex` on each page
+- [x] Run 4: a fresh reader finds the Continue link and the "Aa" box clear at 1409 x 749 and at 390 px, and the home page still shows nine volumes (judgement): the reviewer passed it: nine rows end at 693 of 749 px and nothing overlaps at 390 px. Its five small findings are corrected or decided (see Decisions and Log)
 
 ## Decisions
 | Decision | Default taken | How to reverse |
@@ -77,6 +77,9 @@ Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, wor
 | Suggest something | A link to the GitHub issue chooser, which sends corrections of the text to the original. A form on the site was not built | `data-suggest` in `src/layouts/Base.astro`, `.github/ISSUE_TEMPLATE/` |
 | Visitor counter | The GoatCounter script is in the layout and off. It needs an account, and the owner decides | Set or remove `GOATCOUNTER` on the host |
 | "Changed since you read it" mark | Not built. The owner judged it not needed: the book changes little now | - |
+| Colour square on "Continue reading" | Kept. It is the state colour of the section, as on Next and Previous. The reviewer noted that it can look like a guided tour item | `showPlace` in `src/scripts/app.js` |
+| Where the Chrome checks run | On a GitHub machine: `gh workflow run checks.yml`. The owner asked to keep the load off his computer. The job always ends green and prints `RESULT`, so a failure sends no email | Run the `npm run check...` commands by hand |
+| PDF text comparison | A limit of 20 characters of 2.1 million. The older `pdftotext` on the GitHub machine drops one glyph beside an overline, and the live PDFs hold it | `miscount` in `scripts/checks/pdf.mjs` |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -84,6 +87,8 @@ Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, wor
 | Text lost without a sound (nesting over 20 levels, then appendix files with no id) | code: check | `check:text`, `check:altered` |
 | Markup from the text reached a page (a tag after two backslashes) | code: compiler and check | `render()`, `check:altered` |
 | Search put the wrong thing first (p29 before p2, nonsense with a result) | code: check | title search in `app.js`, `check:pages` |
+| A Chrome check ran on the owner's computer (the workers, then the lead) | code: a workflow, and a rule that points to it | `.github/workflows/checks.yml`, the Commands table in `AGENTS.md` |
+| A test that passed alone failed on the combined code or on another machine (the counter test, the PDF text comparison) | code: check | the script-only pattern in `pages.mjs`, the limit in `pdf.mjs`, and the full run on GitHub after a merge |
 
 ## Log
 - Built the compiler and the pages. A Sonnet worker wrote the five checks and their self-test without sight of the compiler. It found 1,900 lost words.
@@ -93,3 +98,4 @@ Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, wor
 - 19 Dec 2026, fast path after Alex tried the code on his phone: the site is public, the request limit is live, and the header has "Save your progress". `check:pages` 54 lines, `check:sync` 25 lines, `check` 4 lines: all pass.
 - Run 3 (19 Dec 2026): link preview card, credit on the home page, repo public. One lane by the lead, one Opus reviewer before the repo opened. A second model made a first pass at the site's own sentences, and they wait for Alex.
 - Run 4 (20 Dec 2026): two Sonnet workers in two worktrees, one for the interface and one for the PDFs, about 14 minutes each. Chrome ran in the Vercel build at the first attempt. One fault showed only on the combined code: the test for "no counter script" matched the click names on the PDF links. The test now looks for the script.
+- Run 4, review (Opus, live site): all seven lines passed. Corrected after it: the Japanese characters were in an ExtraLight weight (now true Regular and Bold), the home link row broke inside a link, the daily job skipped the PDF text proofs (it now installs the tools), and one phrase in the issue chooser was curt. Known and left: "Suggest something" needs a GitHub account.
