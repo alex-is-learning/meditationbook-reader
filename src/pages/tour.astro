@@ -8,7 +8,7 @@ const pdf = tourPdf();
 <Base title="Guided tour" canonical={`${book.upstream.canonicalUrl}#qq`}>
   <div class="list">
     <h1>Guided tour</h1>
-    <p class="lede">Mark’s own picks, in his order. Where he links to a whole group, you get the whole group. <a href="/start/#qq">Quick start guide</a>. <a href={`${book.upstream.canonicalUrl}#qq`}>Original</a>{pdf && <> <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}</p>
+    <p class="lede">Mark’s own picks, in his order. Where he links to a whole group, you get the whole group. <a href="/start/#qq">Quick start guide</a>. <a href={`${book.upstream.canonicalUrl}#qq`}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}</p>
     {book.guidedTour.map((g, i) => (
       <section class="tour" id={`q${i + 1}`}>
         <h2>{g.question} <span class="min">{duration(g.totalMinutes)}</span></h2>

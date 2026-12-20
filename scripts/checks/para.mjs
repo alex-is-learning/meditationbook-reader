@@ -237,6 +237,18 @@ try { await jp.click('button[data-para]'); } catch { clicked = false; }
 ok('a click on button[data-para] starts the mode', clicked && (await inMode(jp)));
 try { await jp.click('[data-para-off]'); } catch { clicked = false; }
 ok('a click on [data-para-off] leaves the mode', clicked && (await off(jp)) && (await jp.evaluate((k) => sessionStorage.getItem(k) === null, KEY)));
+// The two arrows beside the counter do what the arrow keys do, for a reader who has only a mouse.
+await jp.click('button[data-para]');
+await inMode(jp);
+const [n0, nAll] = (await counted(jp)).split(' / ').map(Number);
+const clickTo = async (sel, want) => { for (let k = 0; k < 12 && Number((await counted(jp)).split(' / ')[0]) !== want; k++) { await jp.click(sel); await settle(jp); } return Number((await counted(jp)).split(' / ')[0]) === want; };
+const fwd = n0 < nAll;
+const there = await clickTo(fwd ? '[data-para-next]' : '[data-para-prev]', fwd ? n0 + 1 : n0 - 1);
+const backAgain = await clickTo(fwd ? '[data-para-prev]' : '[data-para-next]', n0);
+const arrows = await jp.evaluate(() => ({ focusOut: !document.activeElement?.closest('.pm-hud'), names: ['[data-para-prev]', '[data-para-next]'].map((s) => document.querySelector(s)?.getAttribute('aria-label')).join(' '), order: [...document.querySelector('.pm-hud').children].map((e) => e.textContent.replace(/\d+ \/ \d+/, 'N')).join(' ') }));
+ok('a click on the right arrow goes on one chunk, a click on the left arrow goes back, and a mouse click leaves the focus out of the counter', there && backAgain && arrows.focusOut && arrows.names === 'Previous Next' && arrows.order === '← N → Esc', JSON.stringify([n0, nAll, there, backAgain, arrows]));
+await jp.click('[data-para-off]');
+await off(jp);
 
 await jp.keyboard.press('p');
 await inMode(jp);

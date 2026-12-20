@@ -147,7 +147,7 @@ else {
     }
     if (chunk) for (let el = chunk.units[0].el; el && el !== article; el = el.parentElement) el.classList.add('pm-first');
     root.classList.toggle('pm-end', i === chunks.length);
-    hud.firstChild.textContent = chunk ? `${i + 1} / ${chunks.length}` : '';
+    hud.querySelector('[data-para-count]').textContent = chunk ? `${i + 1} / ${chunks.length}` : '';
     head.hidden = i === 0;
     scrollTo(0, 0);
     at = fracOf(i);
@@ -171,7 +171,11 @@ else {
     root.classList.add('pm');
     hud = document.createElement('div');
     hud.className = 'pm-hud';
-    hud.innerHTML = '<span data-para-count></span><button type="button" data-para-off>Esc</button>';
+    hud.innerHTML = '<button type="button" data-para-prev aria-label="Previous">←</button><span data-para-count></span><button type="button" data-para-next aria-label="Next">→</button><button type="button" data-para-off>Esc</button>';
+    hud.querySelector('[data-para-prev]').addEventListener('click', () => prev());
+    hud.querySelector('[data-para-next]').addEventListener('click', () => next());
+    // A mouse click leaves the focus where it was, so Space still goes on after a click on the left arrow.
+    hud.addEventListener('mousedown', (e) => { if (e.target.closest('[data-para-prev], [data-para-next]')) e.preventDefault(); });
     hud.lastChild.addEventListener('click', stop);
     // From the second chunk on the title is out of view, so a small copy of it stays above the text.
     head = document.createElement('div');

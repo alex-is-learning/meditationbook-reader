@@ -526,6 +526,8 @@ ok('the link carries the colour of the state of its section', colours.bar === co
 await seed(hc, { place: { id: s20.id, at: 0.4, time: '2026-12-03T10:00:00Z' } });
 const wideR = await resumeOf(hc);
 ok('Continue reading is in view at 1409 x 749 with no scroll, and the nine volumes still are', !wideR.hidden && wideR.top >= 0 && wideR.bottom <= 749 && await hc.$$eval('.vol', (v) => Math.max(...v.map((x) => x.getBoundingClientRect().bottom)) <= 749), `${wideR.top}-${wideR.bottom}`);
+const alsoEnd = await hc.$$eval('.begin .also a', (a) => Math.max(...a.map((x) => x.getBoundingClientRect().bottom)));
+ok('with Continue reading, each link under the tour is still in view at 1409 x 749', alsoEnd <= 749, `${alsoEnd}`);
 const hp = await open('/', { w: 390, h: 844, touch: true, context: cx });
 const narrowR = await resumeOf(hp);
 ok('Continue reading is in view at 390 x 844 with no scroll or sideways scroll', !narrowR.hidden && narrowR.top >= 0 && narrowR.bottom <= 844 && await hp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${narrowR.top}-${narrowR.bottom}`);
@@ -825,18 +827,18 @@ const crumbPage = await open(null, { context: await fresh() });
 const crumbFaults = [];
 for (const [n, title] of volTitles) {
   await crumbPage.goto(base + routes.find((r) => r.startsWith(`/v/${n}/`) && isSection(r)), { waitUntil: 'domcontentloaded' });
-  const c = await crumbPage.$$eval('.bar nav a', (a) => a.map((x) => ({ text: x.textContent, href: x.getAttribute('href'), full: x.getAttribute('title') })));
+  const c = await crumbPage.$$eval('.bar nav a', (a) => a.map((x) => ({ text: x.textContent, href: x.getAttribute('href'), full: x.getAttribute('data-tip'), title: x.hasAttribute('title') })));
   const word = c[1]?.text.match(/^\d+ (\p{L}+)$/u)?.[1];
-  if (c[0]?.text !== 'Home' || c[0].href !== '/' || !word || !title.split(/[^\p{L}]+/u).includes(word) || c[1].full !== `${n} ${title}` || c[1].href !== `/v/${n}/`) crumbFaults.push(`${n}: ${JSON.stringify(c.slice(0, 2))}`);
+  if (c[0]?.text !== 'Home' || c[0].href !== '/' || !word || !title.split(/[^\p{L}]+/u).includes(word) || c[1].full !== (c[1].text === `${n} ${title}` ? null : `${n} ${title}`) || c.some((x) => x.title) || c[1].href !== `/v/${n}/`) crumbFaults.push(`${n}: ${JSON.stringify(c.slice(0, 2))}`);
 }
-ok('the header starts with Home, and each volume has one word of its own title there, with the whole title on hover', volTitles.length === 9 && !crumbFaults.length, crumbFaults.slice(0, 3).join(' | '));
+ok('the header starts with Home, and each volume has one word of its own title there, with the whole title as its label (no label when the word is the whole title, and no title attribute)', volTitles.length === 9 && !crumbFaults.length, crumbFaults.slice(0, 3).join(' | '));
 const longest = volTitles.reduce((a, b) => (b[1].length > a[1].length ? b : a))[0];
 const withParent = [];
 for (const r of routes.filter((x) => x.startsWith(`/v/${longest}/`) && isSection(x))) {
   await crumbPage.goto(base + r, { waitUntil: 'domcontentloaded' });
   if (await crumbPage.$$eval('.bar nav a', (a) => a.length) === 3) { withParent.push(r); break; }
 }
-const cut = await crumbPage.$$eval('.bar nav a', (a) => a.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+const cut = await crumbPage.$$eval('.bar nav a > span', (a) => a.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
 ok('at 1409 px no part of the header path is cut short in the volume with the longest title', withParent.length === 1 && !cut.length, `${withParent[0]} ${cut.join(' | ')}`);
 
 const pool = JSON.parse(readFileSync(join(DIST, 'random/index.html'), 'utf8').match(/const routes = (\[.*\]);/)[1]);
@@ -888,6 +890,34 @@ for (const w of [1409, 1180, 1100, 1061]) {
   ok(`with a star and a highlight, the tools do not cover the home title at ${w} px${w === 1409 ? ', and the nine volumes are in view at 1409 x 749' : ''}`, full.links && full.free && (w !== 1409 || full.last <= 749), JSON.stringify(full));
   await p.close();
 }
+for (const w of [720, 901]) {
+  const p = await open(null, { w, context: await fresh() });
+  await seedStars(p, ['p3']);
+  await p.evaluateOnNewDocument(() => { localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} })); });
+  await p.goto(`${base}/`, { waitUntil: 'load' });
+  const side = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, win: innerWidth, links: ['[data-stars]', '[data-hls]'].every((s) => getComputedStyle(document.querySelector(s)).display !== 'none') }));
+  ok(`with a star and a highlight, the labels of the home header make no sideways scroll at ${w} px`, side.links && side.page <= side.win, JSON.stringify(side));
+  await p.close();
+}
+// On a phone the search box covers most of the screen, so it has its own close button there.
+const sc = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
+await sc.click('[data-open=search]');
+await sc.waitForSelector('#search[open]');
+const closeAt = await sc.$eval('#search .close', (b) => { const r = b.getBoundingClientRect(), i = document.querySelector('#search input'), f = i.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), apart: r.left >= f.right, inBox: r.right <= document.querySelector('#search').getBoundingClientRect().right, focus: document.activeElement === i, name: b.getAttribute('aria-label') }; });
+await sc.click('#search .close');
+const scClosed = await sc.$eval('#search', (d) => !d.open);
+const scWide = await home.$eval('#search form', (f) => getComputedStyle(f).display);
+ok('at 390 px the search box has a close button beside the field, the field keeps the focus, and the button closes the box; at 1409 px the box has no such button', closeAt.w >= 40 && closeAt.h >= 40 && closeAt.apart && closeAt.inBox && closeAt.focus && closeAt.name === 'Close' && scClosed && scWide === 'none', JSON.stringify([closeAt, scClosed, scWide]));
+await sc.close();
+const dotFaults = [];
+let dots = 0;
+for (const r of ['/tour/', '/v/4/', '/v/4/p3/']) {
+  await crumbPage.goto(base + r, { waitUntil: 'domcontentloaded' });
+  const d = await crumbPage.evaluate(() => { const a = [...document.querySelectorAll('main a')].find((x) => x.textContent === 'Original'), n = a?.nextSibling, pdf = a?.nextElementSibling; return { original: !!a, pdf: !!pdf && pdf.matches('a[download]'), between: n?.nodeType === 3 ? n.textContent : null }; });
+  if (d.pdf) dots++;
+  if (!d.original || (d.pdf && d.between !== ' · ')) dotFaults.push(`${r}: ${JSON.stringify(d)}`);
+}
+ok(`a dot stands between the Original link and the PDF link in the first line (${dots} of 3 pages have a PDF link in this build)`, !dotFaults.length, dotFaults.join(' | '));
 // ---------- header: Home, one word for each volume, the random section (end) ----------
 
 // glossary hover (begin)
@@ -1018,6 +1048,27 @@ for (const w of [1409, 1180, 1100, 1061]) {
     const tipAfter = await tipNow();
     ok('the die shows its label half a second after the mouse arrives, has no title attribute, and hides the label when the mouse leaves', !tipBefore.title && !tipBefore.shown && tipOn.shown && tipOn.text.includes('Random section (r)') && !tipAfter.shown, JSON.stringify([tipBefore, tipOn, tipAfter]));
     await tp.close();
+    // The words of the header path and three more tools have the same label as the die.
+    const longVol = volTitles.find(([, t]) => /\s/.test(t.trim()));
+    for (const w of [1409, 1024]) {
+      const lp = await open(null, { w, context: await mouse.createBrowserContext() });
+      await seedStars(lp, ['p3']);
+      await lp.evaluateOnNewDocument(() => { localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} })); });
+      await lp.goto(base + routes.find((r) => r.startsWith(`/v/${longVol[0]}/`) && isSection(r)), { waitUntil: 'load' });
+      await front(lp);
+      const faults = [];
+      for (const [sel, want] of [['.bar nav a:first-child', ''], ['.bar nav a:nth-of-type(2)', `${longVol[0]} ${longVol[1]}`], ['.tools [data-stars]', 'Starred'], ['.tools [data-hls]', 'Highlights'], ['.tools [data-open=look]', 'Text and colours']]) {
+        const at = await lp.$eval(sel, (a) => { const r = a.getBoundingClientRect(); return { x: r.left + Math.min(r.width, 40) / 2, y: r.top + r.height / 2 }; });
+        await away(lp);
+        await lp.mouse.move(at.x, at.y);
+        await wait(500);
+        const t = await lp.$eval(sel, (a) => { const s = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); const wide = parseFloat(s.width) + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + 2, left = r.left + parseFloat(s.left); return { title: a.hasAttribute('title'), tip: a.getAttribute('data-tip') ?? '', own: a.textContent.trim(), text: s.content, shown: s.visibility === 'visible' && s.opacity === '1', left: Math.round(left), right: Math.round(left + wide), top: Math.round(r.bottom + parseFloat(s.top) - r.height), bar: Math.round(document.querySelector('.bar').getBoundingClientRect().bottom), page: document.documentElement.scrollWidth, win: innerWidth }; });
+        if (t.title || !t.shown || !t.tip || t.tip === t.own || !t.text.includes(want || t.tip) || t.left < 0 || t.right > t.win || t.page > t.win) faults.push(`${sel}: ${JSON.stringify(t)}`);
+      }
+      await away(lp);
+      ok(`at ${w} px the path words, the Starred link, the Highlights link and Aa each show a label after half a second, inside the window, with no title attribute and no sideways scroll`, !faults.length, faults.slice(0, 2).join(' | '));
+      await lp.close();
+    }
     await g.close();
     await mouse.close();
 
