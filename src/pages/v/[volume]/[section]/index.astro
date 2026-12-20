@@ -17,6 +17,7 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
 ---
 <Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs}>
   <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
+  <button slot="tools" class="mark head-star" type="button" data-star={s.id} aria-pressed="false">☆ Star</button>
   <article class:list={['page', { directory }]} data-pagefind-body data-previews={`${s.route}previews.json`}>
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
@@ -36,7 +37,7 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     ))}
   </article>
   <nav class="end" aria-label="After this section">
-    <button class="mark big" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
+    <div class="acts"><button class="mark big" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button><button class="star-big" type="button" data-star={s.id} aria-pressed="false">☆ Star</button></div>
     {next && <a class="next" href={next.route} {...to(next)}><span>Next<kbd>→</kbd></span><b>{next.title}</b>{next.gloss && <i>{next.gloss}</i>}<span>{time(next)}</span></a>}
     {prev && <a class="prev" href={prev.route} {...to(prev)}><span>Previous<kbd>←</kbd></span>{prev.title}</a>}
     {s.referencedBy.length > 0 && (

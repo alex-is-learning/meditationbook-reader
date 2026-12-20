@@ -270,7 +270,7 @@ ok('the header says "Save your progress", and "Progress saved" after the reader 
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
 ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
 const [[syncFile, syncRecord]] = [...kept.map];
-ok('the store holds a hash and the ticks, and not the code', kept.map.size === 1 && /^sync\/[0-9a-f]{64}\.json$/.test(syncFile) && !(syncFile + syncRecord).includes(syncCode.replaceAll('-', '')) && Object.keys(JSON.parse(syncRecord)).join() === 'read,unread', syncFile.slice(0, 18));
+ok('the store holds a hash, the ticks and the stars, and not the code', kept.map.size === 1 && /^sync\/[0-9a-f]{64}\.json$/.test(syncFile) && !(syncFile + syncRecord).includes(syncCode.replaceAll('-', '')) && Object.keys(JSON.parse(syncRecord)).join() === 'read,unread,star,unstar', syncFile.slice(0, 18));
 
 const two = await open('/v/4/', { context: await browser.createBrowserContext() });
 await (await front(two)).click('[data-open=progress]');
@@ -481,6 +481,153 @@ await filt.focus('[data-filter]');
 ok('an arrow does nothing while the reader types in the filter box', await stays(filt, async () => { await filt.keyboard.type('br'); await filt.keyboard.press('ArrowRight'); await filt.keyboard.press('ArrowLeft'); }));
 const touchKeys = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
 ok('a phone hides the key hints', await touchKeys.$eval('.next kbd', (k) => getComputedStyle(k).display === 'none'));
+
+// ---------- stars (begin) ----------
+const STAR_KEY = 'mfcstcm_star_v1';
+const starsOf = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"star":{},"unstar":{}}'), STAR_KEY);
+const starOn = (p, id) => p.$eval(`[data-id="${id}"] .star`, (b) => b.getAttribute('aria-pressed') === 'true');
+const headLink = (p) => p.$eval('[data-stars]', (a) => ({ shown: getComputedStyle(a).display !== 'none', text: a.textContent.trim() }));
+const seedStars = async (p, ids) => {
+  await p.evaluateOnNewDocument((k, list) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ star: Object.fromEntries(list.map((id, i) => [id, `2026-12-0${i + 1}T10:00:00.000Z`])), unstar: {} })); }, STAR_KEY, ids);
+};
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+
+const sx = await fresh();
+const sp = await open('/v/4/p3/', { context: sx });
+await sp.evaluateOnNewDocument(() => { new MutationObserver((_, o) => { if (document.body) { window.starAtBody = document.documentElement.hasAttribute('data-starred'); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); });
+ok('with no stars the header has no Starred link, and the section page offers "☆ Star" beside "Mark as read"', !(await headLink(sp)).shown && await sp.$eval('.end [data-star]', (b) => b.textContent === '☆ Star' && b.getAttribute('aria-pressed') === 'false' && b.dataset.star === 'p3' && b.previousElementSibling.dataset.mark === 'p3'));
+await (await front(sp)).click('.end [data-star]');
+const afterStar = await starsOf(sp);
+ok('a click on the star button on a section page stores the star under mfcstcm_star_v1, and the button says "★ Starred"', ISO.test(afterStar.star.p3) && Object.keys(afterStar.unstar).length === 0 && await sp.$eval('.end [data-star]', (b) => b.textContent === '★ Starred' && b.getAttribute('aria-pressed') === 'true'));
+ok('the header then shows "★ 1"', (await headLink(sp)).shown && (await headLink(sp)).text === '★ 1', JSON.stringify(await headLink(sp)));
+await sp.reload({ waitUntil: 'load' });
+ok('after a reload the section is still starred, and the header link is there before the body is drawn', await sp.$eval('.end [data-star]', (b) => b.textContent === '★ Starred') && await sp.evaluate(() => window.starAtBody === true));
+await (await front(sp)).click('.end [data-star]');
+const afterUn = await starsOf(sp);
+ok('a second click removes the star, notes the time of the un-star, and hides the header link again', !afterUn.star.p3 && ISO.test(afterUn.unstar.p3) && !(await headLink(sp)).shown);
+
+const sv = await open('/v/4/', { context: sx });
+const before = await sv.$eval('[data-id="p4"] .min', (m) => Math.round(m.getBoundingClientRect().left));
+ok('a row has a star button with the label "Star: <title>", off at first', await sv.$eval('[data-id="p4"] .star', (b) => b.type === 'button' && /^Star: \S/.test(b.getAttribute('aria-label')) && b.getAttribute('aria-pressed') === 'false'));
+await (await front(sv)).focus('[data-id="p4"] .star');
+await sv.keyboard.press('Enter');
+const rowStars = await starsOf(sv);
+ok('the star of a row works with the keyboard, is saved, and the row says so', !!rowStars.star.p4 && await starOn(sv, 'p4') && await sv.$eval('[data-id="p4"]', (r) => r.classList.contains('is-starred')));
+const rowGeo = await sv.evaluate(() => { const r = document.querySelector('[data-id="p4"]'); const b = r.querySelector('.star').getBoundingClientRect(); return { minLeft: Math.round(r.querySelector('.min').getBoundingClientRect().left), inside: b.right <= r.getBoundingClientRect().right + 0.5, op: getComputedStyle(r.querySelector('.star')).opacity }; });
+ok('a star on a row does not move the other columns and stays in the row', rowGeo.minLeft === before && rowGeo.inside && rowGeo.op === '1', JSON.stringify(rowGeo));
+await sv.reload({ waitUntil: 'load' });
+ok('a starred row is still starred after a reload', await starOn(sv, 'p4'));
+const vTouch = await open('/v/4/', { w: 390, h: 844, touch: true, context: sx });
+ok('on a touch screen the star of an unstarred row is visible, and a starred row is solid', await vTouch.evaluate(() => { const o = (id) => +getComputedStyle(document.querySelector(`[data-id="${id}"] .star`)).opacity; return o('p5') > 0.3 && o('p4') === 1; }));
+await vTouch.close();
+
+const sh = await open('/', { context: sx });
+await sh.evaluate((k, id) => localStorage.setItem(k, JSON.stringify({ star: { p4: '2026-12-01T10:00:00.000Z', [id]: '2026-12-01T10:00:00.000Z' }, unstar: {} })), STAR_KEY, split.id);
+await sh.reload({ waitUntil: 'load' });
+const marks = await sh.evaluate((id) => {
+  const after = (e) => getComputedStyle(e, '::after').content;
+  const pieces = [...document.querySelectorAll(`.strip a[data-id="${CSS.escape(id)}"]`)];
+  return { first: after(pieces[0]), part: after(pieces.find((x) => x.hasAttribute('data-part'))), plain: after(document.querySelector('.strip a[data-id="p5"]')), p4: after(document.querySelector('.strip a[data-id="p4"]')) };
+}, split.id);
+ok('a starred section has a ★ on its first bar piece, and not on its second piece or on an unstarred piece', marks.first === '"★"' && marks.p4 === '"★"' && marks.part === 'none' && marks.plain === 'none', JSON.stringify(marks));
+const seen = [];
+for (const scheme of ['light', 'dark']) {
+  await sh.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }]);
+  for (const read of [false, true]) {
+    await sh.evaluate((r) => { localStorage.setItem('mfcstcm_read_v1', JSON.stringify(r ? { p4: { readAt: new Date().toISOString() } } : {})); }, read);
+    await sh.reload({ waitUntil: 'load' });
+    const m = await sh.$eval('.strip a[data-id="p4"]', (e) => { const c = getComputedStyle(e, '::after'); return { colour: c.color, shadow: c.textShadow, bg: getComputedStyle(e).backgroundColor, bgpage: getComputedStyle(document.body).backgroundColor }; });
+    seen.push(m.colour !== m.bg && m.shadow.includes(m.bgpage) && m.colour !== m.bgpage);
+  }
+}
+ok('the ★ on a bar is ink with an outline in the page colour, in light and dark and on a pale and a full piece', seen.length === 4 && seen.every(Boolean), seen.join());
+await sh.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
+await sh.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+await sh.reload({ waitUntil: 'load' });
+ok('the home page list under the tour has a Starred link', await sh.$eval('.also a[href="/starred/"]', (a) => a.textContent === 'Starred'));
+
+const order = await sh.evaluate(() => {
+  const vols = [...document.querySelectorAll('.vol')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
+  const ids = (v) => [...v.querySelectorAll('.strip a:not([data-part])')].map((a) => a.dataset.id);
+  return { lo: ids(vols[0])[0], hi: ids(vols.at(-1)).at(-1) };
+});
+const ox = await fresh();
+const stp = await open(null, { context: ox });
+await seedStars(stp, [order.hi, 'p3', order.lo]);
+await stp.goto(`${base}/starred/`, { waitUntil: 'load' });
+const listed = await stp.evaluate(() => ({ ids: [...document.querySelectorAll('.row.is-starred')].map((r) => r.dataset.id), shown: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length, groups: [...document.querySelectorAll('.group')].filter((g) => g.getClientRects().length).length, none: document.querySelector('.none-yet').hidden, title: document.title, h1: document.querySelector('h1').textContent }));
+ok('/starred/ shows the stars in book order, under their volumes, and no other row', listed.ids.join() === [order.lo, 'p3', order.hi].join() && listed.shown === 3 && listed.groups === 3 && listed.none && listed.h1 === 'Starred' && /^Starred/.test(listed.title), JSON.stringify(listed));
+ok('the header link shows "★ 3" on that page', (await headLink(stp)).text === '★ 3');
+ok('the Starred page is not in the search index', !readFileSync(join(DIST, 'starred/index.html'), 'utf8').includes('data-pagefind-body'));
+await (await front(stp)).click('[data-id="p3"] .star');
+const left2 = await stp.evaluate(() => [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id));
+ok('un-starring a row on the Starred page removes it from view, and its volume if that was the last', left2.join() === [order.lo, order.hi].join() && (await stp.evaluate(() => [...document.querySelectorAll('.group')].filter((g) => g.getClientRects().length).length)) === 2 && (await starsOf(stp)).unstar.p3 !== undefined);
+for (const id of [order.lo, order.hi]) await stp.click(`[data-id="${id}"] .star`);
+const empty = await stp.evaluate(() => ({ text: document.querySelector('.none-yet').textContent, shown: !document.querySelector('.none-yet').hidden, rows: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length }));
+ok('with no stars the page shows the one line "Nothing starred yet. Hit ☆ on a section and it’ll show up here." and no row', empty.shown && empty.rows === 0 && empty.text === 'Nothing starred yet. Hit ☆ on a section and it’ll show up here.' && !(await headLink(stp)).shown, JSON.stringify(empty));
+const blank = await open('/starred/', { context: await fresh() });
+ok('a browser with no stars sees that line at once', await blank.$eval('.none-yet', (p) => !p.hidden));
+
+for (const w of [1409, 1180, 1100, 1061]) {
+  const p = await open(null, { w, context: await fresh() });
+  await seedStars(p, ['p3']);
+  await p.goto(`${base}/`, { waitUntil: 'load' });
+  const free = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); return { link: getComputedStyle(document.querySelector('[data-stars]')).display !== 'none', free: [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top) }; });
+  ok(`with a star, the tools do not cover the home title at ${w} px`, free.link && free.free, JSON.stringify(free));
+  await p.close();
+}
+for (const path of ['/starred/', '/v/4/p3/', '/v/4/']) {
+  const p = await open(null, { w: 390, h: 844, touch: true, context: await fresh() });
+  await seedStars(p, ['p3', 'p4', order.lo]);
+  await p.goto(`${base}${path}`, { waitUntil: 'load' });
+  const geo = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, tools: [...document.querySelectorAll('.tools button, .tools a')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth) }));
+  ok(`no sideways scroll at 390 px on ${path} with stars`, geo.over <= 0 && geo.tools, JSON.stringify(geo));
+  await p.close();
+}
+
+const mk = await open('/v/4/', { context: await fresh() });
+await (await front(mk)).click('[data-id="p3"] .tick');
+await mk.click('[data-sync-open]');
+await mk.click('[data-sync-make]');
+await inStep(mk);
+const oldCode = await mk.evaluate(() => JSON.parse(localStorage.mfcstcm_sync_v1).code);
+const oldRead = await mk.evaluate(() => localStorage.mfcstcm_read_v1);
+const [oldFile] = [...kept.map.keys()].slice(-1);
+const stored0 = JSON.parse(kept.map.get(oldFile));
+kept.map.set(oldFile, JSON.stringify({ read: stored0.read, unread: stored0.unread }));
+const was = await open(null, { context: await fresh() });
+await was.evaluateOnNewDocument((r, c) => { if (!localStorage.getItem('mfcstcm_read_v1')) { localStorage.setItem('mfcstcm_read_v1', r); localStorage.setItem('mfcstcm_sync_v1', JSON.stringify({ code: c, unread: {} })); } }, oldRead, oldCode);
+await was.goto(`${base}/v/4/`, { waitUntil: 'load' });
+await was.waitForFunction(() => document.querySelector('[data-sync-open]').textContent === 'Progress saved', { timeout: 5000 }).catch(() => {});
+ok('a browser with only the old keys keeps its ticks and its code, and the old record answers with empty star lists', await pressed(was, 'p3') && await was.evaluate((r, c) => localStorage.mfcstcm_read_v1 === r && JSON.parse(localStorage.mfcstcm_sync_v1).code === c, oldRead, oldCode) && Object.keys((await starsOf(was)).star).length === 0);
+
+const dA = await open('/v/4/', { context: await fresh() });
+await (await front(dA)).click('[data-open=progress]');
+await dA.click('[data-sync-make]');
+await inStep(dA);
+const twinCode = await dA.$eval('[data-sync-shown]', (e) => e.textContent);
+await dA.keyboard.press('Escape');
+await dA.click('[data-id="p3"] .star');
+await dA.click('[data-id="p6"] .tick');
+await wait(1500);
+const dB = await open('/v/4/', { context: await fresh() });
+await (await front(dB)).click('[data-open=progress]');
+await dB.type('[data-sync-code]', twinCode);
+await dB.click('[data-sync-use]');
+await inStep(dB);
+await dB.keyboard.press('Escape');
+ok('two devices with one code: a star on A reaches B, and a tick still does', await starOn(dB, 'p3') && await pressed(dB, 'p6'));
+await dB.click('[data-id="p3"] .star');
+await dB.click('[data-id="p5"] .star');
+await wait(1500);
+await (await front(dA)).reload({ waitUntil: 'load' });
+await dA.waitForFunction(() => document.querySelector('[data-id="p5"] .star').getAttribute('aria-pressed') === 'true', { timeout: 5000 }).catch(() => {});
+ok('an un-star on B reaches A, and so does a new star', !(await starOn(dA, 'p3')) && await starOn(dA, 'p5') && await pressed(dA, 'p6'));
+await dA.click('[data-open=progress]');
+await dA.click('[data-sync-stop]');
+await dA.keyboard.press('Escape');
+ok('"Stop sync in this browser" leaves the stars and the ticks in the browser', await starOn(dA, 'p5') && await pressed(dA, 'p6') && await dA.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+// ---------- stars (end) ----------
 
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
