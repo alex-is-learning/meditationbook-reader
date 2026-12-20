@@ -487,7 +487,7 @@ ok('a second click removes the star, notes the time of the un-star, and hides th
 
 const sv = await open('/v/4/', { context: sx });
 const before = await sv.$eval('[data-id="p4"] .min', (m) => Math.round(m.getBoundingClientRect().left));
-ok('a row has a star button with the label "Star: <title>", off at first', await sv.$eval('[data-id="p4"] .star', (b) => b.type === 'button' && /^Star: .{3}/.test(b.getAttribute('aria-label')) && b.getAttribute('aria-pressed') === 'false'));
+ok('a row has a star button with the label "Star: <title>", off at first', await sv.$eval('[data-id="p4"] .star', (b) => b.type === 'button' && /^Star: \S/.test(b.getAttribute('aria-label')) && b.getAttribute('aria-pressed') === 'false'));
 await (await front(sv)).focus('[data-id="p4"] .star');
 await sv.keyboard.press('Enter');
 const rowStars = await starsOf(sv);
