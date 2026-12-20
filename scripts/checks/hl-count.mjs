@@ -7,8 +7,9 @@ import { memoryStore } from '../../lib/store.js';
 const popular = memoryStore();
 let mode = 200;
 let calls = 0;
+const bodies = [];
 const { open, ok, wait, errors, finish, DIST } = await chrome({
-  api: { '/api/popular/': (request) => { calls++; return mode === 200 ? handlePopular(request, popular) : new Response('{"error":"down"}', { status: mode }); } },
+  api: { '/api/popular/': async (request) => { calls++; bodies.push(await request.clone().text()); return mode === 200 ? handlePopular(request, popular) : new Response('{"error":"down"}', { status: mode }); } },
 });
 const dirs = readdirSync(`${DIST}/v/1`).filter((d) => statSync(`${DIST}/v/1/${d}`).isDirectory()).slice(0, 60);
 const strip = (s) => s.replace(/export /g, '').replace(/^import .*$/gm, '');
@@ -45,7 +46,7 @@ const info = await p.evaluate((at) => {
   };
 }, at);
 const minutes = (m) => new Date(Date.now() - m * 60_000).toISOString();
-const entry = (q, m) => ({ s: info.s, q, p: '', x: '', o: 0, c: 1, n: '', at: minutes(m), t: minutes(m) });
+const entry = (q, m, n = '') => ({ s: info.s, q, p: '', x: '', o: 0, c: 1, n, at: minutes(m), t: minutes(m) });
 const put = (hl) => p.evaluate((hl) => { localStorage.mfcstcm_hl_v1 = JSON.stringify({ hl, gone: {} }); }, hl);
 const hlNow = () => p.evaluate(() => JSON.parse(localStorage.mfcstcm_hl_v1).hl);
 const counts = () => JSON.parse(popular.map.get('popular/v1.json') ?? '{}');
@@ -74,18 +75,31 @@ await put({ dddddddddddd: entry('qzx words that the book does not hold vwk', 11)
 await reload();
 ok('words that are not on the page are not counted', calls === 0 && popular.map.size === 0 && (await hlNow()).dddddddddddd.k === undefined);
 
-popular.map.clear();
-await put({ eeeeeeeeeeee: entry(info.one, 11) });
+popular.map.clear(); bodies.length = 0;
+await put({ eeeeeeeeeeee: entry(info.one, 11, 'zebraquokka note') });
 await reload();
 const saved = popular.map.get('popular/v1.json');
 ok('the stored file holds no word of the quote', !!saved && info.one.split(' ').filter((w) => w.length >= 5).every((w) => !saved.includes(w)) && !saved.includes(info.one));
+const sent = bodies.map((b) => JSON.parse(b));
+ok('the request is exactly { s, k }, with no word of the quote or the note', sent.length === 1 && Object.keys(sent[0]).sort().join() === 'k,s' && sent[0].s === info.s && sent[0].k.length === 1 && !bodies.join().includes('zebraquokka') && info.one.split(' ').filter((w) => w.length >= 5).every((w) => !bodies.join().includes(w)), bodies.join());
 
 popular.map.clear(); calls = 0; mode = 500;
 await put({ ffffffffffff: entry(info.one, 11) });
 await reload();
 ok('with the endpoint answering 500 nothing changes', calls >= 1 && popular.map.size === 0 && (await hlNow()).ffffffffffff.k === undefined);
-// The browser logs the 500 itself; a script error would carry another text.
-for (let i = errors.length - 1; i >= 0; i--) if (/status of 500/.test(errors[i])) errors.splice(i, 1);
+const tried = calls;
+mode = 200;
+await reload();
+ok('after a 500 a reload tries again and the count goes in', calls > tried && (await hlNow()).ffffffffffff.k === 1 && counts()[info.s][info.keyOne] === 1);
+
+popular.map.clear(); calls = 0; mode = 507;
+await put({ gggggggggggg: entry(info.one, 11) });
+await reload();
+ok('with the endpoint answering 507 the highlight is handled', calls === 1 && (await hlNow()).gggggggggggg.k === 1);
+await reload();
+ok('after a 507 a reload sends nothing', calls === 1);
+// The browser logs each 5xx itself; a script error would carry another text.
+for (let i = errors.length - 1; i >= 0; i--) if (/status of 50\d/.test(errors[i])) errors.splice(i, 1);
 mode = 200;
 
 await p.evaluate(() => localStorage.clear());
