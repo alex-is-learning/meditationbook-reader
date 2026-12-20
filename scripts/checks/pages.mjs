@@ -408,7 +408,7 @@ ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 
 const afterStop = [await saveState(one), await saveState(two)];
 ok('the header then says "Save your progress" again in both browsers, and the tick is gone', afterStop.every((s) => s.label === 'Save your progress' && s.button && !s.tick), JSON.stringify(afterStop));
 // A browser with a code shows the tick before the first sync answers. A sync that fails must not show it: the button comes back and says so.
-const failedSync = await open(null, { context: await fresh() });
+const failedSync = await open(null, { context: await browser.createBrowserContext() });
 await failedSync.evaluateOnNewDocument(() => { if (!localStorage.getItem('mfcstcm_sync_v1')) localStorage.setItem('mfcstcm_sync_v1', JSON.stringify({ code: 'ABCDEFGHJKMNPQRS', unread: {} })); });
 await failedSync.setRequestInterception(true);
 let heldSync = null;
