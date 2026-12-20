@@ -36,6 +36,19 @@ const stars = () => {
     return v && typeof v === 'object' ? { star: own(v.star), unstar: own(v.unstar) } : { star: {}, unstar: {} };
   } catch { return { star: {}, unstar: {} }; }
 };
+// The ids of a shared list, from the address. Only ids that match a row on the page count, and nothing from the link goes into the page.
+function sharedIds(kept) {
+  const m = /^#list=(.*)$/.exec(location.hash);
+  if (!m) return null;
+  const rows = new Set($$('.row', kept).map((r) => r.dataset.id));
+  const ids = new Set();
+  for (const part of m[1].split(',')) {
+    let id;
+    try { id = decodeURIComponent(part); } catch { continue; }
+    if (okId(id) && rows.has(id)) ids.add(id);
+  }
+  return ids.size ? ids : null;
+}
 const toggleStar = (id) => {
   const v = stars(), now = new Date().toISOString();
   if (v.star[id]) { delete v.star[id]; v.unstar[id] = now; }
@@ -71,7 +84,16 @@ function paint() {
   document.documentElement.toggleAttribute('data-starred', starCount > 0);
   for (const el of $$('[data-star-total]')) el.textContent = starCount;
   const kept = $('[data-starred-list]');
-  if (kept) $('.none-yet', kept).hidden = $$('.row.is-starred', kept).length > 0;
+  if (kept) {
+    const ids = sharedIds(kept);
+    kept.toggleAttribute('data-shared', !!ids);
+    for (const r of $$('.row', kept)) r.classList.toggle('in-list', !!ids?.has(r.dataset.id));
+    $('h1', kept).textContent = ids ? 'A list someone sent you' : 'Starred';
+    $('[data-share-add]', kept).hidden = !ids;
+    $('[data-share-copy]', kept).hidden = !!ids || starCount === 0;
+    $('.none-yet', kept).hidden = !!ids || $$('.row.is-starred', kept).length > 0;
+    if (ids) $('[data-share-said]', kept).textContent = '';
+  }
   for (const b of $$('[data-mark]')) {
     const on = !!state[b.dataset.mark];
     b.setAttribute('aria-pressed', on);
@@ -110,6 +132,18 @@ document.addEventListener('mouseover', (e) => {
   if (a) for (const el of $$(`.strip a[data-id="${CSS.escape(a.dataset.id)}"]`)) el.classList.add('on');
 });
 addEventListener('pageshow', (e) => { if (e.persisted) { paint(); lensNow(); } });
+addEventListener('hashchange', paint);
+$('[data-share-copy]')?.addEventListener('click', async () => {
+  const ids = $$('.row.is-starred', $('[data-starred-list]')).map((r) => encodeURIComponent(r.dataset.id));
+  await navigator.clipboard.writeText(`${location.origin}/starred/#list=${ids.join(',')}`);
+  $('[data-share-said]').textContent = 'Copied.';
+});
+$('[data-share-add]')?.addEventListener('click', () => {
+  const have = stars().star;
+  for (const r of $$('.row.in-list')) if (!have[r.dataset.id]) toggleStar(r.dataset.id);
+  history.replaceState(null, '', location.pathname + location.search);
+  paint();
+});
 
 // ---------- place: where to continue ----------
 

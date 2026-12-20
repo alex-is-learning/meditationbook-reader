@@ -1,28 +1,31 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { pdfs, partsOf, clickName, pdfHref, megabytes, zip } from '../../lib/pdfs.js';
+import { pdfs, partsOf, clickName, pdfHref, alexHref, megabytes, zip, zipAlex } from '../../lib/pdfs.js';
 ---
 <Base title="PDFs" crumbs={[{ href: '/pdf/', title: 'PDFs' }]}>
   <div class="pdfs">
-    <div class="head">
-      <h1>PDFs</h1>
-      {zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all (zip, {megabytes(zip.bytes)} MB)</a>}
-    </div>
+    <h1>PDFs</h1>
     <table>
-      <thead><tr><th>File</th><th>Pages</th><th>MB</th></tr></thead>
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>A4{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
+          <th>Alex's version{zipAlex && <a class="all" href={zipAlex.href} download data-goatcounter-click="pdf-all-alex">Download all<span class="zipsize"> (zip, {megabytes(zipAlex.bytes)} MB)</span></a>}</th>
+        </tr>
+      </thead>
       <tbody>
         {pdfs.filter((p) => !p.part).map((p) => (
           <>
             <tr>
-              <td><a href={pdfHref(p)} download data-goatcounter-click={clickName(p)}>{p.volume ? `${p.volume}. ${p.title}` : p.title}</a></td>
-              <td>{p.pages}</td>
-              <td>{megabytes(p.bytes)}</td>
+              <td>{p.volume ? `${p.volume}. ${p.title}` : p.title}</td>
+              <td><a href={pdfHref(p)} download data-goatcounter-click={clickName(p)}>{p.pages} pages<span class="mb"> · {megabytes(p.bytes)} MB</span></a></td>
+              <td><a href={alexHref(p)} download data-goatcounter-click={`${clickName(p)}-alex`}>{p.alex.pages} pages<span class="mb"> · {megabytes(p.alex.bytes)} MB</span></a></td>
             </tr>
             {partsOf(p.volume).map((q) => (
               <tr class="part">
-                <td><a href={pdfHref(q)} download data-goatcounter-click={clickName(q)}>{q.title}</a></td>
-                <td>{q.pages}</td>
-                <td>{megabytes(q.bytes)}</td>
+                <td>{q.title}</td>
+                <td><a href={pdfHref(q)} download data-goatcounter-click={clickName(q)}>{q.pages} pages<span class="mb"> · {megabytes(q.bytes)} MB</span></a></td>
+                <td><a href={alexHref(q)} download data-goatcounter-click={`${clickName(q)}-alex`}>{q.alex.pages} pages<span class="mb"> · {megabytes(q.alex.bytes)} MB</span></a></td>
               </tr>
             ))}
           </>
@@ -33,12 +36,20 @@ import { pdfs, partsOf, clickName, pdfHref, megabytes, zip } from '../../lib/pdf
 </Base>
 
 <style>
-  .pdfs { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 1rem; }
-  .all { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); text-decoration: none; color: inherit; white-space: nowrap; }
-  .all:hover { border-color: var(--mute); }
+  .pdfs { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: .45rem .5rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+  th, td { text-align: left; vertical-align: top; padding: .45rem 1rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+  th { vertical-align: bottom; }
+  th:last-child, td:last-child { padding-right: 0; }
+  th:not(:first-child), td:not(:first-child) { width: 14rem; font-variant-numeric: tabular-nums; }
+  td:not(:first-child) { white-space: nowrap; }
   tr.part td:first-child { padding-left: 1.5rem; }
-  th:not(:first-child), td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 1rem; font-variant-numeric: tabular-nums; }
+  .all { display: block; width: fit-content; margin-top: .4rem; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; white-space: nowrap; font: 13px/1.4 var(--sans); font-weight: normal; text-decoration: none; color: inherit; }
+  .all:hover { border-color: var(--mute); }
+  @media (max-width: 699px) {
+    .mb, .zipsize { display: none; }
+    th:not(:first-child), td:not(:first-child) { width: 6.5rem; }
+    th, td { padding-right: .6rem; }
+    .all { font-size: 12px; padding: 4px 7px; white-space: normal; }
+  }
 </style>
