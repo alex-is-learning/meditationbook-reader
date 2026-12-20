@@ -33,7 +33,7 @@ export function blockOf(node) {
 // The keys of the blocks that the characters [start, end) of an index (textOf) touch, at most `max`, in page order.
 export function keysOf(index, start, end, max = 6) {
   const seen = new Set();
-  for (let i = start; i < end && seen.size < max; i++) { const b = blockOf(index.node[i]); if (b && ownText(b)) seen.add(b); }
+  for (let i = start; i < end && seen.size < max; i++) { if (index.text[i] === ' ') continue; const b = blockOf(index.node[i]); if (b && ownText(b)) seen.add(b); }
   return [...seen].map(blockKey);
 }
 
