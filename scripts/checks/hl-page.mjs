@@ -70,7 +70,7 @@ const linkAt = await p.evaluate((i) => { const el = document.querySelectorAll('a
   const text = await p.evaluate((i) => document.querySelectorAll('article.page .prose p')[i].textContent, spots.single);
   const m = /\p{L}{6,}/u.exec(text);
   const r = await p.evaluate((i, a, b) => window.__rect(i, a, b), spots.single, m.index, m.index + m[0].length);
-  await p.mouse.click(r.x, r.y, { clickCount: 2 });
+  await p.mouse.click(r.x, r.y, { count: 2 });
   ok('a double click with a real mouse shows the bar', await barUp(p));
   await p.keyboard.press('Escape');
   ok('Escape hides the bar', await p.evaluate(() => document.querySelector('#hl-bar').hidden));
