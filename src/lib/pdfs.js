@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 export const pdfs = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : [];
-export const pdfOf = (volume) => pdfs.find((p) => p.volume === volume);
+export const pdfOf = (volume) => pdfs.find((p) => p.volume === volume && !p.part);
+export const partsOf = (volume) => pdfs.filter((p) => p.volume === volume && p.part).sort((a, b) => a.part - b.part);
+export const pdfOfSection = (id) => pdfs.find((p) => p.part && p.section === id);
+export const clickName = (p) => (p.part ? `pdf-${p.volume}-${p.part}` : `pdf-${p.volume}`);
 export const pdfHref = (p) => `/pdf/${p.file}`;
 export const megabytes = (bytes) => (bytes / 1048576).toFixed(1);

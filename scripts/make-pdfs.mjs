@@ -1,4 +1,4 @@
-// Makes ten PDFs from the author's own built page: the front matter and each of the nine volumes.
+// Makes PDFs from the author's own built page: the front matter, each of the nine volumes, and one for each appendix of volume 9.
 // Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf and src/generated/pdfs.json (both git-ignored).
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,8 @@ if (process.env.SKIP_PDF === '1') { console.log('SKIP_PDF=1: no PDFs made.'); pr
 
 const t0 = Date.now();
 const fail = (m) => { console.error(`PDF build failed: ${m}`); process.exit(1); };
-const { upstream } = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
+const bookData = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
+const { upstream } = bookData;
 const volumes = JSON.parse(readFileSync('src/config/volumes.json', 'utf8'));
 
 // ---------- Slice his page ----------
@@ -45,16 +46,31 @@ nodes.forEach((n, i) => {
 });
 
 const emptyBeacon = (n) => (n.type === 'text' ? !n.data.trim() : n.type === 'tag' && n.name === 'p' && !$(n).text().trim() && !$(n).find(':not(span)').length);
+const beaconBack = (at, floor) => { while (at - 1 > floor && emptyBeacon(nodes[at - 1])) at--; return at; };
 const starts = [0];
 for (const v of volumes) {
   const prefix = v.anchorId.endsWith('*') ? v.anchorId.slice(0, -1) : null;
   const hit = [...topOf].find(([id, i]) => i > starts.at(-1) && (prefix === null ? id === v.anchorId : id.startsWith(prefix)));
   if (!hit) fail(`volume ${v.number}: his page has no element with the id “${v.anchorId}” after the start of the previous volume. Update src/config/volumes.json.`);
-  let at = hit[1];
-  while (at - 1 > starts.at(-1) && emptyBeacon(nodes[at - 1])) at--;
-  starts.push(at);
+  starts.push(beaconBack(hit[1], starts.at(-1)));
 }
 starts.push(nodes.length);
+
+// Volume 9 is also cut at the start of each appendix: the top-level sections of volume 9 in book.json, found by their heading ids in his page.
+const lastVolume = volumes.length;
+const vol9 = bookData.volumes.find((v) => v.number === lastVolume);
+if (!vol9 || !vol9.items.length) fail(`book.json has no sections for volume ${lastVolume}.`);
+const [from9, to9] = [starts[lastVolume], starts[lastVolume + 1]];
+const appendixStarts = vol9.items.map((it, j) => {
+  const at = [it.id, ...(it.aliasIds ?? [])].map((id) => topOf.get(id)).filter((i) => i !== undefined).sort((a, b) => a - b)[0];
+  if (at === undefined) fail(`appendix ${j + 1} of volume ${lastVolume} (#${it.id}): his page has no element with that id.`);
+  return beaconBack(at, from9);
+});
+const firstAt = appendixStarts[0];
+appendixStarts[0] = from9;
+for (let j = 1; j < appendixStarts.length; j++) if (appendixStarts[j] <= appendixStarts[j - 1] || appendixStarts[j] >= to9) fail(`the appendixes of volume ${lastVolume} are not in the order of his page, or one starts outside the volume (appendix ${j + 1}, #${vol9.items[j].id}).`);
+if (firstAt > from9) console.log(`Volume ${lastVolume} has ${firstAt - from9} nodes before its first appendix heading. They go in part 1.`);
+appendixStarts.push(to9);
 
 // ---------- Fonts ----------
 
@@ -96,9 +112,9 @@ const slug = (t) => {
   return s.replace(/( (and|of|the|to))+$/, '').replace(/ /g, '-');
 };
 const commit = `${upstream.repoUrl}/commit/${upstream.commitSha}`;
-const parts = starts.slice(0, -1).map((a, k) => {
-  const range = nodes.slice(a, starts[k + 1]);
-  const ids = new Set([...topOf].filter(([, i]) => i >= a && i < starts[k + 1]).map(([id]) => id));
+const cut = (a, b) => {
+  const range = nodes.slice(a, b);
+  const ids = new Set([...topOf].filter(([, i]) => i >= a && i < b).map(([id]) => id));
   let rewritten = 0;
   for (const n of range) {
     if (n.type !== 'tag') continue;
@@ -109,9 +125,9 @@ const parts = starts.slice(0, -1).map((a, k) => {
       if (frag && !ids.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; rewritten++; }
     });
   }
-  const v = k === 0 ? null : volumes[k - 1];
-  return { k, v, range, rewritten, html: range.map((n) => $.html(n)).join('') };
-});
+  return { range, rewritten, html: range.map((n) => $.html(n)).join('') };
+};
+const parts = starts.slice(0, -1).map((a, k) => ({ k, v: k === 0 ? null : volumes[k - 1], ...cut(a, starts[k + 1]) }));
 // A volume's own title is the text of its heading (his capitals), unless volumes.json gives one.
 for (const p of parts) {
   if (!p.v) { p.title = 'Front matter and contents'; p.pdfTitle = `${NAME}, front matter and contents`; p.line = 'Front matter and contents'; p.short = 'front matter'; p.file = 'meditationbook-0-front-matter.pdf'; p.number = 0; continue; }
@@ -123,6 +139,20 @@ for (const p of parts) {
   p.short = `volume ${p.number}`;
   p.file = `meditationbook-${p.number}-${slug(p.title)}.pdf`;
 }
+
+const pad = (n) => String(n).padStart(2, '0');
+const appendixParts = vol9.items.map((it, j) => {
+  const p = { ...cut(appendixStarts[j], appendixStarts[j + 1]), part: j + 1, of: vol9.items.length, section: it.id, number: lastVolume, title: it.title };
+  p.pdfTitle = `${NAME}, volume ${lastVolume}, part ${p.part}: ${p.title}`;
+  p.line = `Volume ${lastVolume} of ${volumes.length}, part ${p.part} of ${p.of}`;
+  p.short = `volume ${lastVolume}, part ${p.part}`;
+  p.file = `meditationbook-${lastVolume}-${pad(p.part)}-${slug(p.title)}.pdf`;
+  return p;
+});
+// A link to another appendix is rewritten in a part and stays in the whole volume, so the addresses are left out of the comparison.
+const noLinks = (h) => h.replace(/ href="[^"]*"/g, '');
+if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html).join(''))) fail(`the ${appendixParts.length} appendix parts are not exactly the nodes of volume ${lastVolume}.`);
+const everyPart = [...parts, ...appendixParts];
 
 const doc = (p) => `<!doctype html>
 <html lang="en" data-theme="light">
@@ -148,7 +178,7 @@ ${p.html}
 
 mkdirSync(SLICE_DIR, { recursive: true });
 mkdirSync(PDF_DIR, { recursive: true });
-for (const p of parts) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
+for (const p of everyPart) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
 
 // ---------- Characters with no glyph ----------
 
@@ -187,7 +217,7 @@ const list = [];
 try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-  for (const p of parts) {
+  for (const p of everyPart) {
     const t = Date.now();
     await page.goto(`http://127.0.0.1:${server.address().port}/${p.file.replace(/\.pdf$/, '.html')}`, { waitUntil: 'load', timeout: 0 });
     await page.evaluate(() => document.fonts.ready);
@@ -199,7 +229,7 @@ try {
     });
     const bytes = statSync(out).size;
     const pages = pageCount(readFileSync(out));
-    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes });
+    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
     console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
   }
 } finally {
