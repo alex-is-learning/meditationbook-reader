@@ -12,7 +12,7 @@ const { browser, open, ok, wait, finish } = await chrome({
   api: {
     '/api/sync/': async (request) => {
       const body = await request.clone().json().catch(() => ({}));
-      log.push({ ids: Object.keys(body.hl ?? {}), have: body.hlHave !== undefined });
+      log.push({ ids: Object.keys(body.hl ?? {}), have: body.hlHave !== undefined, haveN: Object.keys(body.hlHave ?? {}).length });
       inflight = true;
       if (slow) await waitMs(slow);
       const answer = await handle(request, kept);
@@ -143,5 +143,71 @@ ok('browser 1 keeps what the site confirmed, for its code', (await sentKey())?.i
 await one.click('[data-sync-open]');
 await one.click('[data-sync-stop]');
 ok('"Stop sync" leaves the highlights in the browser, and empties the confirmed list', (await hlOf(one)).hl[ID2]?.q === 'second quote' && (await sentKey()) === null);
+
+// Many highlights, in batches: the batches go once each, and then nothing is sent again.
+const carried = () => log.filter((r) => r.ids.length).length;
+const storedHl = () => Object.keys(JSON.parse(record()).hl ?? {}).length;
+// Writes n highlights straight into localStorage, as a browser that had them before the code.
+const seed = (p, n, quote) => p.evaluate((n, quote) => {
+  const L = 'abcdefghjkmnpqrstuvwxyz';
+  const s = { hl: {}, gone: {} };
+  for (let i = 0; i < n; i++) {
+    const t = new Date(Date.now() - (n - i) * 1000).toISOString();
+    s.hl['q' + L[Math.floor(i / 529)] + L[Math.floor(i / 23) % 23] + L[i % 23] + 'mnpqrstu'] = { s: 'some-section', q: `w${i} ` + quote, p: '', x: '', o: i, c: 1, n: 'note', at: t, t };
+  }
+  localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
+}, n, quote);
+const fresh = async () => { const p = await open('', { context: await browser.createBrowserContext() }); await p.goto(one.url()); return p; };
+
+kept.map.clear();
+const big1 = await fresh();
+await seed(big1, 400, 'y'.repeat(1990));
+const c0 = carried();
+await big1.click('[data-sync-open]');
+await big1.click('[data-sync-make]');
+const bigCode = await big1.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+ok('400 big highlights all reach the site', await until(() => kept.map.size === 1 && storedHl() === 400, 60000), String(kept.map.size ? storedHl() : 0));
+const batches = carried() - c0;
+await wait(5000);
+ok('each batch goes once: the count stops at the number of batches, and nothing goes out in the 5 seconds after', batches >= 4 && batches <= 12 && carried() - c0 === batches, `${batches} batches, ${carried() - c0} after the wait`);
+
+const c1 = carried(), l1 = log.length;
+await big1.reload({ waitUntil: 'load' });
+await wait(3000);
+ok('a reload sends no highlight, and names all 400 in hlHave', carried() === c1 && log.slice(l1).some((r) => r.haveN === 400 && r.ids.length === 0));
+
+const c2 = carried();
+const big2 = await fresh();
+ok('browser 2 joins with the code', await join(big2, bigCode));
+ok('and gets all 400 (the answer comes in pages)', await until(async () => Object.keys((await hlOf(big2)).hl).length === 400, 30000));
+await wait(5000);
+ok('browser 2 sends none of them back, in the 5 seconds after its last page', carried() === c2);
+
+// More than 1,000: the site says so, the ticks still sync, and the highlights wait until one changes.
+kept.map.clear();
+const many = await fresh();
+await seed(many, 1001, 'small quote');
+await many.click('[data-sync-open]');
+await many.click('[data-sync-make]');
+const manyCode = await many.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const LINE = 'That’s more highlights than the site can sync. The limit is 1,000.';
+ok('with 1,001 highlights the sync box says the limit', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === LINE), 20000));
+await wait(1500);
+const c3 = carried(), l3 = log.length;
+await many.evaluate(() => document.querySelector('.tick').click());
+ok('a tick in that browser reaches the site', await until(() => Object.keys(JSON.parse(record()).read ?? {}).length === 1));
+const sibling = await fresh();
+ok('and a second browser', await join(sibling, manyCode) && await until(() => sibling.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mfcstcm_read_v1') ?? '{}')).length === 1)));
+await wait(4000);
+ok('no more request carries a highlight until one changes', carried() === c3, String(carried() - c3));
+ok('the line stays while they are over the limit', (await many.$eval('[data-sync-said]', (e) => e.textContent)) === LINE);
+await many.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('mfcstcm_hl_v1'));
+  const t = new Date().toISOString();
+  for (const id of Object.keys(s.hl).slice(0, 2)) { delete s.hl[id]; s.gone[id] = t; }
+  localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
+  document.dispatchEvent(new CustomEvent('mf:hl', { detail: { quiet: false } }));
+});
+ok('two deletes bring it under 1,000: the highlights sync and the line goes', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === 'Synced.'), 20000) && storedHl() === 999, String(storedHl()));
 
 await finish();
