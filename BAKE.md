@@ -94,7 +94,7 @@ Run 5, one foot, findable PDFs, appendix PDFs (2026-12-20, budget 1 hour, lead F
 | Appendix PDFs (run 5) | Volume 9 also comes as 14 files, one for each appendix (2 to 232 pages). The whole volume stays. The PDF step takes about 6 seconds more | Remove `appendixParts` from `everyPart` in `scripts/make-pdfs.mjs` |
 | Volume 5 is not cut (run 5) | 466 pages in one file. The owner asked for the appendixes only | - |
 | EPUB (run 5) | Not built. The owner waits for a reader to ask | - |
-| Draft list for the About page (run 5) | Five lines and one sentence about the counter wait for the owner in the review document. The About page is his own text | - |
+| List on the About page (20 Dec 2026) | Five lines under “A few more things you can do here”, after the paragraph about search and ticks. The owner read the five lines and said “ship the list” | Remove the `ul` and the line above it in `src/pages/about.astro` |
 | Where the build runs (run 5) | On a server or a GitHub machine. On macOS the scripts start no Chrome | `LOCAL_CHROME_OK=1` for one command |
 | The visitor counter is on (20 Dec 2026, after run 5) | The owner made the counter account himself and asked for the counter. The site code is on the host for Production only. The About page then shows one sentence about the counter, so that the page and the script agree. The owner had that sentence as a draft and did not read it before it went live | Remove `GOATCOUNTER` from the host (`vercel env rm GOATCOUNTER production`) and deploy again. The script and the sentence both go |
 
