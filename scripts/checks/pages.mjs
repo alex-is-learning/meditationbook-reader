@@ -318,8 +318,11 @@ const sectionPage = await open(`/v/9/${sample?.section}/`, { context: ctx });
 const sectionLink = await sectionPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
 ok('an appendix section page has a link to its own PDF in the first line', !!sample && sectionLink?.href === `/pdf/${sample.file}` && sectionLink.text === `PDF, ${sample.pages} pages` && sectionLink.click === 'pdf-9-2', JSON.stringify(sectionLink));
 await sectionPage.close();
+const secPdfList = existsSync('src/generated/section-pdfs.json') ? JSON.parse(readFileSync('src/generated/section-pdfs.json', 'utf8')) : [];
+const p3Entry = secPdfList.find((e) => e.section === 'p3');
 const otherSection = await open('/v/4/p3/', { context: ctx });
-ok('a section page outside volume 9 has no PDF link', !(await otherSection.$('.lede a[download]')));
+const otherLink = await otherSection.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
+ok('a section page outside volume 9 has a link to its own A4 PDF in the first line', !!p3Entry && otherLink?.href === `/pdf/${p3Entry.file}` && otherLink.text === `PDF, ${p3Entry.pages} ${p3Entry.pages === 1 ? 'page' : 'pages'}` && otherLink.click === 'pdf-s-p3' && existsSync(join(DIST, 'pdf', p3Entry.file)), JSON.stringify(otherLink));
 await otherSection.close();
 
 // ---------- the PDF of the guided tour ----------

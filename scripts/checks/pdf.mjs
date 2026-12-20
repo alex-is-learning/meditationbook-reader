@@ -260,6 +260,46 @@ checkSet({ dir: PDF, wide: false });
 if (existsSync(WIDE)) checkSet({ dir: WIDE, wide: true });
 else faults.push(`${WIDE} is missing: the second set was not made`);
 
+// Per-section A4 PDFs for every readable section outside volume 9 (volume 9's appendixes are checked as partFiles above).
+const SEC = join(PDF, 's');
+const SEC_LIST = 'src/generated/section-pdfs.json';
+const bookJson = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
+const readableOf = (ns) => ns.flatMap((n) => [...(n.isContainer ? [] : [n]), ...readableOf(n.children)]);
+const expectedSecFiles = bookJson.volumes.filter((v) => v.number !== 9).flatMap((v) => readableOf(v.items).map((s) => `${s.id}.pdf`)).sort();
+if (!existsSync(SEC)) faults.push(`${SEC} is missing: per-section PDFs were not made`);
+else {
+  const secFiles = readdirSync(SEC).filter((f) => f.endsWith('.pdf')).sort();
+  if (secFiles.join('\n') !== expectedSecFiles.join('\n')) faults.push(`${SEC} has ${secFiles.length} PDFs, expected ${expectedSecFiles.length} (one for each readable section outside volume 9)`);
+  const secList = existsSync(SEC_LIST) ? JSON.parse(readFileSync(SEC_LIST, 'utf8')) : null;
+  if (!secList || secList.length !== expectedSecFiles.length) faults.push(`${SEC_LIST} does not list ${expectedSecFiles.length} section PDFs`);
+  const byFile = new Map((secList ?? []).map((e) => [e.file, e]));
+  for (const f of secFiles) {
+    const buf = readFileSync(join(SEC, f));
+    if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`s/${f}: does not start with %PDF`);
+    const text = buf.toString('latin1');
+    if (/paypal/i.test(donate.reduce((t, h) => t.replaceAll(`/URI (${h})`, ''), text))) faults.push(`s/${f}: contains "paypal" outside the donation link of the title page`);
+    for (const h of donate) if (!text.includes(`/URI (${h})`)) faults.push(`s/${f}: no link to ${h} in the file`);
+    if (/googletagmanager/i.test(text)) faults.push(`s/${f}: contains "googletagmanager"`);
+    if (!/\/Type\s*\/Outlines\b/.test(text)) faults.push(`s/${f}: no outline`);
+    if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(text)) faults.push(`s/${f}: no link to https://meditationbook.page/ in the file`);
+    const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
+    const pages = counts.length ? Math.max(...counts) : 0;
+    if (pages < 1) faults.push(`s/${f}: no pages`);
+    const entry = byFile.get(`s/${f}`);
+    if (!entry || entry.bytes !== buf.length || entry.pages !== pages || entry.section !== f.slice(0, -4)) faults.push(`${SEC_LIST}: entry for s/${f} does not match the file`);
+  }
+  ran.push(`${secFiles.length} section PDFs in ${SEC}: %PDF header, no paypal or googletagmanager, outline, link to original, matches ${SEC_LIST}`);
+  if (pdftotext) {
+    for (const f of secFiles) {
+      const first = run(pdftotext, ['-f', '1', '-l', '1', join(SEC, f), '-']);
+      if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`s/${f}: the notice is not on page 1`);
+      if (!first.replace(/\s+/g, '').includes('PleaseconsiderdonatingtoMark:patreon.com/meditationstufforPayPal.')) faults.push(`s/${f}: the donation line is not on page 1`);
+      if (!/meditationbook\.page/.test(first)) faults.push(`s/${f}: the link text meditationbook.page is not on page 1`);
+    }
+    ran.push(`notice, donation line and link text on page 1 in all ${secFiles.length} section PDFs (pdftotext)`);
+  } else skipped.push('section PDFs page 1 notice (pdftotext is not installed)');
+}
+
 console.log(`check:pdf proofs that ran:\n  - ${ran.join('\n  - ')}`);
 if (skipped.length) console.log(`check:pdf proofs that did not run:\n  - ${skipped.join('\n  - ')}`);
 if (faults.length) {

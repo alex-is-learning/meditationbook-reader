@@ -1,5 +1,5 @@
-// Makes PDFs from the author's own built page: the front matter, each of the nine volumes, one for each appendix of volume 9, and the guided tour.
-// Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf and src/generated/pdfs.json (both git-ignored).
+// Makes PDFs from the author's own built page: the front matter, each of the nine volumes, one for each appendix of volume 9, the guided tour, and one A4 PDF for each other section.
+// Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf, public/pdf/s/*.pdf, src/generated/pdfs.json and src/generated/section-pdfs.json (all git-ignored).
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -12,12 +12,16 @@ import { longDate } from '../src/lib/book.js';
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const PDF_DIR = 'public/pdf';
 const WIDE_DIR = join(PDF_DIR, 'wide-margins');
+const SEC_DIR = join(PDF_DIR, 's');
 const SLICE_DIR = 'src/generated/pdf-slices';
+const SEC_SLICE_DIR = join(SLICE_DIR, 's');
 const FONT_DIR = 'scripts/pdf-fonts';
 const LIST = 'src/generated/pdfs.json';
+const SEC_LIST = 'src/generated/section-pdfs.json';
 const NAME = 'Meditation from Cold Start to Complete Mastery';
 
 rmSync(LIST, { force: true });
+rmSync(SEC_LIST, { force: true });
 rmSync(PDF_DIR, { recursive: true, force: true });
 rmSync(SLICE_DIR, { recursive: true, force: true });
 // The PDF step starts Chrome, and the owner does not want that load on a Mac. On macOS the step is skipped unless LOCAL_CHROME_OK=1.
@@ -213,6 +217,39 @@ $t('a[href^="#"]').each((_, e) => {
 const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
 const everyPart = [tour, ...parts, ...appendixParts];
 
+// One A4 PDF for each readable section outside volume 9 (volume 9's appendixes already have appendixParts above).
+// Volume intro starts are included as boundaries so the last section of a volume does not swallow the next volume's heading.
+const readable = (ns) => ns.flatMap((n) => [...(n.isContainer ? [] : [n]), ...readable(n.children)]);
+const sectionBounds = [...new Set([...startOf.values(), ...starts.slice(1, -1)])].sort((a, b) => a - b);
+const ownRange = (at) => {
+  const i = sectionBounds.indexOf(at);
+  return [beaconBack(at, sectionBounds[i - 1] ?? -1), i + 1 < sectionBounds.length ? beaconBack(sectionBounds[i + 1], at) : nodes.length];
+};
+const appendixIds = new Set(appendixParts.map((p) => p.section));
+const sectionParts = bookData.volumes.flatMap((v) => readable(v.items)).filter((s) => !appendixIds.has(s.id)).map((s) => {
+  const at = startOf.get(s.id);
+  if (at === undefined) fail(`section #${s.id}: his page has no element with that id.`);
+  const [a, b] = ownRange(at);
+  const $s = cheerio.load(pristine.slice(a, b).join(''), null, false);
+  const idsIn = new Set($s('[id]').toArray().map((e) => e.attribs.id));
+  $s('a[href^="#"]').each((_, e) => {
+    const frag = e.attribs.href.slice(1);
+    let id = frag;
+    try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
+    if (frag && !idsIn.has(id)) e.attribs.href = `${upstream.canonicalUrl}#${frag}`;
+  });
+  return {
+    html: $s.html(),
+    section: s.id,
+    number: s.volume,
+    title: s.title,
+    pdfTitle: `${NAME}, volume ${s.volume}: ${s.title}`,
+    line: `Volume ${s.volume} of ${volumes.length}: ${esc(s.title)}`,
+    short: `volume ${s.volume}`,
+    file: `s/${s.id}.pdf`,
+  };
+});
+
 const doc = (p) => `<!doctype html>
 <html lang="en" data-theme="light">
 <head>
@@ -237,8 +274,10 @@ ${p.html}
 `;
 
 mkdirSync(SLICE_DIR, { recursive: true });
+mkdirSync(SEC_SLICE_DIR, { recursive: true });
 mkdirSync(WIDE_DIR, { recursive: true });
-for (const p of everyPart) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
+mkdirSync(SEC_DIR, { recursive: true });
+for (const p of [...everyPart, ...sectionParts]) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
 
 // ---------- Characters with no glyph ----------
 
@@ -265,6 +304,7 @@ async function launch() {
 const types = { '.html': 'text/html; charset=utf-8', '.ttf': 'font/ttf' };
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
+  if (pathname.includes('..')) { res.writeHead(404); res.end(); return; }
   const f = pathname.startsWith('/fonts/') ? join(FONT_DIR, decodeURIComponent(pathname.slice(7))) : join(SLICE_DIR, decodeURIComponent(pathname.slice(1)));
   if (!/^[\w.-]+\.(html|ttf)$/.test(f.split('/').at(-1)) || !existsSync(f)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[extname(f)] });
@@ -274,6 +314,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 
 const browser = await launch();
 const list = [];
+const secOut = new Array(sectionParts.length);
 try {
   const page = await browser.newPage();
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
@@ -300,11 +341,42 @@ try {
     list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, wide, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
     console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, wider margins ${wide.pages} pages, ${(wide.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
   }
+  await page.close();
+
+  const secStart = Date.now();
+  let nextIdx = 0;
+  const workers = Array.from({ length: Math.min(4, sectionParts.length) }, async () => {
+    const sp = await browser.newPage();
+    await sp.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+    try {
+      while (nextIdx < sectionParts.length) {
+        const idx = nextIdx++;
+        const p = sectionParts[idx];
+        await sp.goto(`http://127.0.0.1:${server.address().port}/${p.file.replace(/\.pdf$/, '.html')}`, { waitUntil: 'load', timeout: 0 });
+        await sp.evaluate(() => document.fonts.ready);
+        const out = join(PDF_DIR, p.file);
+        await sp.pdf({
+          path: out, format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' },
+          outline: true, tagged: true, timeout: 0,
+          displayHeaderFooter: true, headerTemplate: '<span></span>',
+          footerTemplate: `<div style="width:100%;padding:0 15mm;font:8px serif;color:#555;display:flex;justify-content:space-between"><span>Meditation from Cold Start · ${p.short}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+        });
+        const bytes = statSync(out).size;
+        const pages = pageCount(readFileSync(out));
+        secOut[idx] = { file: p.file, volume: p.number, section: p.section, title: p.title, pages, bytes };
+      }
+    } finally {
+      await sp.close();
+    }
+  });
+  await Promise.all(workers);
+  console.log(`${sectionParts.length} section PDFs: ${secOut.reduce((n, e) => n + e.pages, 0)} pages, ${(secOut.reduce((n, e) => n + e.bytes, 0) / 1048576).toFixed(1)} MB, ${((Date.now() - secStart) / 1000).toFixed(1)} s`);
 } finally {
   await browser.close();
   server.close();
 }
 writeFileSync(LIST, JSON.stringify(list, null, 2) + '\n');
+writeFileSync(SEC_LIST, JSON.stringify(secOut, null, 2) + '\n');
 console.log(`PDFs done in ${((Date.now() - t0) / 1000).toFixed(0)} s.`);
 
 // Skia writes a page tree of nodes with up to 8 children. The root is the node with the largest /Count.
