@@ -30,6 +30,15 @@ Run 3, link preview and public repo (2026-12-19, budget 45 minutes, lead Fable 5
 - [x] Repo content: no secret in the history, no owner detail in the tracked files, none of the author's prose in the repo (mechanical: gitleaks, git grep, and an Opus reviewer before the repo opens): gitleaks found no leak in 20 commits. The Opus reviewer passed secrets, current files, history, the author's text and the workflow, with nothing to correct before the repo opens. Its five small points are corrected in 8482c9c
 - [x] Repo: public on GitHub, a visitor with no login gets the page, and a push still makes a deployment (mechanical: gh repo view, curl, vercel ls): `gh repo view` says PUBLIC, a request with no login gets HTTP 200, the push of 8482c9c is live (the code link shows on the home page), the daily workflow is active, and the live sync check passes
 
+Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, workers Sonnet in two worktrees, reviewer Opus). Goal: a reader can continue where they stopped, choose colours, size, font and width, move with the arrow keys, suggest something, and download one PDF for each volume in the look of the original page. Don't touch: the author's text, a message to the author, `noindex`, the sync record, the About page words, an account for a visitor counter.
+- [ ] Run 4: the Continue link, the "Aa" box (colours, size, font, width) and the arrow keys work in Chrome, and a choice survives a reload (mechanical: npm run check:pages)
+- [ ] Run 4: "Suggest something" is in the foot of each page and opens the issue chooser, which also points text corrections to the original (mechanical: npm run check:pages, and the live chooser page)
+- [ ] Run 4: the live site serves ten PDFs (front matter and nine volumes), each a valid PDF with an outline, the notice and the link to the original on page 1, no donate button and no tracker (mechanical: curl of the live files, pdfinfo, pdftotext)
+- [ ] Run 4: the ten PDFs together hold every word of the body of the original page (mechanical: npm run check:pdf)
+- [ ] Run 4: text, links, notice, altered, sync and pages checks pass, and the daily sync workflow passes on GitHub with the PDF step (mechanical: npm run check, check:sync, check:pages, and a workflow run)
+- [ ] Run 4: no PDF and none of the author's prose is in the repo, and no counter script is in the built pages (mechanical: git ls-files, grep of dist)
+- [ ] Run 4: a fresh reader finds the Continue link and the "Aa" box clear at 1409 x 749 and at 390 px, and the home page still shows nine volumes (judgement)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
