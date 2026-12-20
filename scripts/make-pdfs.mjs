@@ -11,7 +11,7 @@ import { longDate } from '../src/lib/book.js';
 
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const PDF_DIR = 'public/pdf';
-const ALEX_DIR = join(PDF_DIR, 'alex');
+const WIDE_DIR = join(PDF_DIR, 'wide-margins');
 const SEC_DIR = join(PDF_DIR, 's');
 const SLICE_DIR = 'src/generated/pdf-slices';
 const SEC_SLICE_DIR = join(SLICE_DIR, 's');
@@ -142,13 +142,13 @@ h1, h2, h3, h4 { break-after: avoid; }
 `;
 
 // The second layout, for the owner's reMarkable 2: 157.8 by 210.4 mm, margins 65 pt at the sides and 30 pt at the top and bottom, body text 10 pt.
-const ALEX_CSS = `
+const WIDE_CSS = `
 @font-face{font-family:'EB Garamond';font-weight:400 800;font-style:normal;src:url(/fonts/EBGaramond-VF.ttf)}
 @font-face{font-family:'EB Garamond';font-weight:400 800;font-style:italic;src:url(/fonts/EBGaramond-Italic-VF.ttf)}
 html { font-family: 'EB Garamond', 'Tinos', 'Noto Serif JP', 'Noto Emoji', 'Noto Music', serif; }
 body { font-size: 10pt; }
 `;
-const ALEX_PAGE = { width: '157.8mm', height: '210.4mm', margin: { top: '10.6mm', bottom: '10.6mm', left: '22.9mm', right: '22.9mm' } };
+const WIDE_PAGE = { width: '157.8mm', height: '210.4mm', margin: { top: '10.6mm', bottom: '10.6mm', left: '22.9mm', right: '22.9mm' } };
 
 // ---------- Build the ten files ----------
 
@@ -275,7 +275,7 @@ ${p.html}
 
 mkdirSync(SLICE_DIR, { recursive: true });
 mkdirSync(SEC_SLICE_DIR, { recursive: true });
-mkdirSync(ALEX_DIR, { recursive: true });
+mkdirSync(WIDE_DIR, { recursive: true });
 mkdirSync(SEC_DIR, { recursive: true });
 for (const p of [...everyPart, ...sectionParts]) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
 
@@ -331,15 +331,15 @@ try {
     await print(out, { format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' } }, '15mm');
     const bytes = statSync(out).size;
     const pages = pageCount(readFileSync(out));
-    await page.addStyleTag({ content: ALEX_CSS });
-    await page.evaluate((t) => { document.title = t; }, `${p.pdfTitle}, Alex’s version`);
+    await page.addStyleTag({ content: WIDE_CSS });
+    await page.evaluate((t) => { document.title = t; }, `${p.pdfTitle}, wider margins`);
     await page.evaluate(async () => { await Promise.all(["400 10pt 'EB Garamond'", "italic 400 10pt 'EB Garamond'", "700 10pt 'EB Garamond'"].map((f) => document.fonts.load(f))); await document.fonts.ready; });
-    const alexFile = `alex/${p.file.replace(/\.pdf$/, '-alex.pdf')}`;
-    const alexOut = join(PDF_DIR, alexFile);
-    await print(alexOut, ALEX_PAGE, '22.9mm');
-    const alex = { file: alexFile, pages: pageCount(readFileSync(alexOut)), bytes: statSync(alexOut).size };
-    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, alex, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
-    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, alex ${alex.pages} pages, ${(alex.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
+    const wideFile = `wide-margins/${p.file.replace(/\.pdf$/, '-wide-margins.pdf')}`;
+    const wideOut = join(PDF_DIR, wideFile);
+    await print(wideOut, WIDE_PAGE, '22.9mm');
+    const wide = { file: wideFile, pages: pageCount(readFileSync(wideOut)), bytes: statSync(wideOut).size };
+    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, wide, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
+    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, wider margins ${wide.pages} pages, ${(wide.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
   }
   await page.close();
 
