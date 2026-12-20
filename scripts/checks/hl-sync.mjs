@@ -99,7 +99,7 @@ const bulk = Array.from({ length: 45 }, (_, i) => `bulkword${i} ` + 'x'.repeat(1
 await one.evaluate((quotes) => {
   const s = JSON.parse(localStorage.getItem('mfcstcm_hl_v1'));
   quotes.forEach((q, i) => {
-    const id = 'bk' + String(i).padStart(2, '2').replace(/[01]/g, '3') + 'mnpqrstuv'.slice(0, 8);
+    const L = 'abcdefghjkmnpqrstuvwxyz', id = 'bk' + L[Math.floor(i / 23)] + L[i % 23] + 'mnpqrstu';
     const t = new Date(Date.now() + i).toISOString();
     s.hl[id] = { s: 'some-section', q, p: '', x: '', o: i, c: 1, n: 'n'.repeat(1900), at: t, t };
   });
@@ -111,11 +111,13 @@ ok('45 big highlights all reach the site', await until(() => Object.keys(JSON.pa
 ok('in more than one request', log.filter((r) => r.ids.length).length - before >= 2);
 ok('and the site holds no word of them', !record().includes('bulkword'));
 const late = await open('', { context: await browser.createBrowserContext() });
+const bulkRequests = () => log.filter((r) => r.ids.some((id) => id.startsWith('bk'))).length;
+const bulkBefore = bulkRequests();
 await late.goto(one.url());
 ok('browser 3 joins', await join(late, code));
 ok('and has each of the 45', await until(async () => Object.keys((await hlOf(late)).hl).filter((id) => id.startsWith('bk')).length === 45, 20000));
 await wait(1500);
-ok('and it sends none of them back', log.filter((r) => r.ids.some((id) => id.startsWith('bk'))).length === log.filter((r) => r.ids.length).length - before);
+ok('and it sends none of them back', bulkRequests() === bulkBefore);
 
 await one.evaluate(() => localStorage.setItem('mfcstcm_read_v1', JSON.stringify({ 'a-section': { readAt: new Date().toISOString() } })));
 await one.reload({ waitUntil: 'load' });
