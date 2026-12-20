@@ -573,7 +573,7 @@ function showSync(state = '') {
   const saved = !!code && (lastSyncState === 'ok' || !lastSyncState);
   document.documentElement.toggleAttribute('data-saved', saved);
   // The site's own label, not a title: see [data-tip] in site.css.
-  if (saved) $('[data-count]').setAttribute('data-tip', 'Progress saved'); else $('[data-count]').removeAttribute('data-tip');
+  if (saved) $('[data-read-button]').setAttribute('data-tip', 'Progress saved'); else $('[data-read-button]').removeAttribute('data-tip');
   $('[data-sync-open]').textContent = !code ? 'Save your progress' : saved ? 'Progress saved' : 'Not saved yet';
   return state;
 }
