@@ -1,4 +1,4 @@
-// Makes PDFs from the author's own built page: the front matter, each of the nine volumes, and one for each appendix of volume 9.
+// Makes PDFs from the author's own built page: the front matter, each of the nine volumes, one for each appendix of volume 9, and the guided tour.
 // Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf and src/generated/pdfs.json (both git-ignored).
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -43,6 +43,7 @@ $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 $('body').contents().filter((_, n) => n.type === 'comment').remove();
 const nodes = $('body').contents().toArray();
 
+const pristine = nodes.map((n) => $.html(n));
 const topOf = new Map();
 nodes.forEach((n, i) => {
   if (n.type !== 'tag') return;
@@ -75,6 +76,36 @@ appendixStarts[0] = from9;
 for (let j = 1; j < appendixStarts.length; j++) if (appendixStarts[j] <= appendixStarts[j - 1] || appendixStarts[j] >= to9) fail(`the appendixes of volume ${lastVolume} are not in the order of his page, or one starts outside the volume (appendix ${j + 1}, #${vol9.items[j].id}).`);
 if (firstAt > from9) console.log(`Volume ${lastVolume} has ${firstAt - from9} nodes before its first appendix heading. They go in part 1.`);
 appendixStarts.push(to9);
+
+// The guided tour: the section that holds his own tour list, then each tour section once, at its first place in the order of guidedTour.
+const everySection = bookData.front.sections.filter((s) => s.id).map((s) => ({ id: s.id, aliasIds: [] }));
+const addSection = (it) => { everySection.push(it); it.children.forEach(addSection); };
+bookData.volumes.forEach((v) => v.items.forEach(addSection));
+const startOf = new Map();
+for (const s of everySection) {
+  const at = [s.id, ...(s.aliasIds ?? [])].map((id) => topOf.get(id)).filter((i) => i !== undefined).sort((a, b) => a - b)[0];
+  if (at !== undefined) startOf.set(s.id, at);
+}
+const sortedStarts = [...new Set(startOf.values())].sort((a, b) => a - b);
+const sectionRange = (at) => {
+  const i = sortedStarts.indexOf(at);
+  return [beaconBack(at, sortedStarts[i - 1] ?? -1), i + 1 < sortedStarts.length ? beaconBack(sortedStarts[i + 1], at) : nodes.length];
+};
+const qqAt = topOf.get('qq');
+if (qqAt === undefined) fail('his page has no element with the id “qq”, the start of his own tour list.');
+const frontAt = sortedStarts.filter((i) => i <= qqAt).at(-1);
+if (frontAt === undefined) fail('no section holds the id “qq”.');
+const frontId = [...startOf].find(([, i]) => i === frontAt)?.[0];
+const tourIds = [...new Set(bookData.guidedTour.flatMap((g) => g.sectionIds))].filter((id) => id !== frontId);
+const tourRanges = [sectionRange(frontAt)];
+const seenAt = new Set([frontAt]);
+for (const id of tourIds) {
+  const at = startOf.get(id);
+  if (at === undefined) fail(`guided tour section #${id}: his page has no element with that id.`);
+  if (seenAt.has(at)) fail(`guided tour section #${id} starts at the same node as another tour section.`);
+  seenAt.add(at);
+  tourRanges.push(sectionRange(at));
+}
 
 // ---------- Fonts ----------
 
@@ -156,7 +187,19 @@ const appendixParts = vol9.items.map((it, j) => {
 // A link to another appendix is rewritten in a part and stays in the whole volume, so the addresses are left out of the comparison.
 const noLinks = (h) => h.replace(/ href="[^"]*"/g, '');
 if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html).join(''))) fail(`the ${appendixParts.length} appendix parts are not exactly the nodes of volume ${lastVolume}.`);
-const everyPart = [...parts, ...appendixParts];
+// His links to an id that is in the file stay links. The nodes are re-read from before any other file rewrote them.
+const tourHtml = tourRanges.map(([a, b]) => pristine.slice(a, b).join('')).join('');
+const $t = cheerio.load(tourHtml, null, false);
+const tourIdsIn = new Set($t('[id]').toArray().map((e) => e.attribs.id));
+let tourRewritten = 0;
+$t('a[href^="#"]').each((_, e) => {
+  const frag = e.attribs.href.slice(1);
+  let id = frag;
+  try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
+  if (frag && !tourIdsIn.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; tourRewritten++; }
+});
+const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
+const everyPart = [tour, ...parts, ...appendixParts];
 
 const doc = (p) => `<!doctype html>
 <html lang="en" data-theme="light">
@@ -187,7 +230,7 @@ for (const p of everyPart) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/
 // ---------- Characters with no glyph ----------
 
 const missing = new Map();
-for (const p of parts) {
+for (const p of [tour, ...parts]) {
   const text = cheerio.load(p.html).root().text();
   for (const ch of text) {
     const cp = ch.codePointAt(0);
@@ -233,7 +276,7 @@ try {
     });
     const bytes = statSync(out).size;
     const pages = pageCount(readFileSync(out));
-    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
+    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
     console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
   }
 } finally {
