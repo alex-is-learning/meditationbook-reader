@@ -24,6 +24,10 @@ const refused = [
   ['no s', { k: ['abcdef'] }, 400],
   ['a bad s (a line break)', { s: 'a\nb', k: ['abcdef'] }, 400],
   ['the s __proto__', { s: '__proto__', k: ['abcdef'] }, 400],
+  ['an s with a space', { s: 'a b', k: ['abcdef'] }, 400],
+  ['an s with a dot', { s: 'a.b', k: ['abcdef'] }, 400],
+  ['an s of 81 characters', { s: 'x'.repeat(81), k: ['abcdef'] }, 400],
+  ['an s with a lone surrogate', { s: '\ud800', k: ['abcdef'] }, 400],
   ['k that is not a list', { s: 'sec-a', k: 'abcdef' }, 400],
   ['an empty k', { s: 'sec-a', k: [] }, 400],
   ['7 keys', { s: 'sec-a', k: ['aaaaaa', 'bbbbbb', 'cccccc', 'dddddd', 'eeeeee', 'ffffff', 'gggggg'] }, 400],
@@ -56,17 +60,56 @@ store.map.delete(FILE);
 ok('GET with no file gives an empty list', (await call(null, 'GET')).body.top.length === 0);
 
 // The caps
-const full = { s1: {} };
-for (let i = 0; i < 20_000; i++) full.s1[`k${i.toString(36).padStart(6, '0')}`] = 1;
-store.map.set(FILE, JSON.stringify(full));
+const fill = (sections, per, count, longest = false) => {
+  const out = {};
+  for (let i = 0; i < sections; i++) {
+    const name = longest ? `s${i}`.padEnd(80, 'x') : `sec-${i}`;
+    out[name] = {};
+    for (let j = 0; j < per; j++) out[name][longest ? `${i}z${j}`.padStart(13, 'k') : `k${i}-${j}`.padEnd(6, '0')] = count;
+  }
+  return out;
+};
+const keysIn = (all) => Object.values(all).reduce((n, list) => n + Object.keys(list).length, 0);
+
+store.map.set(FILE, JSON.stringify(fill(1000, 20, 1_000_000, true)));
+ok('the file at both limits, with the largest names and counts, is under 1 MB', keysIn(stored()) === 20_000 && Object.keys(stored()).length === 1000 && store.map.get(FILE).length < 1_000_000, `${store.map.get(FILE).length} bytes`);
+
+store.map.set(FILE, JSON.stringify(fill(1000, 20, 2)));
 const filled = store.map.get(FILE);
-const over = await call({ s: 's2', k: ['newkey1'] });
-ok('a new key above 20,000 gets 507 and changes nothing', over.status === 507 && store.map.get(FILE) === filled);
-ok('a key that exists still counts when the file is full', (await call({ s: 's1', k: ['k000000'] })).status === 200 && stored().s1.k000000 === 2);
+const over = await call({ s: 'sec-0', k: ['newkey1'] });
+ok('a new key above 20,000 gets 507 and changes nothing when no count-1 key can leave', over.status === 507 && store.map.get(FILE) === filled);
+ok('a key that exists still counts when the file is full', (await call({ s: 'sec-0', k: [Object.keys(stored()['sec-0'])[0]] })).status === 200);
+store.map.set(FILE, JSON.stringify(fill(1000, 20, 2)));
+const section1001 = await call({ s: 'newsection', k: ['abcdef'] });
+ok('a 1,001st section gets 507 when no count-1 key can leave', section1001.status === 507 && store.map.get(FILE) === filled);
+
+const mixed = fill(1000, 20, 1);
+delete mixed['sec-0'];
+mixed['sec-1'] = Object.fromEntries(Object.keys(mixed['sec-1']).map((x, i) => [x, i === 0 ? 5 : 1]));
+mixed.keep = { keeper: 2 };
+delete mixed['sec-2'];
+store.map.set(FILE, JSON.stringify(mixed));
+const wasFull = keysIn(mixed);
+const room = await call({ s: 'fresh', k: ['newkey1', 'newkey2'] });
+const after = stored();
+ok('a full file drops the count-1 keys and the new counts go in', wasFull > 18_000 && room.status === 200 && after.fresh.newkey1 === 1 && after.fresh.newkey2 === 1);
+ok('a count of 2 or more stays, and a section that is then empty leaves', after.keep.keeper === 2 && Object.values(after['sec-1']).join() === '5' && !('sec-3' in after) && Object.keys(after).length === 3);
+{
+  const full20k = fill(1000, 20, 1);
+  store.map.set(FILE, JSON.stringify(full20k));
+  const r = await call({ s: 'sec-0', k: ['newkey1'] });
+  ok('a file of 20,000 count-1 keys makes room and takes the new key', r.status === 200 && stored()['sec-0'].newkey1 === 1 && keysIn(stored()) === 1);
+}
 const capped = { s1: { cap001: 1_000_000 } };
 store.map.set(FILE, JSON.stringify(capped));
 await call({ s: 's1', k: ['cap001'] });
 ok('a count stops at 1,000,000', stored().s1.cap001 === 1_000_000);
+
+// content-length is refused before the body is read
+{
+  const r = await handlePopular(new Request('http://x/api/popular/', { method: 'POST', body: '{}', headers: { 'content-length': '5000' } }), { get: async () => { throw new Error('read'); }, put: async () => { throw new Error('write'); } });
+  ok('a content-length above 2,000 is refused with 413', r.status === 413);
+}
 
 store.map.clear();
 await call({ s: 'sec-a', k: ['abcdef12', 'zz9999'] });

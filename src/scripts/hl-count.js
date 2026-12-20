@@ -15,10 +15,14 @@ async function count() {
     if (!at) continue;
     const k = keysOf(index, at.start, at.end);
     if (!k.length) continue;
+    let status;
     try {
-      const r = await fetch('/api/popular/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: section, k }) });
-      if ((await r.json())?.ok === true) hlSet(e.id, { k: 1 });
+      status = (await fetch('/api/popular/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: section, k }) })).status;
     } catch { return; }
+    // 400, 413 and 507 will not change on a second try, so the highlight is handled. Another status (429, 5xx) is tried again at a later page view.
+    if (![200, 400, 413, 507].includes(status)) return;
+    hlSet(e.id, { k: 1 });
+    if (status === 507) return;
   }
 }
 
