@@ -4,10 +4,16 @@ import { HL, hlState, hlWrite } from './hl-store.js';
 import { canSeal, seal, sealedSize, unseal } from './hl-crypto.js';
 
 const SENT = 'mfcstcm_hlsent_v1';
-const BATCH = 40, MAX_D = 16_000, MAX_GONE = 5_000;
+// A request holds about BATCH_D characters of sealed text (always at least one entry), so that it stays under the size that the site takes.
+const BATCH_D = 150_000, MAX_D = 24_000, MAX_GONE = 2_000;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const raw = () => localStorage.getItem(HL) ?? '';
+const real = (at) => TIME.test(at) && !Number.isNaN(Date.parse(at));
 const goodEntry = ([id, e]) => HL_ID.test(id) && e && typeof e === 'object' && typeof e.s === 'string' && typeof e.q === 'string' && e.q !== '' && TIME.test(e.t);
+
+// After the site said that it cannot take the highlights, they stay home until one changes or the page loads again.
+let blocked = false;
+document.addEventListener('mf:hl', (e) => { if (!e.detail?.quiet) blocked = false; });
 
 // { id: t } of what the site holds, for the code that it belongs to.
 function sentOf(code) {
@@ -19,20 +25,30 @@ export const hlSentClear = () => localStorage.removeItem(SENT);
 // The fields of the request. An empty object (no hlHave) tells the site that this page does not know highlights.
 // The result has a hidden `ctx` that hlIn needs, and JSON leaves it out.
 export async function hlOut(code) {
-  if (!canSeal()) return {};
-  const { hl, gone } = hlState();
+  if (!canSeal() || blocked) return {};
+  const state = hlState();
+  // A time with the right form that is not a real date (month 13) becomes now, so that the site never sees it.
+  const now = new Date().toISOString();
+  let fixed = false;
+  for (const e of Object.values(state.hl)) if (e && typeof e.t === 'string' && TIME.test(e.t) && !real(e.t)) { e.t = now; fixed = true; }
+  for (const [id, at] of Object.entries(state.gone)) if (TIME.test(at) && !real(at)) { state.gone[id] = now; fixed = true; }
+  if (fixed) hlWrite(state, true);
+  const { hl, gone } = state;
   const was = raw();
   const sent = sentOf(code);
   const entries = Object.entries(hl).filter(goodEntry);
   const body = ({ t, ...rest }) => rest;
+  // An entry whose sealed text is over MAX_D cannot be a real highlight (2,000 characters of quote and 2,000 of note fit). It stays home.
   const waiting = entries.filter(([id, e]) => sent[id] !== e.t && sealedSize(body(e)) <= MAX_D).sort((a, b) => (a[1].t < b[1].t ? -1 : 1));
-  const batch = waiting.slice(0, BATCH);
+  let size = 0, n = 0;
+  while (n < waiting.length && (n === 0 || size + sealedSize(body(waiting[n][1])) <= BATCH_D)) size += sealedSize(body(waiting[n++][1]));
+  const batch = waiting.slice(0, n);
   const out = {
     hl: Object.fromEntries(await Promise.all(batch.map(async ([id, e]) => [id, { t: e.t, d: await seal(code, body(e)) }]))),
     hlGone: Object.fromEntries(Object.entries(gone).filter(([id, at]) => HL_ID.test(id) && TIME.test(at)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, MAX_GONE)),
-    hlHave: Object.fromEntries(entries.map(([id, e]) => [id, e.t])),
+    hlHave: { ...Object.fromEntries(Object.entries(sent).filter(([id]) => !hl[id] && !gone[id])), ...Object.fromEntries(entries.map(([id, e]) => [id, e.t])) },
   };
-  Object.defineProperty(out, 'ctx', { value: { was, sentT: Object.fromEntries(batch.map(([id, e]) => [id, e.t])), more: waiting.length > BATCH } });
+  Object.defineProperty(out, 'ctx', { value: { was, sentT: Object.fromEntries(batch.map(([id, e]) => [id, e.t])), more: n < waiting.length } });
   return out;
 }
 
@@ -41,19 +57,21 @@ export const hlChanged = (out) => !out?.ctx || raw() !== out.ctx.was;
 
 // Takes the answer. `same` is true when nothing changed here during the request: the answer then replaces what it covers
 // (the site's t wins for a highlight that was just sent, because the site corrects a fast clock). Otherwise the two are merged.
-// Returns true when more highlights wait to be sent.
+// Returns { more, error }: more is true when highlights wait to be sent or to be received, and error is the text 'shape' or 'too many' when the site refused the highlights.
 export async function hlIn(code, answer, same, out) {
   const ctx = out?.ctx;
-  if (!ctx || !answer || typeof answer.hlGone !== 'object' || !answer.hlGone) return false;
+  if (!ctx || !answer) return { more: false };
+  if (answer.hlError) { blocked = true; return { more: false, error: answer.hlError }; }
+  if (typeof answer.hlGone !== 'object' || !answer.hlGone) return { more: false };
   const remote = { hl: {}, gone: {} };
   const known = {};
   for (const [id, w] of Object.entries(answer.hl ?? {})) {
-    if (!HL_ID.test(id) || !w || typeof w.d !== 'string' || !TIME.test(w.t)) continue;
+    if (!HL_ID.test(id) || !w || typeof w.d !== 'string' || !real(w.t)) continue;
     known[id] = w.t;
     const o = await unseal(code, w.d);
     if (o && typeof o.s === 'string' && typeof o.q === 'string' && o.q !== '') remote.hl[id] = { ...o, t: w.t };
   }
-  for (const [id, at] of Object.entries(answer.hlGone)) if (HL_ID.test(id) && TIME.test(at)) remote.gone[id] = at;
+  for (const [id, at] of Object.entries(answer.hlGone)) if (HL_ID.test(id) && real(at)) remote.gone[id] = at;
 
   const local = hlState();
   const calm = same && raw() === ctx.was;
@@ -64,7 +82,8 @@ export async function hlIn(code, answer, same, out) {
 
   const ids = { ...ctx.sentT, ...known };
   const kept = {};
-  for (const id of Object.keys(merged.hl)) if (ids[id]) kept[id] = ids[id];
+  // An entry that does not unseal stays on the site, and the next hlHave names it, so that the site does not send it again.
+  for (const id of Object.keys(ids)) if (ids[id] && (merged.hl[id] || (known[id] && !remote.hl[id] && !merged.gone[id] && !local.gone[id]))) kept[id] = ids[id];
   setSent(code, kept);
-  return ctx.more;
+  return { more: ctx.more || answer.hlMore === true };
 }

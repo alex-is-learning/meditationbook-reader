@@ -96,22 +96,80 @@ store.map.set(keyOf(code), JSON.stringify(noList));
 const fromOld = await hlCall({ hl: {}, hlGone: {}, hlHave: {} });
 ok('a record from before the highlights is read, and its answer has empty lists', fromOld.status === 200 && Object.keys(fromOld.body.hl).length === 0 && Object.keys(fromOld.body.hlGone).length === 0);
 const fakeD = await seal(code, entry('x', 'x'));
-const hlRefused = [
-  ['a highlight id of the wrong shape', { hl: { 'BAD-ID': { t: t(1), d: fakeD } }, hlHave: {} }, 400],
-  ['a d that is not base64', { hl: { [h1]: { t: t(1), d: 'not base64!' } }, hlHave: {} }, 400],
-  ['a d of 16,001 characters', { hl: { [h1]: { t: t(1), d: 'A'.repeat(16_001) } }, hlHave: {} }, 400],
-  ['a highlight with no d', { hl: { [h1]: { t: t(1) } }, hlHave: {} }, 400],
-  ['a highlight time in another format', { hl: { [h1]: { t: 'now', d: fakeD } }, hlHave: {} }, 400],
-  ['a delete with a bad id', { hlGone: { 'x y': t(1) }, hlHave: {} }, 400],
-  ['a list in place of hl', { hl: [], hlHave: {} }, 400],
-  ['a bad hlHave time', { hlHave: { [h1]: 'soon' } }, 400],
-  ['1,001 highlights', { hl: Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [idN(i), { t: t(1), d: 'AAAA' }])), hlHave: {} }, 413],
-  ['5,001 deletes', { hlGone: Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [idN(i), t(1)])), hlHave: {} }, 413],
+// A fault in the highlights part never stops the ticks and stars of the same request: the answer is 200 with hlError, and the stored highlights stay.
+const hlFaults = [
+  ['a highlight id of the wrong shape', { hl: { 'BAD-ID': { t: t(1), d: fakeD } }, hlHave: {} }, 'shape'],
+  ['a d that is not base64', { hl: { [h1]: { t: t(1), d: 'not base64!' } }, hlHave: {} }, 'shape'],
+  ['a d of 24,001 characters', { hl: { [h1]: { t: t(1), d: 'A'.repeat(24_001) } }, hlHave: {} }, 'shape'],
+  ['a highlight with no d', { hl: { [h1]: { t: t(1) } }, hlHave: {} }, 'shape'],
+  ['a highlight time in another format', { hl: { [h1]: { t: 'now', d: fakeD } }, hlHave: {} }, 'shape'],
+  ['a delete with a bad id', { hlGone: { 'x y': t(1) }, hlHave: {} }, 'shape'],
+  ['a list in place of hl', { hl: [], hlHave: {} }, 'shape'],
+  ['a bad hlHave time', { hlHave: { [h1]: 'soon' } }, 'shape'],
+  ['1,001 highlights in one request', { hl: Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [idN(i), { t: t(1), d: 'AAAA' }])), hlHave: {} }, 'too many'],
 ];
 const beforeBad = store.map.get(keyOf(code));
-for (const [name, body, status] of hlRefused) ok(`refused: ${name}`, (await hlCall(body)).status === status);
-ok('a refused highlight request changes nothing', store.map.get(keyOf(code)) === beforeBad);
-ok('a request with 40 full highlights fits', (await hlCall({ hl: Object.fromEntries(await Promise.all(Array.from({ length: 40 }, async (_, i) => [idN(i + 99999), { t: t(1), d: 'A'.repeat(6_000) }]))), hlHave: {} })).status === 200);
+for (const [name, body, error] of hlFaults) {
+  const r = await hlCall({ ...body, read: { pFault: t(2) } });
+  ok(`highlights fault: ${name}`, r.status === 200 && r.body.hlError === error && !('hl' in r.body) && !('hlGone' in r.body) && r.body.read.pFault === t(2));
+}
+const afterBad = JSON.parse(store.map.get(keyOf(code)));
+ok('a highlights fault stores the tick of the same request, and the highlights are as they were', afterBad.read.pFault === t(2) && JSON.stringify(afterBad.hl) === JSON.stringify(JSON.parse(beforeBad).hl) && JSON.stringify(afterBad.hlGone) === JSON.stringify(JSON.parse(beforeBad).hlGone));
+
+// 40 entries of 24,000 characters do not fit in one request: the page sends them in batches, and the ticks sync on each.
+const big = 'A'.repeat(24_000), code2 = 'B7QM2XPA9RTDHW4E';
+const bigIds = Array.from({ length: 40 }, (_, i) => idN(i + 99999));
+let requests = 0, biggest = 0;
+for (let i = 0; i < 40; i += 6) {
+  const hl = Object.fromEntries(bigIds.slice(i, i + 6).map((id) => [id, { t: t(1), d: big }]));
+  const body = { code: code2, make: i === 0, hl, hlGone: {}, hlHave: Object.fromEntries(bigIds.slice(0, i + 6).map((id) => [id, t(1)])), read: { [`tick-${i}`]: t(1) } };
+  biggest = Math.max(biggest, JSON.stringify(body).length);
+  const r = await call(body);
+  requests++;
+  ok(`batch ${requests}: highlights go through, and the tick of the request is stored`, r.status === 200 && !r.body.hlError && r.body.read[`tick-${i}`] === t(1));
+}
+ok('40 entries of 24,000 characters take more than one request, each under 500,000 bytes', requests > 1 && biggest < 500_000 && Object.keys(JSON.parse(store.map.get(keyOf(code2))).hl).length === 40, `${requests} requests, largest ${biggest}`);
+
+// A record with more d than one answer holds comes to a new device in pages.
+let have = {}, pages = 0, sawMore = false, sizeOk = true;
+for (let more = true; more && pages < 10;) {
+  const r = await call({ code: code2, hl: {}, hlGone: {}, hlHave: have });
+  pages++;
+  sizeOk &&= Object.values(r.body.hl).reduce((n, w) => n + w.d.length, 0) <= 1_000_000;
+  sawMore ||= r.body.hlMore === true;
+  for (const [id, w] of Object.entries(r.body.hl)) have[id] = w.t;
+  more = r.body.hlMore === true;
+}
+ok('a new device gets a record of 960,000 characters in one answer, no hlMore', pages === 1 && !sawMore && Object.keys(have).length === 40 && sizeOk);
+const code3 = 'C7QM2XPA9RTDHW4E', manyIds = Array.from({ length: 50 }, (_, i) => idN(i + 200000));
+for (let i = 0; i < 50; i += 6) await call({ code: code3, make: i === 0, hl: Object.fromEntries(manyIds.slice(i, i + 6).map((id) => [id, { t: t(1), d: big }])), hlHave: {} });
+have = {}; pages = 0; sawMore = false; sizeOk = true;
+for (let more = true; more && pages < 10;) {
+  const r = await call({ code: code3, hl: {}, hlGone: {}, hlHave: have });
+  pages++;
+  sizeOk &&= Object.values(r.body.hl).reduce((n, w) => n + w.d.length, 0) <= 1_000_000;
+  sawMore ||= r.body.hlMore === true;
+  for (const [id, w] of Object.entries(r.body.hl)) have[id] = w.t;
+  more = r.body.hlMore === true;
+}
+ok('a record of 1,200,000 characters comes in pages with hlMore, each under 1,000,000, and the device then has each entry', pages === 2 && sawMore && sizeOk && Object.keys(have).length === 50 && manyIds.every((id) => have[id]));
+await call({ code: code2, forget: true }); await call({ code: code3, forget: true });
+
+// Two devices that pass 1,000 highlights together: the highlights are refused, the ticks are not.
+const code4 = 'D7QM2XPA9RTDHW4E';
+const sixHundred = (from) => Object.fromEntries(Array.from({ length: 600 }, (_, i) => [idN(i + from), { t: t(1), d: 'AAAA' }]));
+const devA = await call({ code: code4, make: true, hl: sixHundred(300000), hlHave: {}, read: { a: t(1) } });
+const devB = await call({ code: code4, hl: sixHundred(400000), hlHave: {}, read: { b: t(1) } });
+ok('together over 1,000 highlights: hlError "too many", and the ticks of both devices sync', !devA.body.hlError && devB.status === 200 && devB.body.hlError === 'too many' && !('hl' in devB.body) && devB.body.read.a === t(1) && devB.body.read.b === t(1));
+ok('and the record still holds the 600 of the first device', Object.keys(JSON.parse(store.map.get(keyOf(code4))).hl).length === 600);
+await call({ code: code4, forget: true });
+
+// More than 2,000 deletes in a record: the oldest go.
+const code5 = 'E7QM2XPA9RTDHW4E';
+const goneAt = (i) => new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString();
+const manyGone = await call({ code: code5, make: true, hlGone: Object.fromEntries(Array.from({ length: 2100 }, (_, i) => [idN(i + 500000), goneAt(i)])), hlHave: {} });
+ok('2,100 deletes: 2,000 stay, the oldest 100 go', manyGone.status === 200 && !manyGone.body.hlError && Object.keys(manyGone.body.hlGone).length === 2000 && !manyGone.body.hlGone[idN(500000)] && !!manyGone.body.hlGone[idN(500000 + 2099)]);
+await call({ code: code5, forget: true });
 
 const all296 = Object.fromEntries(Array.from({ length: 296 }, (_, i) => [`section-${i}-`.padEnd(65, 'x'), t(1)]));
 const other = 'A7QM2XPA9RTDHW4E';
@@ -131,7 +189,7 @@ const refused = [
   ['a list in place of stars', { code, star: [t(1)] }, 400],
   ['a star with a time in another format', { code, star: { p1: 'yesterday' } }, 400],
   ['an un-star for the section name __proto__', { code, unstar: JSON.parse('{"__proto__":"2026-01-01T01:00:00.000Z"}') }, 400],
-  ['a body over 300 KB', { code, read: Object.fromEntries(Array.from({ length: 8000 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],
+  ['a body over 500 KB', { code, read: Object.fromEntries(Array.from({ length: 12000 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],
   ['more than 2,000 marks', { code, read: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`s${i}`, t(1)])) }, 413],
 ];
 for (const [name, body, status] of refused) ok(`refused: ${name}`, (await call(body)).status === status);
