@@ -291,6 +291,25 @@ const allWide = await pdfPage.$eval('a[data-goatcounter-click="pdf-all-wide"]', 
 ok('the /pdf/ page has a second "Download all" link to the zip with wider margins, and that zip is in the build', allWide?.href === '/pdf/wide-margins/meditationbook-pdfs-wide-margins.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allWide.text) && existsSync(join(DIST, 'pdf/wide-margins/meditationbook-pdfs-wide-margins.zip')), JSON.stringify(allWide));
 const headings = await pdfPage.$$eval('thead th', (ths) => ths.map((t) => t.firstChild.textContent.trim()));
 ok('the /pdf/ page has the columns File, Original typesetting and Wider margins, and the "Download all" links sit under the last two headings', headings.join('|') === 'File|Original typesetting|Wider margins' && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-wide'), headings.join('|'));
+const tipShown = (pg, id) => pg.$eval(`#${id}`, (b) => getComputedStyle(b).display !== 'none' && b.textContent.trim().length > 10);
+const tipsAtRest = (await tipShown(pdfPage, 'tip-original')) || (await tipShown(pdfPage, 'tip-wide'));
+await pdfPage.hover('thead th:nth-child(2) .tip'); const tipHoverA = await tipShown(pdfPage, 'tip-original');
+await pdfPage.hover('thead th:nth-child(3) .tip'); const tipHoverB = await tipShown(pdfPage, 'tip-wide');
+await pdfPage.mouse.move(0, 0);
+await pdfPage.focus('thead th:nth-child(2) .tip'); const tipKeyA = await tipShown(pdfPage, 'tip-original');
+await pdfPage.focus('thead th:nth-child(3) .tip'); const tipKeyB = await tipShown(pdfPage, 'tip-wide');
+ok('each of the two layout headings on /pdf/ shows its tooltip on hover and on keyboard focus, and not before', !tipsAtRest && tipHoverA && tipHoverB && tipKeyA && tipKeyB, [tipsAtRest, tipHoverA, tipHoverB, tipKeyA, tipKeyB].join());
+const narrowPdf = await open('/pdf/', { w: 390, h: 800, context: ctx });
+const tipFits = [];
+for (const n of [2, 3]) { await narrowPdf.focus(`thead th:nth-child(${n}) .tip`); tipFits.push(await narrowPdf.evaluate((n) => { const r = document.querySelector(`thead th:nth-child(${n}) .bubble`).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth + 1; }, n)); }
+await narrowPdf.close();
+ok('at 390 px each tooltip stays inside the screen', tipFits.every(Boolean), tipFits.join());
+const widerHref = await pdfPage.$eval('thead th:nth-child(3) a.tip', (a) => a.getAttribute('href'));
+const wider = await open('/pdf/wider-margins/', { w: 390, h: 800, context: ctx });
+const shots = await wider.$$eval('[data-wider] img', (is) => Promise.all(is.map((i) => { i.loading = 'eager'; return i.decode().then(() => i.naturalWidth, () => 0); })));
+const widerFits = await wider.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+await wider.close();
+ok('the heading "Wider margins" goes to /pdf/wider-margins/, and that page shows three pictures with no sideways scroll at 390 px', widerHref === '/pdf/wider-margins/' && shots.length === 3 && shots.every((w) => w > 0) && widerFits, `${widerHref} ${shots.join()} ${widerFits}`);
 const fitsAt = async (w, h) => { const q = await open('/pdf/', { w, h, context: ctx }); const r = await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); await q.close(); return r; };
 ok('the /pdf/ page has no sideways scroll at 1409 and at 390 px', await fitsAt(1409, 749) && await fitsAt(390, 800));
 await pdfPage.close();

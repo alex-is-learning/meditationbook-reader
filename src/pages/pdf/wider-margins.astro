@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const alt = 'A page of the book with yellow highlights and handwritten notes';
+---
+<Base title="Wider margins" crumbs={[{ href: '/pdf/', title: 'PDFs' }, { href: '/pdf/wider-margins/', title: 'Wider margins' }]}>
+  <div class="page" data-wider>
+    <h1>Wider margins</h1>
+    <div class="prose">
+      <p>Hello! Alexander here</p>
+      <p>I made wider margins versions for myself, because I do as much reading as I can on my reMarkable 2, which is an ~A4 sized eInk eReader.</p>
+      <p>Honestly… buy a reMarkable!!!! I think it’s a 100x better reading experience than reading on a laptop. I find the desire to open a new tab is a constant distraction whilst reading on a laptop (or e.g. checking WhatsApp or whatever)</p>
+      <p>My wider margins version also uses the Harry Potter font just because I loved the Harry Potter books as a kid</p>
+      <p>Below is some screenshots from my reMarkable version of the book (this is actually a non-wider-margins version in the screenshot)</p>
+      {[1, 2, 3].map((n) => <img src={`/wider-margins/notes-${n}.webp`} width="1100" height={[1413, 1426, 1420][n - 1]} alt={alt} loading={n > 1 ? 'lazy' : undefined} />)}
+    </div>
+  </div>
+</Base>
+
+<style>
+  img { display: block; width: 100%; height: auto; margin: 0 0 1.4rem; border: 1px solid var(--rule); background: #fff; }
+</style>
