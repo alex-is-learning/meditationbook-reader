@@ -1,5 +1,5 @@
 // Highlights on a section page, in Chrome. The words to select are read from the built page, never from the repo.
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
 
 const { base, browser, open, ok, wait, finish, DIST } = await chrome();

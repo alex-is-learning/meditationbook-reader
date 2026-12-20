@@ -791,8 +791,9 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
     if (!h.includes('data-preview=')) continue;
     const n = {};
     for (const m of h.matchAll(/class="gl( gl-first)?" data-gl="([^"]+)"/g)) { n[m[2]] = (n[m[2]] ?? 0) + 1; if (m[1]) n[`first:${m[2]}`] = 1; }
-    const found = Object.keys(cards).find((k) => n[k] >= 2 && n[`first:${k}`]);
-    if (found) { route = '/' + f.slice(0, -10); id = found; break; }
+    const found = Object.keys(cards).filter((k) => n[k] >= 2 && n[`first:${k}`]);
+    const best = found.find((k) => cards[k].see?.length) ?? (route ? null : found[0]);
+    if (best) { route = '/' + f.slice(0, -10); id = best; if (cards[best].see?.length) break; }
   }
   ok('found a section page with a glossary word that has two marks, and a link with a preview', !!route, route ?? 'none');
   const first = `.gl-first[data-gl="${id}"]`, later = `.gl[data-gl="${id}"]:not(.gl-first)`;
@@ -811,7 +812,7 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
   const line = (p, sel) => p.$eval(sel, (e) => { const s = getComputedStyle(e); return { line: s.textDecorationLine, style: s.textDecorationStyle, cursor: s.cursor }; });
   const cardNow = (p) => p.evaluate(() => {
     const c = document.querySelector('#card');
-    return { hidden: c.hidden, b: c.querySelector('b')?.textContent, p: c.querySelector('p')?.textContent, small: [...c.querySelectorAll('small')].map((s) => s.textContent), hrefs: [...c.querySelectorAll('a')].map((a) => a.getAttribute('href')), texts: [...c.querySelectorAll('a')].map((a) => a.textContent), gl: !!c.querySelector('.gl-links') };
+    return { hidden: c.hidden, b: c.querySelector('b')?.textContent, p: c.querySelector('p')?.textContent, small: [...c.querySelectorAll('small')].map((s) => s.textContent), hrefs: [...c.querySelectorAll('a')].map((a) => a.getAttribute('href')), texts: [...c.querySelectorAll('a')].map((a) => a.textContent), gl: !!c.querySelector('.gl-links'), book: c.querySelectorAll('.gl-links')[1]?.firstChild?.textContent };
   });
   const cardUp = (p) => p.waitForSelector('#card:not([hidden])', { timeout: 2000 }).then(() => true, () => false);
   const noCard = async (p) => { await wait(600); return p.$eval('#card', (c) => c.hidden); };
@@ -840,7 +841,7 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
     const c1 = await cardNow(g);
     ok('the card holds the headword, the definition of that word, "Unofficial definition", and a link "Glossary" to /glossary/#id', c1.b === cards[id].term && c1.p === cards[id].def && c1.small.includes('Unofficial definition') && c1.hrefs.some((h, i) => h.endsWith(`/glossary/#${id}`) && c1.texts[i] === 'Glossary'), JSON.stringify(c1).slice(0, 300));
     const sees = cards[id].see ?? [];
-    ok('the card has one link for each "see" entry of the word', sees.every((s) => c1.hrefs.includes(s.href)), `${sees.length} entries`);
+    ok('the card has "In the book:" and one link for each "see" entry of the word', sees.length > 0 && sees.every((s, i) => c1.hrefs.includes(s.href) && c1.texts.includes(s.title)) && c1.book === 'In the book: ', `${sees.length} entries`);
     const hov = await line(g, first);
     ok('a hovered mark has a dotted line and the help cursor', hov.style === 'dotted' && hov.cursor === 'help', JSON.stringify(hov));
     const link = await g.evaluate(() => { const r = document.querySelector('#card a').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
