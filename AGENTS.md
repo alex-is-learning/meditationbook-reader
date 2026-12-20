@@ -44,6 +44,10 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
+Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. `SKIP_PDF=1 npm run build` starts no Chrome and is light.
+
+On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
+
 Home page bars: one full line is two hours of reading (`LINE` in `src/pages/index.astro`), so a long volume takes more lines. A section that crosses a line end has two pieces with one `data-id`, and the second piece has `data-part`. Count sections with `:not([data-part])`.
 
 ## Colours
@@ -106,6 +110,7 @@ Ten files for a reader on a tablet: the front matter and each volume, at `/pdf/`
 - Words that his page hides are shown, with the rule in `scripts/lib/tags.mjs` that the compiler uses too. The rule runs only on the page from his first `h1`, because the notes above it hold his real markup.
 - The appendix parts are the top-level sections of volume 9 in `src/generated/book.json`. The script finds each one by its heading id in his page. A start that it cannot find, or one that is out of order, fails the build. It also asserts that the parts, in order, are exactly the nodes of volume 9. Nodes before the first appendix heading, if there are any, go in part 1.
 - A part is named `meditationbook-9-NN-<slug of the appendix title>.pdf`, with its title `<book name>, volume 9, part N: <appendix title>`. Its cover line is `Volume 9 of 9, part N of 14`. In `pdfs.json` a part has `part`, `of` and `section` (the section id). `pdfOf(9)` still gives the whole volume. `partsOf(9)` and `pdfOfSection(id)` in `src/lib/pdfs.js` give the parts. A part's counter name is `pdf-9-N`.
+- The header of each page has a `PDFs` link (`data-pdfs` in `Base.astro`). The owner did not find the PDFs before the header had it (20 Dec 2026). Below 700 px the header has no room: there the home page has the link in the list under the tour, and a volume page has it in its first line.
 - `/pdf/` shows the parts as indented rows under volume 9. The page of an appendix section links to its part in the first line. With `SKIP_PDF=1` there are no PDFs, no part rows and no links.
 - A link to an id in the same file stays. A link to an id in another file goes to `https://meditationbook.page/#id`.
 - Every PDF starts with the title, the volume line and the site's own notice, with a link to the original and the version. Write no other new sentence there.
