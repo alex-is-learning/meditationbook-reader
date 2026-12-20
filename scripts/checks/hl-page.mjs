@@ -2,7 +2,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
 
-const { open, ok, wait, finish, DIST } = await chrome();
+const { base, browser, open, ok, wait, finish, DIST } = await chrome();
 const strip = (s) => s.replace(/\s+/g, '');
 const dirs = readdirSync(`${DIST}/v/1`).filter((d) => statSync(`${DIST}/v/1/${d}`).isDirectory()).slice(0, 60);
 
@@ -176,6 +176,150 @@ ok('the store holds only the highlight that is not on the page, and the deletes 
 await p.evaluate(() => localStorage.clear());
 await p.close();
 
+// ---------- notes, keys, the address, links ----------
+const n = await open(route);
+await n.evaluate(HELPERS);
+const popOf = (pg) => pg.evaluate(() => document.querySelector('#hl-pop').open);
+const markPoint = (pg, id) => pg.evaluate((id) => {
+  const m = [...document.querySelectorAll('mark.hl:not(.shared)')].find((m) => m.dataset.hl.split(' ').includes(id) && !m.closest('a'));
+  m.scrollIntoView({ block: 'center' });
+  const r = m.getClientRects()[0];
+  return { x: r.left + Math.min(r.width / 2, 20), y: r.top + r.height / 2 };
+}, id);
+const clickOn = async (pg, id) => { const pt = await markPoint(pg, id); await pg.mouse.click(pt.x, pt.y); await wait(100); };
+const noteOf = async (pg, id) => (await store(pg))[id]?.n;
+const textValue = (pg) => pg.evaluate(() => document.querySelector('#hl-pop textarea').value);
+const ids = async (pg) => Object.keys(await store(pg));
+
+// The Note button: a highlight in the last colour used, and the cursor in the note.
+await n.evaluate(() => { localStorage.mfcstcm_hlc_v1 = '3'; });
+const nWords = await n.evaluate((i) => window.__select(i, 10, i, 60), spots.single);
+await barUp(n);
+await n.click('#hl-bar [data-note]');
+await wait(150);
+const noteId = (await ids(n))[0];
+ok('Note button: a highlight in the last colour used, with the same words', !!noteId && (await store(n))[noteId].c === 3 && (await marksOf(n, noteId)) === strip(nWords));
+ok('Note button: the box is open with the cursor in the note', (await popOf(n)) && (await n.evaluate(() => document.activeElement === document.querySelector('#hl-pop textarea'))));
+await n.keyboard.type('the first note');
+ok('typing "h" in the note does not make a highlight', (await ids(n)).length === 1);
+await wait(900);
+ok('a note is saved 600 ms after the last key', (await noteOf(n, noteId)) === 'the first note');
+ok('the last piece of a highlight with a note has has-note', await n.evaluate((id) => { const ms = [...document.querySelectorAll('mark.hl')].filter((m) => m.dataset.hl.includes(id)); return ms.filter((m) => m.classList.contains('has-note')).length === 1 && ms[ms.length - 1].classList.contains('has-note'); }, noteId));
+await n.reload({ waitUntil: 'load' });
+await n.evaluate(HELPERS);
+await clickOn(n, noteId);
+ok('after a reload the note is in the box and has-note is there', (await textValue(n)) === 'the first note' && (await n.evaluate(() => !!document.querySelector('mark.hl.has-note'))));
+await n.click('#hl-pop textarea');
+await n.keyboard.press('End');
+await n.keyboard.type(' and more');
+await n.keyboard.press('Escape');
+ok('a note is saved when the box closes, also before 600 ms', (await noteOf(n, noteId)) === 'the first note and more');
+await clickOn(n, noteId);
+await n.click('#hl-pop textarea');
+await n.keyboard.down('Control'); await n.keyboard.press('a'); await n.keyboard.up('Control');
+await n.keyboard.press('Backspace');
+await wait(900);
+ok('an emptied note is saved and the sign goes', (await noteOf(n, noteId)) === '' && (await n.evaluate(() => !document.querySelector('mark.hl.has-note'))));
+await n.keyboard.press('Escape');
+
+// The arrow keys stay on the page while the box is open.
+await clickOn(n, noteId);
+await n.focus('#hl-pop [aria-pressed=true]');
+await n.keyboard.press('ArrowRight');
+await n.keyboard.press('ArrowLeft');
+await wait(400);
+ok('with the box open the arrow keys do not leave the page', new URL(n.url()).pathname === route && (await popOf(n)));
+await n.keyboard.press('Escape');
+
+// The h key.
+await n.evaluate(() => { localStorage.mfcstcm_hlc_v1 = '2'; getSelection().removeAllRanges(); });
+await n.keyboard.press('h');
+await wait(200);
+ok('the h key with no selection does nothing', (await ids(n)).length === 1);
+const hWords = await n.evaluate((i, a, b) => window.__select(i, a, i, b), spots.d, 5, Math.min(70, n4 - 5));
+await n.keyboard.press('h');
+await wait(200);
+const hId = (await ids(n)).find((id) => id !== noteId);
+ok('the h key with a selection makes a highlight in the last colour used', !!hId && (await store(n))[hId].c === 2 && (await marksOf(n, hId)) === strip(hWords));
+
+// A long passage, over two paragraphs, for a link of the long kind.
+const longWords = await n.evaluate((i, j) => window.__select(i, 0, j, 120), spots.pair, spots.pair + 1);
+await n.keyboard.press('h');
+await wait(200);
+const longId = (await ids(n)).find((id) => ![noteId, hId].includes(id));
+const longQ = (await store(n))[longId]?.q ?? '';
+ok('a passage over 160 characters is made for the link test', longQ.length > 160, String(longQ.length));
+await n.evaluate(() => { getSelection().removeAllRanges(); });
+
+// #hl=<id> scrolls the mark into the screen, and the flash goes after 2 seconds.
+{
+  const g = await open(`${route}#hl=${hId}`);
+  await wait(500);
+  const seen = await g.evaluate((id) => { const m = document.querySelector(`mark.hl[data-hl~="${id}"]`); const r = m.getBoundingClientRect(); return { flash: m.classList.contains('flash'), top: r.top, bottom: r.bottom, h: innerHeight, y: scrollY }; }, hId);
+  ok('#hl=<id> scrolls the mark into the screen and flashes it', seen.flash && seen.top >= 0 && seen.bottom <= seen.h && seen.y > 0, JSON.stringify(seen));
+  await wait(2200);
+  ok('the flash goes after 2 seconds', await g.evaluate(() => !document.querySelector('mark.hl.flash')));
+  await g.close();
+}
+
+// Copy link, and a second reader who opens it.
+await n.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
+async function copyOf(id) {
+  await clickOn(n, id);
+  await n.click('#hl-pop [data-copy]');
+  await wait(100);
+  const label = await n.evaluate(() => document.querySelector('#hl-pop [data-copy]').textContent);
+  const url = await n.evaluate(() => window.__copied);
+  await n.keyboard.press('Escape');
+  return { label, url };
+}
+const shortCopy = await copyOf(hId);
+ok('Copy link gives an address with #hlq= and the button says Copied', shortCopy.url?.startsWith(`${base}${route}#hlq=`) && shortCopy.label === 'Copied', shortCopy.url?.slice(0, 80));
+await clickOn(n, hId);
+await wait(2200);
+ok('the button goes back to Copy link after 2 seconds', (await n.evaluate(() => document.querySelector('#hl-pop [data-copy]').textContent)) === 'Copy link');
+await n.keyboard.press('Escape');
+const longCopy = await copyOf(longId);
+
+async function receive(label, url, words, colour, fullQ) {
+  const ctx = await browser.createBrowserContext();
+  const r = await open(url.slice(base.length), { context: ctx });
+  await r.waitForSelector('mark.shared', { timeout: 3000 }).catch(() => {});
+  const got = await r.evaluate(() => [...document.querySelectorAll('mark.hl.shared')].map((m) => m.textContent).join('').replace(/\s+/g, ''));
+  ok(`${label}: a second reader sees the same words marked as shared`, got === words && got.length > 0, got.slice(0, 40));
+  ok(`${label}: the shared marks have the colour of the link, and the page text is the same string`, (await r.evaluate((c) => [...document.querySelectorAll('mark.shared')].every((m) => m.dataset.c === String(c)), colour)) && (await pageText(r)) === pre);
+  ok(`${label}: the store is empty and the bar offers the add button`, (await ids(r)).length === 0 && (await r.evaluate(() => { const b = document.querySelector('#hl-shared'); return !b.hidden && b.querySelector('p').textContent.length > 0 && !b.querySelector('[data-add]').hidden; })));
+  await r.click('#hl-shared [data-add]');
+  await wait(200);
+  const mine = await store(r), [one] = Object.keys(mine);
+  ok(`${label}: after Add the store has one highlight with the same words`, Object.keys(mine).length === 1 && (await marksOf(r, one)) === words && mine[one].c === colour && (!fullQ || mine[one].q === fullQ));
+  ok(`${label}: the shared marks and the bar are gone and the #hlq part is out of the address`, await r.evaluate(() => !document.querySelector('mark.shared') && document.querySelector('#hl-shared').hidden && location.hash === ''));
+  await ctx.close();
+}
+await receive('short link', shortCopy.url, strip(hWords), 2);
+await receive('long link', longCopy.url, strip(longWords), 2, longQ);
+
+// Words that are not on the page, and values that are broken.
+{
+  const ctx = await browser.createBrowserContext();
+  const hash = `#hlq=${Buffer.from(JSON.stringify({ q: 'qzx words that the book does not hold vwk', c: 1 })).toString('base64url')}`;
+  const r = await open(route + hash, { context: ctx });
+  await wait(400);
+  const state = await r.evaluate(() => ({ shown: !document.querySelector('#hl-shared').hidden, said: document.querySelector('#hl-shared p').textContent, add: !document.querySelector('#hl-shared [data-add]').hidden, marks: document.querySelectorAll('mark.hl').length }));
+  ok('words that are not on the page: one sentence, no add button, no mark, the store untouched', state.shown && /aren.t on this page/.test(state.said) && !state.add && state.marks === 0 && (await ids(r)).length === 0, JSON.stringify(state));
+  await r.click('#hl-shared [data-close]');
+  ok('Close removes the bar and the #hlq part', await r.evaluate(() => document.querySelector('#hl-shared').hidden && location.hash === ''));
+  for (const bad of ['#hlq=!!!bad', '#hlq=AAAA', `#hlq=${Buffer.from('{"q":5}').toString('base64url')}`, '#hlq=']) {
+    const b = await open(route + bad, { context: ctx });
+    await wait(300);
+    ok(`a broken ${bad.slice(0, 12)} does nothing`, await b.evaluate(() => document.querySelector('#hl-shared').hidden && !document.querySelector('mark.hl')));
+    await b.close();
+  }
+  await ctx.close();
+}
+await n.evaluate(() => localStorage.clear());
+await n.close();
+
 // A phone: the bar sits below the words, and the page does not scroll sideways.
 {
   const m = await open(route, { w: 390, h: 844, touch: true });
@@ -193,6 +337,16 @@ await p.close();
   const id = Object.keys(await store(m))[0];
   ok('phone: a tap on a colour makes the highlight with the same words', !!id && (await marksOf(m, id)) === strip(words));
   ok('phone: the page text is the same string', (await pageText(m)) === pre);
+  const pt = await markPoint(m, id);
+  await m.touchscreen.tap(pt.x, pt.y);
+  await wait(200);
+  const box = await m.evaluate(() => { const r = document.querySelector('#hl-pop').getBoundingClientRect(); return { open: document.querySelector('#hl-pop').open, l: r.left, r: r.right, t: r.top, b: r.bottom, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+  ok('phone: a tap on the mark opens the box inside the screen with no sideways scroll', box.open && box.l >= 0 && box.r <= box.vw && box.t >= 0 && box.b <= box.vh && box.sw <= box.cw, JSON.stringify(box));
+  const longHash = longCopy.url.slice(longCopy.url.indexOf('#'));
+  const sh = await open(route + longHash, { w: 390, h: 844, touch: true, context: await browser.createBrowserContext() });
+  await sh.waitForSelector('#hl-shared:not([hidden])', { timeout: 3000 }).catch(() => {});
+  const bar = await sh.evaluate(() => { const r = document.querySelector('#hl-shared').getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+  ok('phone: the shared bar is inside the screen with no sideways scroll', bar.l >= 0 && bar.r <= bar.vw && bar.b <= bar.vh && bar.sw <= bar.cw, JSON.stringify(bar));
   await m.evaluate(() => localStorage.clear());
   await m.close();
 }
