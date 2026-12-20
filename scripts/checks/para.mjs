@@ -55,6 +55,7 @@ const WALK = (src) => {
       words: nodes.reduce((sum, x) => sum + x.data.trim().split(/\s+/).length, 0),
       media,
       tall: bottom - top > innerHeight,
+      height: bottom - top,
     });
   }
   mf.go(n);
@@ -124,7 +125,7 @@ for (const [k, pg] of pages.entries()) {
     chunks++;
     words.push(s.words);
     if (s.tall) tall.push({ path: pg.path, id: pg.id, step: i });
-    if (r.n > 1 && s.words < 25 && !s.media) fail.small.push({ id: pg.id, step: i, words: s.words });
+    if (r.n > 1 && s.words < 25 && !s.media && s.height < 150) fail.small.push({ id: pg.id, step: i, words: s.words });
   });
 }
 await p.close();
@@ -135,7 +136,7 @@ ok('coverage: each rendered text node of the normal page shows in at least one s
 ok('order: the first step of each text node never goes back', fail.order.length === 0, list(fail.order));
 ok('repeats: only the lead text of a split list item shows in two steps', fail.repeats.length === 0, list(fail.repeats));
 fail.small.sort((a, b) => a.words - b.words);
-ok('no small chunk: each step has 25 words or more, unless it holds a table, picture or code', fail.small.length === 0, `${fail.small.length} steps; worst ${fail.small.slice(0, 3).map((s) => `${s.id} step ${s.step}: ${s.words}`).join(' | ')}`);
+ok('no small chunk: each step has 25 words or more, unless it holds a table, picture or code, or is 150 px tall or more (a list of short items)', fail.small.length === 0, `${fail.small.length} steps; worst ${fail.small.slice(0, 3).map((s) => `${s.id} step ${s.step}: ${s.words}`).join(' | ')}`);
 ok('n is at least 1, and the end step shows nav.end and not the article', fail.n.length === 0, list(fail.n));
 console.log(`pages ${pages.length}, chunks ${chunks}, median words per chunk ${median(words)}, chunks taller than the viewport ${tall.length}`);
 

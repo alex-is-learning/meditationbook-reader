@@ -105,7 +105,8 @@ else {
     const join = (a, b) => group([...a.units, ...b.units]);
     const fits = (a, b) => a.words + b.words <= MAX
       && b.units.at(-1).bottom - a.units[0].top + a.units[0].ctx.reduce((sum, c) => sum + c.bottom - c.top, 0) <= soft;
-    const tiny = (c) => c.words < SHORT && !c.media;
+    // Few words and little height: a list of one-word items has few words and still fills the window.
+    const tiny = (c) => c.words < SHORT && !c.media && c.units.at(-1).bottom - c.units[0].top < soft * 0.4;
     const out = [];
     const back = (c, force) => { const prev = out.at(-1); if (!prev || !(force || fits(prev, c))) return false; out[out.length - 1] = join(prev, c); return true; };
     let cur = null;
@@ -158,7 +159,8 @@ else {
   function start(auto = false) {
     if (on || !wide()) { if (!on) root.classList.remove('pm'); return; }
     collect();
-    const top = (document.querySelector('.bar')?.offsetHeight ?? 0) + 8;
+    // The reader's eyes are below the top edge: a paragraph with only its last lines under the header is behind them.
+    const top = (document.querySelector('.bar')?.offsetHeight ?? 0) + (scrollY > 0 ? innerHeight * 0.25 : 8);
     const seen = auto ? null : units.find((u) => { const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
     on = true;
     session(FLAG, '1');

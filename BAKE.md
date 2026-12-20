@@ -70,7 +70,7 @@ Run 7 (20 Dec 2026): highlights and notes in three colours, a list page with key
 Run 9, Paragraph mode (2026-12-20, budget 1 hour, lead Fable 5.2, check worker and reviewer Sonnet). Goal: on a wide screen a reader presses `p` on a section page and reads one chunk at a time on a clean screen: → or Space for the next chunk, ← for the previous one, Esc to leave. The owner's hard rule: the mode must never make a reader miss a part of a section. Don't touch: Mark's text, the About page, a speed reader, auto-scroll, colour themes (a later run).
 - [ ] Para: on every section page, each piece of text that the normal page shows is visible in at least one chunk, in book order, and only the lead text of a split list item shows in more than one (mechanical: npm run check:para)
 - [ ] Para: `p` and the button start the mode, → and Space go on, ← goes back, Esc leaves at the same place, the last chunk leads to the end panel and then to the next section with the mode still on (mechanical: npm run check:para)
-- [ ] Para: no chunk has fewer than 25 words, unless it is the only chunk of its section or it holds a table or a picture (mechanical: npm run check:para)
+- [ ] Para: no chunk has fewer than 25 words, unless it is the only chunk of its section, it holds a table or a picture, or it is 150 px tall or more (a list of short items) (mechanical: npm run check:para)
 - [ ] Para: a highlight made in the mode stays, and after Esc the page is as it was before the mode (mechanical: npm run check:para)
 - [ ] Para: the older checks pass on the same commit (mechanical: gh workflow run checks.yml, RESULT: success)
 - [ ] Para: the mode is on the live site (mechanical: the live section page serves the mode's script and button)
