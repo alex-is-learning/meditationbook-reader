@@ -22,7 +22,7 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
 | Shared code: text matching, store, check helper, spec | lead | `src/scripts/hl-text.js`, `hl-store.js`, `scripts/checks/chrome.mjs`, `bake/highlights/SPEC.md` | used by each lane | done |
-| A: the section page | Sonnet, branch `hl-a` | see SPEC | `hl-page.mjs` | started |
+| A: the section page | Sonnet, branch `hl-a` | see SPEC | `hl-page.mjs` | slice 1 merged (bar, marks, box with colours and Delete), slice 2 started (note, `h` key, `#hl=`, share link) |
 | B: sync and encryption | Sonnet, branch `hl-b` | see SPEC | `check:sync`, `hl-sync.mjs` | started |
 | C: the list page | Sonnet, branch `hl-c` | see SPEC | `hl-list.mjs` | started |
 | D: share link | after A and C | | Chrome check | waits |
@@ -43,3 +43,6 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 
 ## Log
 - 08:15 UTC: brief given. Lead wrote the shared code and the spec. Three lanes start side by side.
+- 08:28 UTC: the lead tested the text matching in Chrome on all 296 section pages (index, quote, find again, wrap, unwrap). Two faults corrected: a passage with repeated last words got the first end, and a span could start on a join between two blocks. The slowest index took 31 ms (225,824 characters).
+- 08:40 UTC: lane A slice 1 passed its check on the server after 5 minutes of work and is merged. The preview of the branch `highlights` serves it. The owner has the address.
+- Astra (the first pass for site sentences) is not available today: Codex refuses the model for this account. The lead writes the drafts in a relaxed voice and the owner reads them.
