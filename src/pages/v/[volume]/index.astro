@@ -2,6 +2,7 @@
 import Base from '../../../layouts/Base.astro';
 import Tree from '../../../components/Tree.astro';
 import { book, duration, readable, withStates } from '../../../lib/book.js';
+import { pdfOf, pdfHref } from '../../../lib/pdfs.js';
 export const getStaticPaths = () => book.volumes.map((v) => ({ params: { volume: String(v.number) }, props: { v } }));
 const { v } = Astro.props;
 const list = readable(v.items);
@@ -9,13 +10,14 @@ const groups = (nodes, d = 0) => nodes.flatMap((n) => (n.isContainer && d < 2 ? 
 const jumps = groups(v.items);
 const glossed = list.some((s) => s.glossBy === 'collaborator');
 const i = book.volumes.indexOf(v);
+const pdf = pdfOf(v.number);
 const next = book.volumes[i + 1];
 ---
 <Base title={`${v.number}. ${v.title}`} canonical={v.canonicalUrl}>
   <div class:list={['list', { wide: jumps.length > 1 }]}>
     <div class="head">
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
-      <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a></p>
+      <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a>{pdf && <> <a href={pdfHref(pdf)} download data-goatcounter-click={`pdf-${pdf.volume}`}>PDF, {pdf.pages} pages</a></>}</p>
       {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={withStates(v.introHtml.html)} />}
       {glossed && <p class="lede">The grey words after p1 to p9 are example glosses by a collaborator (br). After the others, they are from the practice’s own first lines.</p>}
       {list.length > 12 && (

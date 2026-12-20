@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { pdfs, pdfHref, megabytes } from '../../lib/pdfs.js';
+---
+<Base title="PDFs" crumbs={[{ href: '/pdf/', title: 'PDFs' }]}>
+  <div class="pdfs">
+    <h1>PDFs</h1>
+    <table>
+      <thead><tr><th>File</th><th>Pages</th><th>MB</th></tr></thead>
+      <tbody>
+        {pdfs.map((p) => (
+          <tr>
+            <td><a href={pdfHref(p)} download data-goatcounter-click={`pdf-${p.volume}`}>{p.volume ? `${p.volume}. ${p.title}` : p.title}</a></td>
+            <td>{p.pages}</td>
+            <td>{megabytes(p.bytes)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</Base>
+
+<style>
+  .pdfs { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .45rem .5rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+  th:not(:first-child), td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 1rem; font-variant-numeric: tabular-nums; }
+</style>
