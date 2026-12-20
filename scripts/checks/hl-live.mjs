@@ -1,0 +1,90 @@
+// A deployed site (the live one, or a preview): highlights through the sync endpoint, and the counter for "most highlighted".
+// It stores test data, reads it back, and removes it. No Chrome, so it is light.
+// Run: node --env-file=.env.local scripts/checks/hl-live.mjs [address]     (default: the live site)
+import { randomBytes } from 'node:crypto';
+import { get } from '@vercel/blob';
+import { keyOf } from '../../lib/sync.js';
+import { seal, unseal } from '../../src/scripts/hl-crypto.js';
+
+const base = (process.argv[2] ?? 'https://meditationbookdotpage.beauty').replace(/\/$/, '');
+const token = process.env.BLOB_READ_WRITE_TOKEN;
+let bad = 0;
+const ok = (name, pass, detail = '') => { if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : `  (${detail})`}`); };
+const post = async (path, body) => {
+  const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+};
+const stored = async (key) => {
+  const found = await get(key, { access: 'private', useCache: false, token });
+  return found?.statusCode === 200 ? await new Response(found.stream).text() : null;
+};
+
+const letters = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const code = [...randomBytes(16)].map((n) => letters[n % 32]).join('');
+const at = new Date(Date.now() - 60_000).toISOString();
+const id = 'zzzzzzzzzz' + [...randomBytes(2)].map((n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n % 32]).join('');
+const QUOTE = 'livecheckquoteword', NOTE = 'livechecknoteword';
+
+console.log(`site: ${base}`);
+const page = await fetch(`${base}/highlights/`);
+const html = await page.text();
+ok('/highlights/ is there, with the part "Most highlighted"', page.status === 200 && html.includes('data-hl-popular') && html.includes('Most highlighted'), `status ${page.status}`);
+
+// Highlights through the sync endpoint.
+try {
+  const d = await seal(code, { s: 'zz-live-check', q: QUOTE, p: '', x: '', o: 0, c: 2, n: NOTE, at });
+  const first = await post('/api/sync/', { code, make: true, read: { 'zz-live-check-1': at }, hl: { [id]: { t: at, d } }, hlGone: {}, hlHave: {} });
+  ok('the first device stores a tick and a highlight', first.status === 200 && first.body?.read?.['zz-live-check-1'] === at && !first.body.hlError, `status ${first.status} ${JSON.stringify(first.body).slice(0, 120)}`);
+  const second = await post('/api/sync/', { code, read: {}, hl: {}, hlGone: {}, hlHave: {} });
+  const back = second.body?.hl?.[id];
+  const opened = back ? await unseal(code, back.d) : null;
+  ok('a second device gets the highlight and can read it with the code', second.status === 200 && opened?.q === QUOTE && opened?.n === NOTE && back.t === at);
+  ok('another code cannot read it', back ? (await unseal(letters.slice(0, 16), back.d)) === null : false);
+  const old = await post('/api/sync/', { code, read: {} });
+  ok('a page from before highlights gets its old answer, with no highlights in it', old.status === 200 && old.body.hl === undefined && old.body.hlGone === undefined && old.body.read?.['zz-live-check-1'] === at);
+  if (token) {
+    const text = (await stored(keyOf(code))) ?? '';
+    const asText = Buffer.from(text.replace(/[^A-Za-z0-9+/=]/g, ''), 'base64').toString('latin1');
+    ok('the stored file holds the highlight, and no word of the quote, the note or the code', text.includes(id) && ![text, asText].some((t) => t.includes(QUOTE) || t.includes(NOTE) || t.includes(code)), `${text.length} characters`);
+  } else console.log('skip the stored file (no BLOB_READ_WRITE_TOKEN)');
+  const gone = await post('/api/sync/', { code, read: {}, hl: {}, hlGone: { [id]: new Date().toISOString() }, hlHave: { [id]: at } });
+  const third = await post('/api/sync/', { code, read: {}, hl: {}, hlGone: {}, hlHave: { [id]: at } });
+  ok('a delete on one device reaches the other', gone.status === 200 && third.status === 200 && third.body.hl?.[id] === undefined && typeof third.body.hlGone?.[id] === 'string');
+} finally {
+  const forgot = await post('/api/sync/', { code, forget: true });
+  ok('"forget" deletes the test record', forgot.body?.forgotten === true);
+  ok('the code then finds nothing', (await post('/api/sync/', { code, read: {} })).status === 404);
+}
+
+// The counter. The test section is not in the book, so no page shows it.
+const section = 'zz-live-check', key = 'zzlive' + [...randomBytes(3)].map((n) => (n % 36).toString(36)).join('');
+try {
+  const top = await fetch(`${base}/api/popular/?t=${Date.now()}`);
+  const list = await top.json().catch(() => null);
+  ok('GET /api/popular/ answers with a list', top.status === 200 && Array.isArray(list?.top), `status ${top.status}`);
+  ok('a count of the wrong shape is refused', (await post('/api/popular/', { s: section, k: ['Not A Key'] })).status === 400 && (await post('/api/popular/', '{"s":')).status === 400);
+  const one = await post('/api/popular/', { s: section, k: [key] });
+  const two = await post('/api/popular/', { s: section, k: [key] });
+  ok('two counts for one paragraph are accepted', one.status === 200 && one.body?.ok === true && two.body?.ok === true, `status ${one.status} ${two.status}`);
+  const after = await (await fetch(`${base}/api/popular/?t=${Date.now()}b`)).json().catch(() => null);
+  const row = after?.top?.find((r) => r[0] === section && r[1] === key);
+  ok('the list then holds the paragraph with a count of 2', row?.[2] === 2, JSON.stringify(row ?? null));
+  if (token) {
+    const text = (await stored('popular/v1.json')) ?? '';
+    const all = JSON.parse(text || '{}');
+    ok('the stored file holds only section ids, keys and counts', Object.values(all).every((keys) => keys && typeof keys === 'object' && Object.entries(keys).every(([k, n]) => /^[0-9a-z]{6,13}$/.test(k) && Number.isInteger(n))), `${text.length} characters, ${Object.keys(all).length} sections`);
+  }
+} finally {
+  if (token) {
+    // Take the test section out again. A count that a reader sends at the same moment can be lost: accepted.
+    const { blobStore } = await import('../../lib/store.js');
+    const store = await blobStore();
+    const all = JSON.parse((await store.get('popular/v1.json')) ?? '{}');
+    delete all[section];
+    if (Object.keys(all).length) await store.put('popular/v1.json', JSON.stringify(all)); else await store.del('popular/v1.json');
+    const left = JSON.parse((await store.get('popular/v1.json')) ?? '{}');
+    ok('the test section is out of the stored file again', !Object.hasOwn(left, section));
+  } else console.log('the test section stays in the stored file (no BLOB_READ_WRITE_TOKEN): remove "zz-live-check" by hand');
+}
+console.log(bad ? `${bad} failed` : 'ALL PASS');
+process.exit(bad ? 1 : 0);
