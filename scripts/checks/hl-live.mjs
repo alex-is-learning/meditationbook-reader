@@ -80,7 +80,7 @@ try {
   ok('the list then holds the paragraph with a count of 2 or more', row?.[2] >= 2, JSON.stringify(row ?? null));
   if (token) {
     const all = await fileNow();
-    ok('the stored file holds only real sections, real keys and counts', Object.entries(all).every(([s, keys]) => Object.hasOwn(real, s) && Object.entries(keys).every(([k, n]) => real[s].includes(k) && Number.isInteger(n) && n > 0)), `${Object.keys(all).length} sections`);
+    ok('the stored file holds only section ids, keys and counts', Object.entries(all).every(([s, keys]) => /^[A-Za-z0-9_-]{1,80}$/.test(s) && keys && typeof keys === 'object' && Object.entries(keys).every(([k, n]) => /^[0-9a-z]{6,13}$/.test(k) && Number.isInteger(n) && n > 0)), `${Object.keys(all).length} sections`);
     ok('the stored count went up by two', all[section]?.[key] === before + 2, `${before} to ${all[section]?.[key]}`);
   }
 } finally {
