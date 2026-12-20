@@ -63,6 +63,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .title, .map { grid-column: 1 / -1; }
 .title h1 { font-size: 2rem; line-height: 1.15; padding-right: 460px; }
 .title p { margin: 4px 0 0; color: var(--mute); font-size: 1rem; }
+.by { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 28px; }
 .title p.give, .notice p.give { color: var(--ink); }
 .map { display: flex; gap: 14px; margin: 18px 0 22px; }
 .map > div { flex: 1 1 0; min-width: 0; }
