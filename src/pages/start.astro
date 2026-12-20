@@ -1,7 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 import { book, withStates } from '../lib/book.js';
+import { glossaryMarker } from '../lib/glossary.js';
 const { sections } = book.front;
+const mark = glossaryMarker();
 ---
 <Base title="Quick start guide" canonical={`${book.upstream.canonicalUrl}#quick-start-guide`}>
   <article class="page" data-pagefind-body data-previews="/start.previews.json">
@@ -9,7 +11,7 @@ const { sections } = book.front;
     {sections.map((s) => (
       <>
         {s.headingHtml && (s.id === 'working-title' ? <><h1 data-book set:html={s.headingHtml} /><p class="lede" data-pagefind-ignore><a href={book.upstream.canonicalUrl}>Original</a></p></> : <h2 data-book class="big" set:html={s.headingHtml} />)}
-        {s.html.trim() && <div class="prose" data-book set:html={withStates(s.html)} />}
+        {s.html.trim() && <div class="prose" data-book set:html={mark(withStates(s.html))} />}
       </>
     ))}
   </article>
