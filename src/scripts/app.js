@@ -9,6 +9,8 @@ const LOOK = 'mfcstcm_look_v1';
 // Starred sections: { star: { id: time }, unstar: { id: time } }. It goes with the sync code like the ticks.
 const STAR = 'mfcstcm_star_v1';
 const RESUME = 'mfcstcm_resume';
+// The lens (all, tour, done, unread) is one choice for this tab, in sessionStorage: the home page and each volume page open with it.
+const LENS = 'mfcstcm_lens_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -107,7 +109,7 @@ document.addEventListener('mouseover', (e) => {
   for (const el of $$('.strip a.on')) el.classList.remove('on');
   if (a) for (const el of $$(`.strip a[data-id="${CSS.escape(a.dataset.id)}"]`)) el.classList.add('on');
 });
-addEventListener('pageshow', (e) => { if (e.persisted) paint(); });
+addEventListener('pageshow', (e) => { if (e.persisted) { paint(); lensNow(); } });
 
 // ---------- place: where to continue ----------
 
@@ -159,14 +161,23 @@ function choose(button) {
     b.setAttribute('aria-checked', b === button);
     b.tabIndex = b === button ? 0 : -1;
   }
-  if (button.dataset.lens) {
-    $('.front').dataset.lensNow = button.dataset.lens;
+  const lens = button.dataset.lens, front = $('.front');
+  if (lens) try { sessionStorage.setItem(LENS, lens); } catch {}
+  if (lens && front) {
+    front.dataset.lensNow = lens;
     $('.lens-note').innerHTML = '';
-    const note = button.dataset.lens === 'unread' ? `${$$('.strip a:not(.is-read):not([data-part])').length} sections` : button.dataset.note;
+    const note = lens === 'unread' ? `${$$('.strip a:not(.is-read):not([data-part])').length} sections` : button.dataset.note;
     if (note) $('.lens-note').append(note);
-    if (button.dataset.lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
+    if (lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
   }
   filterRows();
+}
+// The page shows the lens of this tab: after a load, and after Back brings a kept page.
+function lensNow() {
+  let kept = null;
+  try { kept = sessionStorage.getItem(LENS); } catch {}
+  const b = $$('[data-lens]').find((x) => x.dataset.lens === (kept ?? 'all'));
+  if (b && b.getAttribute('aria-checked') !== 'true') choose(b);
 }
 for (const group of $$('[role=radiogroup]')) {
   const radios = $$('[role=radio]', group);
@@ -182,23 +193,24 @@ for (const group of $$('[role=radiogroup]')) {
     choose(b);
   });
 }
-for (const box of $$('[data-hide]')) box.addEventListener('change', filterRows);
-
+// A lens hides on a volume page the rows that it fades on the home page.
+const LENS_OUT = { tour: (r) => !r.hasAttribute('data-tour'), done: (r) => !r.classList.contains('done'), unread: (r) => r.classList.contains('is-read') };
 function filterRows() {
-  const len = $('[data-len][aria-checked=true]');
-  if (!len) return;
-  const [lo, hi] = len.dataset.len.split(',').map(Number);
-  const hide = Object.fromEntries($$('[data-hide]').map((b) => [b.dataset.hide, b.checked]));
+  const bar = $('.filters');
+  if (!bar) return;
+  const [lo, hi] = ($('[data-len][aria-checked=true]', bar)?.dataset.len ?? '0,9999').split(',').map(Number);
+  const out = LENS_OUT[$('[data-lens][aria-checked=true]', bar)?.dataset.lens];
   const list = $('.rows');
   const rows = $$('.row', list);
   let n = 0;
   for (const r of rows) {
     const m = +r.dataset.min;
-    r.hidden = m < lo || m >= hi || (hide.unfinished && !r.classList.contains('done')) || (hide.read && r.classList.contains('is-read'));
+    r.hidden = m < lo || m >= hi || !!out?.(r);
     n += !r.hidden;
   }
   $('.left').textContent = n < rows.length ? `${n} of ${rows.length}` : '';
   for (const g of $$('.group', list)) g.hidden = !$('.row:not([hidden])', g);
+  for (const a of $$('.jumps a')) a.hidden = !!document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('.group')?.hidden;
   $('.empty').hidden = n > 0;
 }
 
@@ -538,3 +550,4 @@ if (wanted && !document.getElementById(wanted)) {
 }
 
 paint();
+lensNow();

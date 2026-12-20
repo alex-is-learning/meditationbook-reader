@@ -68,6 +68,15 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 - `kindOf`, `onTour`, `to` and `withStates` in `src/lib/book.js` give each bar, row and link its state. `withStates` adds only attributes to the author's links.
 - The wireframes and their builder are in `wireframes/` (git-ignored): `node wireframes/build-colour.mjs`.
 
+## Lens
+
+The home page and each volume page have the same four buttons: All, Guided tour, No drafts or stubs, Unread (`data-lens` = `all`, `tour`, `done`, `unread`). The owner asked for the same ones on both (20 Dec 2026).
+
+- On the home page a lens fades the other bars (`data-lens-now` on `.front`, CSS). On a volume page it hides the other rows (`LENS_OUT` and `filterRows()` in `src/scripts/app.js`), then each group with no row left, then the link to that group in `.jumps`.
+- The choice is one for the tab: `sessionStorage` `mfcstcm_lens_v1`. `lensNow()` puts it on the page after a load and after Back. A new tab starts with All. It is not in `localStorage`, so a reader who comes back another day does not find rows missing.
+- A volume page shows the lens buttons when it has more than 1 section, and the length buttons when it has more than 12. A page with no `.filters` block hides no row, so `/tour/` and `/starred/` do not change.
+- Keep the words of the four buttons the same on both pages. `check:pages` compares them (block `lens on a volume page`).
+
 ## Reader settings and place
 
 - The "Aa" box in the header sets Colours (Auto, Light, Dark), Size, Font and Width. The Width row is hidden on a narrow screen, where the text is as wide as the screen. The choice is in `localStorage` under `mfcstcm_look_v1`, for this device only. It is not in the sync record, and `lib/` and `api/` do not know it.
