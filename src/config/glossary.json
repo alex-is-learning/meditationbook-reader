@@ -930,6 +930,7 @@
       "term": "synchronic",
       "also": ["synchrony"],
       "cat": "philosophy",
+      "hoverNot": ["synchrony"],
       "def": "Looking at how parts fit together at a single moment in time, as a cross-section. Compare diachronic."
     },
     {
