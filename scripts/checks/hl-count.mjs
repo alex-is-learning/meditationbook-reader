@@ -67,7 +67,7 @@ popular.map.clear();
 await put({ cccccccccccc: entry(info.two, 11) });
 await reload();
 const two = counts()[info.s] ?? {};
-ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two));
+ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two) + ' want ' + info.keyTwo + ' q=' + info.two);
 
 popular.map.clear(); calls = 0;
 await put({ dddddddddddd: entry('qzx words that the book does not hold vwk', 11) });
