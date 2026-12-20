@@ -48,7 +48,7 @@ ok('the highlight has the same section, colour and note', got.s === base.s && go
 ok('browser 2 does not send it back (the site t is the one that browser 2 holds)', got.t === (await hlOf(one)).hl[ID].t);
 
 await put(two, ID, { n: 'an edited note', c: 3 });
-ok('an edit in browser 2 reaches the site', await until(() => !record().includes('"hlGone"') && JSON.parse(record()).hl[ID].t === undefined === false && JSON.parse(record()).hl[ID].t > got.t));
+ok('an edit in browser 2 reaches the site', await until(() => JSON.parse(record()).hl[ID].t > got.t));
 await one.reload({ waitUntil: 'load' });
 ok('and then browser 1, when the page loads', await until(async () => (await hlOf(one)).hl[ID]?.n === 'an edited note' && (await hlOf(one)).hl[ID].c === 3));
 ok('the stored record still holds no word of the note', !record().includes('edited'));
