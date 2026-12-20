@@ -18,7 +18,7 @@ const code = ['hl-text.js', 'hl-blocks.js'].map((f) => strip(readFileSync(`src/s
 const finder = () => {
   const ps = [...document.querySelectorAll('article.page .prose p')];
   const plain = (p) => !p.querySelector('a, mark, code, img') && p.textContent.trim().length >= 120;
-  const i = ps.findIndex((p, i) => i + 2 < ps.length && plain(p) && plain(ps[i + 1]) && plain(ps[i + 2]));
+  const i = ps.findIndex((p, i) => i + 1 < ps.length && plain(p) && plain(ps[i + 1]) && p.nextElementSibling === ps[i + 1]);
   return i;
 };
 let route = null, at = -1;
@@ -28,7 +28,7 @@ for (const d of dirs) {
   await p.close();
   if (at >= 0) { route = `/v/1/${d}/`; break; }
 }
-ok('found a section page with three plain paragraphs in a row', !!route, route ?? 'none');
+ok('found a section page with two plain paragraphs side by side', !!route, route ?? 'none');
 if (!route) await finish();
 
 const p = await open(route);
@@ -67,7 +67,7 @@ popular.map.clear();
 await put({ cccccccccccc: entry(info.two, 11) });
 await reload();
 const two = counts()[info.s] ?? {};
-ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two) + ' want ' + info.keyTwo + ' q=' + info.two);
+ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two) );
 
 popular.map.clear(); calls = 0;
 await put({ dddddddddddd: entry('qzx words that the book does not hold vwk', 11) });
