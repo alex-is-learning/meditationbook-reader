@@ -210,4 +210,29 @@ await many.evaluate(() => {
 });
 ok('two deletes bring it under 1,000: the highlights sync and the line goes', await until(() => storedHl() === 999, 20000) && await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === 'Synced.'), 20000), String(storedHl()));
 
+// A write that another request overwrote: the record lacks a highlight that the browser counts as sent. It goes again, once.
+kept.map.clear();
+const lostA = await fresh();
+await seed(lostA, 3, 'lost write test');
+await lostA.click('[data-sync-open]');
+await lostA.click('[data-sync-make]');
+const lostCode = await lostA.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+ok('three highlights reach the site', await until(() => kept.map.size === 1 && storedHl() === 3));
+await wait(1500);
+const [[lostKey, lostText]] = [...kept.map];
+const lostRecord = JSON.parse(lostText);
+const lostId = Object.keys(lostRecord.hl)[0];
+delete lostRecord.hl[lostId];
+kept.map.set(lostKey, JSON.stringify(lostRecord));
+const lostFrom = log.length;
+await lostA.reload({ waitUntil: 'load' });
+ok('after a sync the lost highlight is in the store again', await until(() => !!JSON.parse(record()).hl?.[lostId], 10000));
+await wait(1000);
+ok('it took no more than two requests, and only one of them carried it', log.slice(lostFrom).filter((r) => r.ids.length).length === 1 && log.slice(lostFrom).length <= 3, String(log.slice(lostFrom).length));
+const lostB = await fresh();
+ok('a second browser joins', await join(lostB, lostCode));
+ok('and gets all three, the lost one too', await until(async () => !!(await hlOf(lostB)).hl[lostId] && Object.keys((await hlOf(lostB)).hl).length === 3));
+const lostC = carried();
+await wait(4000);
+ok('no request carries a highlight in the 4 seconds after', carried() === lostC);
 await finish();
