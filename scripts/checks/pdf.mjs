@@ -102,6 +102,7 @@ const sliceText = (f) => {
   s('head').remove();
   return compact(s('body').text());
 };
+const whole9 = names.find((f) => f.split('-')[1] === '9');
 if (!S.alex) {
 const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
 if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
@@ -129,7 +130,6 @@ if (sliceOfTour) {
   }
 } else skipped.push('words of the guided tour (slice is missing)');
 
-const whole9 = names.find((f) => f.split('-')[1] === '9');
 if (whole9 && partFiles.length && existsSync(SLICES) && [whole9, ...partFiles].every((f) => existsSync(sliceOf(f)))) {
   const together = partFiles.map(sliceText).join('');
   const volume = sliceText(whole9);
