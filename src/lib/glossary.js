@@ -5,6 +5,7 @@ const isUpper = (f) => f === f.toUpperCase() && f !== f.toLowerCase();
 const BAD = new Set(['a', 'code', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'script', 'style', 'button']);
 const TOKEN = /<!--[\s\S]*?-->|<(?:"[^"]*"|'[^']*'|[^>"'])*>|[^<]+|</g;
 const ENTITY = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi;
+const VOID = new Set(['br', 'hr', 'img', 'wbr', 'input', 'col', 'source']);
 const ASCII_ENTITY = new Set(['amp', 'lt', 'gt', 'quot', 'apos', 'nbsp']);
 
 const forms = [];
@@ -65,10 +66,12 @@ export const glossaryMarker = () => {
   const seen = new Set();
   return (html) => {
     const bad = {};
+    let depth = 0;
     let out = '';
     for (const tok of html.match(TOKEN) ?? []) {
       if (tok[0] === '<') {
         const m = tok.match(/^<(\/?)([a-zA-Z][\w-]*)/);
+        if (m && !VOID.has(m[2].toLowerCase()) && !tok.endsWith('/>')) depth = Math.max(0, depth + (m[1] ? -1 : 1));
         if (m && BAD.has(m[2].toLowerCase())) {
           const n = m[2].toLowerCase();
           bad[n] = Math.max(0, (bad[n] ?? 0) + (m[1] ? -1 : 1));
@@ -76,7 +79,7 @@ export const glossaryMarker = () => {
         out += tok;
         continue;
       }
-      if (Object.values(bad).some((n) => n > 0)) { out += tok; continue; }
+      if (depth === 0 || Object.values(bad).some((n) => n > 0)) { out += tok; continue; }
       let last = 0;
       for (const m of matchesOf(tok)) {
         const first = !seen.has(m.f.id);
