@@ -11,6 +11,7 @@ import { longDate } from '../src/lib/book.js';
 
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const PDF_DIR = 'public/pdf';
+const ALEX_DIR = join(PDF_DIR, 'alex');
 const SLICE_DIR = 'src/generated/pdf-slices';
 const FONT_DIR = 'scripts/pdf-fonts';
 const LIST = 'src/generated/pdfs.json';
@@ -116,7 +117,7 @@ const FACES = [
   ['Noto Emoji', '100 900', 'normal', 'NotoEmoji-Regular-subset.ttf'], ['Noto Music', '100 900', 'normal', 'NotoMusic-Regular-subset.ttf'],
 ];
 const fontCss = FACES.map(([f, w, s, file]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:${s};src:url(/fonts/${file})}`).join('\n');
-const covered = new Set(readdirSync(FONT_DIR).filter((f) => f.endsWith('.ttf')).flatMap((f) => [...codePointsOf(join(FONT_DIR, f))]));
+const covered = new Set(readdirSync(FONT_DIR).filter((f) => f.endsWith('.ttf') && !f.startsWith('EBGaramond')).flatMap((f) => [...codePointsOf(join(FONT_DIR, f))]));
 const IGNORED = /[\p{White_Space}\p{Cc}\p{Cf}\u00ad\u034f\ufe00-\ufe0f]/u;
 
 const OUR_CSS = `
@@ -133,6 +134,15 @@ h1, h2, h3, h4 { break-after: avoid; }
 .pdf-front .notice { margin-top: 2em; padding: .8em 1em; border: 1.5pt solid #121212; font-size: .9em; }
 .pdf-front .notice a { font-weight: bold; text-decoration: underline; }
 `;
+
+// The second layout, for the owner's reMarkable 2: 157.8 by 210.4 mm, margins 65 pt at the sides and 30 pt at the top and bottom, body text 10 pt.
+const ALEX_CSS = `
+@font-face{font-family:'EB Garamond';font-weight:400 800;font-style:normal;src:url(/fonts/EBGaramond-VF.ttf)}
+@font-face{font-family:'EB Garamond';font-weight:400 800;font-style:italic;src:url(/fonts/EBGaramond-Italic-VF.ttf)}
+html { font-family: 'EB Garamond', 'Tinos', 'Noto Serif JP', 'Noto Emoji', 'Noto Music', serif; }
+body { font-size: 10pt; }
+`;
+const ALEX_PAGE = { width: '157.8mm', height: '210.4mm', margin: { top: '10.6mm', bottom: '10.6mm', left: '22.9mm', right: '22.9mm' } };
 
 // ---------- Build the ten files ----------
 
@@ -224,7 +234,7 @@ ${p.html}
 `;
 
 mkdirSync(SLICE_DIR, { recursive: true });
-mkdirSync(PDF_DIR, { recursive: true });
+mkdirSync(ALEX_DIR, { recursive: true });
 for (const p of everyPart) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
 
 // ---------- Characters with no glyph ----------
@@ -268,16 +278,24 @@ try {
     const t = Date.now();
     await page.goto(`http://127.0.0.1:${server.address().port}/${p.file.replace(/\.pdf$/, '.html')}`, { waitUntil: 'load', timeout: 0 });
     await page.evaluate(() => document.fonts.ready);
-    const out = join(PDF_DIR, p.file);
-    await page.pdf({
-      path: out, format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' }, outline: true, tagged: true, timeout: 0,
+    const print = (path, layout, side) => page.pdf({
+      path, ...layout, outline: true, tagged: true, timeout: 0,
       displayHeaderFooter: true, headerTemplate: '<span></span>',
-      footerTemplate: `<div style="width:100%;padding:0 15mm;font:8px serif;color:#555;display:flex;justify-content:space-between"><span>Meditation from Cold Start · ${p.short}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+      footerTemplate: `<div style="width:100%;padding:0 ${side};font:8px serif;color:#555;display:flex;justify-content:space-between"><span>Meditation from Cold Start · ${p.short}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
+    const out = join(PDF_DIR, p.file);
+    await print(out, { format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' } }, '15mm');
     const bytes = statSync(out).size;
     const pages = pageCount(readFileSync(out));
-    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
-    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
+    await page.addStyleTag({ content: ALEX_CSS });
+    await page.evaluate((t) => { document.title = t; }, `${p.pdfTitle}, Alex’s version`);
+    await page.evaluate(async () => { await Promise.all(["400 10pt 'EB Garamond'", "italic 400 10pt 'EB Garamond'", "700 10pt 'EB Garamond'"].map((f) => document.fonts.load(f))); await document.fonts.ready; });
+    const alexFile = `alex/${p.file.replace(/\.pdf$/, '-alex.pdf')}`;
+    const alexOut = join(PDF_DIR, alexFile);
+    await print(alexOut, ALEX_PAGE, '22.9mm');
+    const alex = { file: alexFile, pages: pageCount(readFileSync(alexOut)), bytes: statSync(alexOut).size };
+    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, alex, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
+    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, alex ${alex.pages} pages, ${(alex.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
   }
 } finally {
   await browser.close();
