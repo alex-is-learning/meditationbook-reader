@@ -93,7 +93,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .strip a, .band i, .k, .len i, :is(.end, .begin) [data-to] > span:first-child::before { background: var(--paint) linear-gradient(var(--top), var(--top)) top / 100% 3px no-repeat; }
 
 .shelf { list-style: none; border-top: 1px solid var(--ink); } .shelf.reference { margin-top: 22px; border-top-color: var(--rule); }
-.vol { position: relative; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 300px) 4.4rem 6.2rem; align-items: center; column-gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); min-height: 46px; }
+.vol { position: relative; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 300px) 4.4rem 6.2rem; align-items: center; column-gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--rule); min-height: 42px; }
 .num { font-size: 1.25rem; color: var(--mute); }
 .name { font-size: 1.2rem; line-height: 1.2; text-decoration: none; text-wrap: balance; }
 .name::after { content: ""; position: absolute; inset: 0; }
