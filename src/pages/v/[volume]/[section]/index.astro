@@ -2,8 +2,10 @@
 import Base from '../../../../layouts/Base.astro';
 import { pdfOfSection, clickName, pdfHref } from '../../../../lib/pdfs.js';
 import { book, inOrder, bySection, volumeOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
+import { glossaryMarker } from '../../../../lib/glossary.js';
 export const getStaticPaths = () => inOrder.map((s) => ({ params: { volume: String(s.volume), section: s.id }, props: { s } }));
 const { s } = Astro.props;
+const mark = glossaryMarker();
 const v = volumeOf(s.volume);
 const i = inOrder.indexOf(s);
 const [prev, next] = [inOrder[i - 1], inOrder[i + 1]];
@@ -27,12 +29,12 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>
     )}
-    {s.html.trim() && <div class="prose" data-book set:html={withStates(s.html)} />}
+    {s.html.trim() && <div class="prose" data-book set:html={mark(withStates(s.html))} />}
     {directory && <p class="filter" data-pagefind-ignore><input type="search" data-filter placeholder={`Filter ${s.subItems.length} practices`} aria-label="Filter the practices"><span role="status"></span></p>}
     {s.subItems.map((x) => (
       <section class="sub">
         <h2 data-book id={x.headingHtml.includes(` id="${x.id}"`) ? x.id : undefined} set:html={x.headingHtml.replace(` id="${x.id}"`, '')} />
-        {x.html.trim() && <div class="prose" data-book set:html={withStates(x.html)} />}
+        {x.html.trim() && <div class="prose" data-book set:html={mark(withStates(x.html))} />}
       </section>
     ))}
   </article>
