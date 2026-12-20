@@ -35,8 +35,8 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
   </article>
   <nav class="end" aria-label="After this section">
     <button class="mark big" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
-    {next && <a class="next" href={next.route} {...to(next)}><span>Next</span><b>{next.title}</b>{next.gloss && <i>{next.gloss}</i>}<span>{time(next)}</span></a>}
-    {prev && <a class="prev" href={prev.route} {...to(prev)}><span>Previous</span>{prev.title}</a>}
+    {next && <a class="next" href={next.route} {...to(next)}><span>Next<kbd>→</kbd></span><b>{next.title}</b>{next.gloss && <i>{next.gloss}</i>}<span>{time(next)}</span></a>}
+    {prev && <a class="prev" href={prev.route} {...to(prev)}><span>Previous<kbd>←</kbd></span>{prev.title}</a>}
     {s.referencedBy.length > 0 && (
       <details class="refs">
         <summary>Linked from {s.referencedBy.length} {s.referencedBy.length === 1 ? 'section' : 'sections'}</summary>

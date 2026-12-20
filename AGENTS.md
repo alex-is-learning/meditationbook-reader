@@ -7,7 +7,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 - The site's own sentences call the author "Mark", never "the author". Alex and Mark are in the same online community, and most readers know Mark. The line under the title and the rights line keep “meditationstuff”, the name on the book.
 - Never copy or edit his prose in this repo. `.upstream/` and `src/generated/` are git-ignored.
 - Never reorder, rename or summarise his sections. The only change to his page is that words his page hides are visible (see "Traps").
-- Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment, adverts or tracking.
+- Licence: non-commercial, and each page links to the original. `npm run check:notice` tests this. Do not add payment or adverts. No counter is live: the GoatCounter script is in `Base.astro` and stays off until `GOATCOUNTER` is set on the host (its site code, at build time). The owner decides.
 - The site knows a reader only by a sync code that the reader's browser makes. Do not add accounts, names or email addresses. See "Sync code".
 - The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
 - The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
@@ -57,6 +57,14 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 - The values are plain hex. Each pale value is the full colour mixed 46% into the page colour. Green and grey differ in lightness, so a reader who cannot tell red from green can still tell the groups apart. If you change a value, check it in Chrome with a colour-blind simulation (`page.emulateVisionDeficiency`).
 - `kindOf`, `onTour`, `to` and `withStates` in `src/lib/book.js` give each bar, row and link its state. `withStates` adds only attributes to the author's links.
 - The wireframes and their builder are in `wireframes/` (git-ignored): `node wireframes/build-colour.mjs`.
+
+## Reader settings and place
+
+- The "Aa" box in the header sets Colours (Auto, Light, Dark), Size, Font and Width. The choice is in `localStorage` under `mfcstcm_look_v1`, for this device only. It is not in the sync record, and `lib/` and `api/` do not know it.
+- Colours go on `<html>` as `data-theme` (only for Light and Dark). Size, font and width go on it as `data-size`, `data-font` and `data-width`, and they change `.prose` and `.page` only, so the home page keeps its one-screen layout. Sizes are factors of the prose size (`--r`), so a section keeps its place when the size changes.
+- A small inline script in the `<head>` of `Base.astro` reads the key and sets those attributes before the first paint, so a forced theme does not flash. It also sets both `theme-color` metas for a forced theme.
+- The dark colours are written twice in `site.css`: once for `:root[data-theme=dark]` and once for `prefers-color-scheme: dark` with `:root:not([data-theme=light])`. Change both together. The CSS function `light-dark()` is not used, because older iPhones lack it.
+- A section page writes the reader's place to `mfcstcm_place_v1` as `{ id, at, time }`, where `at` is the scroll position as a fraction from 0 to 1. This device only. The home page "Continue reading" link takes the last section opened, or the next unread one if that is ticked, or the next unread after the newest tick when there is no place. The link sets a `sessionStorage` flag, and the section page then scrolls to the fraction. It does not do this when the address has a `#` part.
 
 ## Sync code
 

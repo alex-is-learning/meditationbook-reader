@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Something wrong in the book's text?
+    url: https://meditationbook.page/
+    about: That's Mark's to fix. This site copies his text as it is.

@@ -3,6 +3,10 @@ import { CODE, merge, okId, showCode, tidyCode } from '../../lib/merge.js';
 const KEY = 'mfcstcm_read_v1';
 // The sync code of this browser, and the time of each un-tick, so that an un-tick reaches the other devices.
 const LINK = 'mfcstcm_sync_v1';
+// Where the reader is, and how the reader likes the text. Both are for this device only and are not part of the sync record.
+const PLACE = 'mfcstcm_place_v1';
+const LOOK = 'mfcstcm_look_v1';
+const RESUME = 'mfcstcm_resume';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -50,6 +54,7 @@ function paint() {
   }
   for (const el of $$('[data-count]')) countInto(el, el.dataset.count.split(' ').filter((id) => state[id]).length);
   filterRows();
+  resume();
 }
 function countInto(el, n) {
   el.dataset.plain ??= el.textContent;
@@ -62,7 +67,7 @@ document.addEventListener('click', (e) => {
   const mark = e.target.closest('[data-mark]');
   if (mark) toggle(mark.dataset.mark);
 });
-addEventListener('storage', (e) => { if (e.key === KEY) paint(); if (e.key === LINK) showSync(); });
+addEventListener('storage', (e) => { if (e.key === KEY) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
 document.addEventListener('mouseover', (e) => {
   const a = e.target.closest?.('.strip a');
@@ -70,6 +75,49 @@ document.addEventListener('mouseover', (e) => {
   if (a) for (const el of $$(`.strip a[data-id="${CSS.escape(a.dataset.id)}"]`)) el.classList.add('on');
 });
 addEventListener('pageshow', (e) => { if (e.persisted) paint(); });
+
+// ---------- place: where to continue ----------
+
+const place = () => {
+  try { const v = JSON.parse(localStorage.getItem(PLACE)); return v && typeof v.id === 'string' ? v : null; } catch { return null; }
+};
+function resume() {
+  const el = $('[data-resume]');
+  if (!el) return;
+  const secs = $$('.strip a[data-id]:not([data-part])'), state = load();
+  const at = (id) => secs.findIndex((a) => a.dataset.id === id);
+  let i = at(place()?.id);
+  if (i < 0) {
+    const newest = Object.entries(state).filter(([id]) => at(id) >= 0).sort((a, b) => (b[1]?.readAt ?? '').localeCompare(a[1]?.readAt ?? ''))[0];
+    i = newest ? at(newest[0]) : -1;
+  }
+  const j = i < 0 ? -1 : state[secs[i].dataset.id] ? secs.findIndex((a, k) => k > i && !state[a.dataset.id]) : i;
+  el.hidden = j < 0;
+  if (j < 0) return;
+  const a = secs[j], card = JSON.parse(a.dataset.card);
+  el.href = a.href;
+  $('b', el).textContent = card.title;
+  $$('span', el)[1].textContent = card.meta;
+  el.dataset.to = ['draft', 'filler'].find((c) => a.classList.contains(c)) ?? 'done';
+  el.toggleAttribute('data-tour', a.hasAttribute('data-tour'));
+}
+$('[data-resume]')?.addEventListener('click', () => { try { sessionStorage.setItem(RESUME, '1'); } catch {} });
+
+const here = $('[data-mark]')?.dataset.mark;
+if (here) {
+  const stored = place();
+  const frac = () => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0; };
+  const put = (at) => { try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {} };
+  let arrived = false;
+  try { arrived = sessionStorage.getItem(RESUME) === '1'; sessionStorage.removeItem(RESUME); } catch {}
+  put(stored?.id === here ? stored.at : 0);
+  if (arrived && stored?.id === here && stored.at > 0 && !location.hash) {
+    document.fonts.ready.then(() => scrollTo(0, stored.at * (document.documentElement.scrollHeight - innerHeight)));
+  }
+  let wait = null;
+  addEventListener('scroll', () => { wait ??= setTimeout(() => { wait = null; put(frac()); }, 400); }, { passive: true });
+  addEventListener('pagehide', () => put(frac()));
+}
 
 // ---------- radio groups, lens, filters ----------
 
@@ -202,11 +250,34 @@ addEventListener('scroll', () => { if (!card.hidden) hideCard(); }, { passive: t
 
 const search = $('#search');
 const progress = $('#progress');
+const look = $('#look');
 for (const b of $$('[data-open]')) b.addEventListener('click', () => open(b.dataset.open));
 for (const d of [search, progress]) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+look.addEventListener('click', (e) => {
+  const r = look.getBoundingClientRect();
+  if (e.target === look && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) look.close();
+});
+
+const LOOKS = { theme: 'auto', size: 'm', font: 'serif', width: 'medium' };
+const looks = () => {
+  try { const v = JSON.parse(localStorage.getItem(LOOK)); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+};
+const saveLook = (e) => {
+  if (e.type === 'keydown' && !e.key.startsWith('Arrow')) return;
+  if (!e.target.closest('[role=radio]')) return;
+  const v = Object.fromEntries($$('.look-row', look).map((r) => [r.dataset.look, $('[aria-checked=true]', r).dataset.v]));
+  try { localStorage.setItem(LOOK, JSON.stringify(v)); } catch {}
+  mfLook(v);
+};
+look.addEventListener('click', saveLook);
+look.addEventListener('keydown', saveLook);
 function open(name) {
   hideCard();
-  if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; showSync(link().code ? lastSyncState : ''); progress.showModal(); }
+  if (name === 'look') {
+    const now = { ...LOOKS, ...looks() };
+    for (const row of $$('.look-row', look)) choose($(`[data-v="${now[row.dataset.look]}"]`, row) ?? $('[role=radio]', row));
+    look.showModal();
+  } else if (name === 'search') { search.showModal(); $('input', search).select(); engine(); titleList(); } else { $('[data-said]').textContent = ''; showSync(link().code ? lastSyncState : ''); progress.showModal(); }
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') hideCard();
@@ -215,6 +286,11 @@ document.addEventListener('keydown', (e) => {
     if ($('dialog[open]')) return;
     e.preventDefault();
     open('search');
+  }
+  const step = { ArrowRight: '.end .next', ArrowLeft: '.end .prev' }[e.key];
+  if (step && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented && !$('dialog[open]') && !e.target.closest?.('[role=radiogroup]')) {
+    const go = $(step);
+    if (go) location.href = go.href;
   }
 });
 

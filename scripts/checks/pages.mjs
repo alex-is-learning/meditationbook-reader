@@ -201,7 +201,8 @@ ok('a link to a page has a card: title, line, its own address, and a picture of 
   && [homeTags, volTags].every((t) => t['og:description'] && t['og:image'] === 'https://meditationbookdotpage.beauty/card.png' && t['twitter:card'] === 'summary_large_image')
   && picture.readUInt32BE(16) === 1200 && picture.readUInt32BE(20) === 630, `${picture.readUInt32BE(16)} x ${picture.readUInt32BE(20)}, ${Math.round(picture.length / 1024)} KB`);
 const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
-ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === 'https://x.com/alexanderlarge_,https://github.com/alex-is-learning/meditationbook-reader' && !(await credit(vol)).length && !(await credit(aux)).length);
+const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
+ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://x.com/alexanderlarge_,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
@@ -280,6 +281,162 @@ for (const [from, to] of [['/#95', '/v/4/preliminary-auxiliary-practices/'], ['/
   ok(`old address ${from} reaches its section`, new URL(p.url()).pathname === to);
   await p.close();
 }
+
+// ---------- reader settings: colours, size, font, width ----------
+const RGB = { light: 'rgb(255, 255, 248)', dark: 'rgb(22, 22, 19)' };
+const fresh = () => browser.createBrowserContext();
+const pick = async (p, row, v) => { await p.click(`[data-look=${row}] [data-v=${v}]`); };
+const openLook = async (p) => { await (await front(p)).click('[data-open=look]'); await p.waitForSelector('#look[open]'); };
+const bgOf = (p) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+const metas = (p) => p.$$eval('meta[name=theme-color]', (m) => m.map((x) => x.content).join());
+
+const lk = await fresh();
+const atBody = (p) => p.evaluateOnNewDocument(() => { new MutationObserver((_, o) => { if (document.body) { window.atBody = document.documentElement.dataset.theme ?? ''; o.disconnect(); } }).observe(document, { childList: true, subtree: true }); });
+const dev = await open(null, { context: lk });
+await atBody(dev);
+await dev.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+await dev.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
+ok('with no choice, Auto shows the light colours on a light device', await bgOf(dev) === RGB.light && await dev.evaluate(() => !document.documentElement.dataset.theme));
+await openLook(dev);
+await pick(dev, 'theme', 'dark');
+ok('Dark sets the dark colours and the page colour scheme, and both theme-colour metas', await bgOf(dev) === RGB.dark && await dev.evaluate(() => document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.documentElement).colorScheme === 'dark') && await metas(dev) === '#161613,#161613', await metas(dev));
+await dev.keyboard.press('Escape');
+await dev.reload({ waitUntil: 'load' });
+ok('a forced theme survives a reload, and is set before the body is drawn', await bgOf(dev) === RGB.dark && await dev.evaluate(() => JSON.parse(localStorage.mfcstcm_look_v1).theme === 'dark') && await dev.evaluate(() => window.atBody === 'dark'), await dev.evaluate(() => window.atBody));
+await dev.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+await openLook(dev);
+await pick(dev, 'theme', 'light');
+ok('Light overrides a dark device', await bgOf(dev) === RGB.light && await metas(dev) === '#fffff8,#fffff8');
+await pick(dev, 'theme', 'auto');
+ok('Auto follows the dark device again, and the metas go back to one for each scheme', await bgOf(dev) === RGB.dark && await dev.evaluate(() => !document.documentElement.dataset.theme) && await metas(dev) === '#fffff8,#161613', await metas(dev));
+await dev.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+ok('Auto follows the device when it changes to light', await bgOf(dev) === RGB.light);
+await dev.keyboard.press('Escape');
+ok('the box closes with Escape, and with a click outside it', !(await dev.$('#look[open]')) && await (async () => { await openLook(dev); await dev.mouse.click(300, 600); return !(await dev.$('#look[open]')); })());
+const radio = async (p) => { await openLook(p); await p.focus('[data-look=size] [aria-checked=true]'); await p.keyboard.press('ArrowRight'); const r = await p.evaluate(() => document.querySelector('[data-look=size] [aria-checked=true]').dataset.v); await p.keyboard.press('Escape'); return r; };
+ok('arrow keys move through a row of the box and save the choice', await radio(dev) === 'l' && await dev.evaluate(() => JSON.parse(localStorage.mfcstcm_look_v1).size === 'l'));
+
+const reading = (p) => p.evaluate(() => { const pr = document.querySelector('.prose'); const g = (e) => getComputedStyle(e); return { size: Math.round(parseFloat(g(pr).fontSize) * 100) / 100, sans: /Helvetica|apple-system/i.test(g(document.querySelector('.page')).fontFamily), width: Math.round(document.querySelector('.page').getBoundingClientRect().width), end: Math.round(document.querySelector('.end').getBoundingClientRect().width) }; });
+const homeLook = (p) => p.evaluate(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)].join('x'); }; const g = (s) => getComputedStyle(document.querySelector(s)); return [g('body').fontSize, g('body').fontFamily, g('.name').fontSize, g('h1').fontSize, g('.begin li').fontSize, r('.front'), r('.strip'), r('.bar')].join('|'); });
+const pageSet = await fresh();
+const rd = await open('/v/4/p3/', { context: pageSet });
+const hm = await open('/', { context: pageSet });
+const [r0, h0] = [await reading(rd), await homeLook(hm)];
+ok('Medium, 18 px, Serif is the reading text as it was', r0.size === 18.08 && !r0.sans && r0.width === 720, JSON.stringify(r0));
+await openLook(rd);
+const sizes = {};
+for (const v of ['s', 'm', 'l', 'xl']) { await pick(rd, 'size', v); sizes[v] = (await reading(rd)).size; }
+ok('Size S, M, L and XL set the reading text to 16, 18, 20 and 23 px', Math.round(sizes.s) === 16 && Math.round(sizes.m) === 18 && Math.round(sizes.l) === 20 && Math.round(sizes.xl) === 23, JSON.stringify(sizes));
+await pick(rd, 'font', 'sans');
+await pick(rd, 'width', 'wide');
+const r1 = await reading(rd);
+ok('Sans and Wide change the font and the width of the reading text', r1.sans && r1.width > r0.width + 150 && r1.end === r1.width, JSON.stringify(r1));
+await pick(rd, 'width', 'narrow');
+ok('Narrow makes the column narrower', (await reading(rd)).width < r0.width - 80);
+await rd.keyboard.press('Escape');
+const st = await open('/start/', { context: pageSet });
+ok('the quick start guide takes the same size, font and width', await st.evaluate(() => Math.round(parseFloat(getComputedStyle(document.querySelector('.prose')).fontSize)) === 23 && /Helvetica|apple-system/i.test(getComputedStyle(document.querySelector('.page')).fontFamily)));
+await hm.reload({ waitUntil: 'load' });
+ok('the home page keeps its size, font, width and layout', await homeLook(hm) === h0, await homeLook(hm));
+await openLook(hm);
+await pick(hm, 'theme', 'dark');
+const hv = await hm.evaluate(() => document.querySelector('.vol:last-child') && Math.round(Math.max(...[...document.querySelectorAll('.vol')].map((x) => x.getBoundingClientRect().bottom))));
+ok('the home page changes colour and still shows nine volumes at 1409 x 749', await bgOf(hm) === RGB.dark && hv <= 749, `${hv}`);
+await hm.keyboard.press('Escape');
+const nar = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: pageSet });
+await openLook(nar);
+ok('the Width row is hidden on a phone, and the box fits the screen', await nar.evaluate(() => { const r = document.querySelector('#look').getBoundingClientRect(); return getComputedStyle(document.querySelector('[data-look=width]')).display === 'none' && r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }));
+ok('the header buttons, with Aa, fit a section page at 390 px', await nar.evaluate(() => [...document.querySelectorAll('.tools button')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth)));
+
+// ---------- Continue reading ----------
+const resumeOf = (p) => p.evaluate(() => { const r = document.querySelector('[data-resume]'); const b = r.getBoundingClientRect(); return { hidden: r.hidden, href: r.hidden ? '' : new URL(r.href).pathname, title: r.querySelector('b').textContent, meta: r.querySelector('span:last-child').textContent, top: Math.round(b.top), bottom: Math.round(b.bottom) }; });
+const seed = async (p, { ticks = {}, place } = {}) => {
+  await p.evaluate((t, pl) => { localStorage.setItem('mfcstcm_read_v1', JSON.stringify(t)); if (pl) localStorage.setItem('mfcstcm_place_v1', JSON.stringify(pl)); else localStorage.removeItem('mfcstcm_place_v1'); }, Object.fromEntries(Object.entries(ticks).map(([id, readAt]) => [id, { readAt }])), place);
+  await p.reload({ waitUntil: 'load' });
+};
+const cx = await fresh();
+const hc = await open('/', { context: cx });
+const secs = await hc.$$eval('.strip a[data-id]:not([data-part])', (a) => a.map((x) => ({ id: x.dataset.id, href: new URL(x.href).pathname, title: JSON.parse(x.dataset.card).title, meta: JSON.parse(x.dataset.card).meta })));
+const [s10, s11, s12, s20, s21, s22] = [10, 11, 12, 20, 21, 22].map((i) => secs[i]);
+ok('Continue reading shows nothing with no place and no ticks', (await resumeOf(hc)).hidden);
+await seed(hc, { ticks: { [s10.id]: '2026-12-02T10:00:00Z', [s11.id]: '2026-12-01T10:00:00Z' } });
+const byTick = await resumeOf(hc);
+ok('with ticks and no place, it is the next unread section after the newest tick', byTick.href === s12.href && byTick.title === s12.title && byTick.meta === s12.meta, `${byTick.href} wants ${s12.href}`);
+await seed(hc, { place: { id: s20.id, at: 0.4, time: '2026-12-03T10:00:00Z' }, ticks: { [s10.id]: '2026-12-02T10:00:00Z' } });
+const byPlace = await resumeOf(hc);
+ok('the place is the last section that the reader opened, when it is not ticked', byPlace.href === s20.href && byPlace.title === s20.title && byPlace.meta === s20.meta, byPlace.href);
+await seed(hc, { place: { id: s20.id, at: 0.4, time: '2026-12-03T10:00:00Z' }, ticks: { [s20.id]: '2026-12-03T11:00:00Z', [s21.id]: '2026-12-01T10:00:00Z' } });
+ok('when that section is ticked, it is the next unread section after it', (await resumeOf(hc)).href === s22.href, (await resumeOf(hc)).href);
+await seed(hc, { place: { id: 'no-such-section', at: 0.4, time: '2026-12-03T10:00:00Z' }, ticks: { [s10.id]: '2026-12-02T10:00:00Z' } });
+ok('a place that is not on the page falls back to the tick rule', (await resumeOf(hc)).href === s11.href);
+const colours = await hc.evaluate((id) => { const bar = document.querySelector(`.strip a[data-id="${id}"]`); const r = document.querySelector('[data-resume]'); return { bar: getComputedStyle(bar).backgroundColor, link: getComputedStyle(r.querySelector('span'), '::before').backgroundColor, to: r.dataset.to }; }, s11.id);
+ok('the link carries the colour of the state of its section', colours.bar === colours.link && !!colours.to, JSON.stringify(colours));
+await seed(hc, { place: { id: s20.id, at: 0.4, time: '2026-12-03T10:00:00Z' } });
+const wideR = await resumeOf(hc);
+ok('Continue reading is in view at 1409 x 749 with no scroll, and the nine volumes still are', !wideR.hidden && wideR.top >= 0 && wideR.bottom <= 749 && await hc.$$eval('.vol', (v) => Math.max(...v.map((x) => x.getBoundingClientRect().bottom)) <= 749), `${wideR.top}-${wideR.bottom}`);
+const hp = await open('/', { w: 390, h: 844, touch: true, context: cx });
+const narrowR = await resumeOf(hp);
+ok('Continue reading is in view at 390 x 844 with no scroll or sideways scroll', !narrowR.hidden && narrowR.top >= 0 && narrowR.bottom <= 844 && await hp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${narrowR.top}-${narrowR.bottom}`);
+await hp.close();
+
+const away = await open('/v/4/p3/', { context: cx });
+await seed(away, {});
+const fraction = (p) => p.evaluate(() => Math.round(scrollY / (document.documentElement.scrollHeight - innerHeight) * 100) / 100);
+await away.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.5));
+await wait(700);
+const stored = await away.evaluate(() => JSON.parse(localStorage.mfcstcm_place_v1));
+ok('a section page stores its place as a fraction of the scroll, and the time', stored.id === 'p3' && Math.abs(stored.at - 0.5) < 0.02 && !Number.isNaN(Date.parse(stored.time)), JSON.stringify(stored));
+await away.goto(`${base}/`, { waitUntil: 'load' });
+await Promise.all([away.waitForNavigation(), away.click('[data-resume]')]);
+await away.waitForFunction(() => scrollY > 100, { timeout: 3000 }).catch(() => {});
+await wait(300);
+ok('Continue reading opens the section at the stored place', away.url().endsWith('/v/4/p3/') && Math.abs(await fraction(away) - 0.5) < 0.03, `${await fraction(away)}`);
+await away.evaluate(() => { localStorage.mfcstcm_look_v1 = JSON.stringify({ size: 'xl', font: 'sans', width: 'narrow' }); });
+await away.goto(`${base}/`, { waitUntil: 'load' });
+await Promise.all([away.waitForNavigation(), away.click('[data-resume]')]);
+await away.waitForFunction(() => scrollY > 100, { timeout: 3000 }).catch(() => {});
+await wait(300);
+ok('the place survives a change of text size', Math.abs(await fraction(away) - 0.5) < 0.03, `${await fraction(away)}`);
+await away.evaluate(() => localStorage.removeItem('mfcstcm_look_v1'));
+await away.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
+await wait(500);
+ok('a plain visit to the section does not jump to the place', await away.evaluate(() => scrollY) < 5);
+await away.evaluate(() => sessionStorage.setItem('mfcstcm_resume', '1'));
+await away.goto(`${base}/v/4/p3/#nowhere`, { waitUntil: 'load' });
+await wait(500);
+ok('an address with a # part keeps its own place', await away.evaluate(() => scrollY) < 5);
+
+// ---------- arrow keys: next and previous ----------
+const keys = await open('/v/4/p3/', { context: await fresh() });
+const nextTo = await keys.$eval('.end .next', (a) => new URL(a.href).pathname);
+const prevTo = await keys.$eval('.end .prev', (a) => new URL(a.href).pathname);
+const stays = async (p, press) => { const url = p.url(); await press(); await wait(400); return p.url() === url; };
+ok('Next and Previous show the keys that work, and a phone does not show them', await keys.$eval('.next kbd', (k) => k.textContent) === '→' && await keys.$eval('.prev kbd', (k) => k.textContent) === '←' && await keys.$eval('.next kbd', (k) => getComputedStyle(k).display !== 'none'));
+ok('a Shift or Alt arrow does nothing', await stays(keys, async () => { await keys.keyboard.down('Shift'); await keys.keyboard.press('ArrowRight'); await keys.keyboard.up('Shift'); await keys.keyboard.down('Alt'); await keys.keyboard.press('ArrowLeft'); await keys.keyboard.up('Alt'); }));
+await openLook(keys);
+ok('an arrow does nothing while the Aa box is open, even with the focus on the page behind', await stays(keys, async () => { await keys.keyboard.press('ArrowRight'); await keys.keyboard.press('ArrowLeft'); }));
+await keys.keyboard.press('Escape');
+await keys.keyboard.press('/');
+await keys.waitForSelector('#search[open]');
+ok('an arrow does nothing while search is open or the reader types in it', await stays(keys, async () => { await keys.keyboard.type('ab'); await keys.keyboard.press('ArrowLeft'); await keys.keyboard.press('ArrowRight'); }));
+await keys.keyboard.press('Escape');
+await Promise.all([keys.waitForNavigation(), keys.keyboard.press('ArrowRight')]);
+ok('Right Arrow goes to Next', new URL(keys.url()).pathname === nextTo, keys.url().replace(base, ''));
+await Promise.all([keys.waitForNavigation(), keys.keyboard.press('ArrowLeft')]);
+ok('Left Arrow goes to Previous', new URL(keys.url()).pathname === '/v/4/p3/' && prevTo !== '/v/4/p3/', keys.url().replace(base, ''));
+const filt = await open('/v/9/appendix-2-preliminary-auxiliary-practices-full/', { context: await fresh() });
+await filt.focus('[data-filter]');
+ok('an arrow does nothing while the reader types in the filter box', await stays(filt, async () => { await filt.keyboard.type('br'); await filt.keyboard.press('ArrowRight'); await filt.keyboard.press('ArrowLeft'); }));
+const touchKeys = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
+ok('a phone hides the key hints', await touchKeys.$eval('.next kbd', (k) => getComputedStyle(k).display === 'none'));
+
+// ---------- the Suggest link, the owner's name, the counter ----------
+const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
+const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/>Suggest something</.test(h)).map(([f]) => f);
+ok('every page has the Suggest something link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
+const named = htmls.filter(([, h]) => /Alex Large|alexanderlarge_/.test(h)).map(([f]) => f);
+ok("the owner's name is on the home page only", named.join() === 'index.html', named.slice(0, 3).join(', '));
+ok('the built pages hold no counter script', !htmls.some(([, h]) => /goatcounter|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
 
 ok('no script errors', !errors.length, errors.slice(0, 5).join(' | '));
 await browser.close();
