@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/hl-list.css';
+import { inOrder, volumeOf } from '../lib/book.js';
+const name = 'Meditation from Cold Start to Complete Mastery';
+const sections = inOrder.map((s) => [s.id, s.title, s.route, s.volume, volumeOf(s.volume)?.title ?? '']);
+---
+<Base title="Highlights" crumbs={[{ href: '/highlights/', title: 'Highlights' }]}>
+  <div class="list hl-page" data-hl-page data-book-name={name}>
+    <h1>Highlights</h1>
+    <p class="none-yet" data-hl-none hidden></p>
+    <div class="hl-controls" data-hl-controls hidden>
+      <div class="lens" role="radiogroup" aria-label="Colour">
+        <button type="button" role="radio" aria-checked="true" data-c="0">All</button>
+        <button type="button" role="radio" aria-checked="false" data-c="1" aria-label="Blue"><i class="hl-dot" data-c="1"></i></button>
+        <button type="button" role="radio" aria-checked="false" data-c="2" aria-label="Violet"><i class="hl-dot" data-c="2"></i></button>
+        <button type="button" role="radio" aria-checked="false" data-c="3" aria-label="Pink"><i class="hl-dot" data-c="3"></i></button>
+      </div>
+      <button type="button" data-hl-random>Random <kbd>r</kbd></button>
+      <button type="button" data-hl-copy>Copy as Markdown</button>
+      <button type="button" data-hl-save>Save as a file</button>
+      <span role="status" data-hl-said></span>
+    </div>
+    <ol class="hl-groups" data-hl-list></ol>
+    <script type="application/json" data-hl-sections set:html={JSON.stringify(sections)}></script>
+  </div>
+  <script>import '../scripts/hl-list.js';</script>
+</Base>

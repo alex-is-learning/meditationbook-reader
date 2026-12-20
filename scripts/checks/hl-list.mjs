@@ -1,0 +1,209 @@
+// The list page of highlights, /highlights/, and the header link to it. Chrome check: node scripts/checks/hl-list.mjs
+// The words of the highlights are read from two built section pages, so that they are real. No sentence of the book is in this file.
+import { chrome } from './chrome.mjs';
+
+const { base, browser, open, ok, wait, finish } = await chrome();
+const HL = 'mfcstcm_hl_v1', STAR = 'mfcstcm_star_v1';
+const fresh = () => browser.createBrowserContext();
+const store = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"hl":{},"gone":{}}'), HL);
+const put = (p, v) => p.evaluate((k, v) => localStorage.setItem(k, JSON.stringify(v)), HL, v);
+const seedOnce = (p, v) => p.evaluateOnNewDocument((k, v) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, HL, v);
+const on = (p) => p.$$eval('[data-hl-item]', (a) => a.filter((x) => x.classList.contains('is-on')).map((x) => x.dataset.hlItem));
+const shown = (p) => p.$$eval('[data-hl-item]', (a) => a.filter((x) => x.getClientRects().length).map((x) => x.dataset.hlItem));
+const press = async (p, k) => { await p.keyboard.press(k); await wait(60); };
+
+// Two paragraphs from each of two section pages, as the page's own text, each with a run of white space as one space.
+const words = async (path, nth) => {
+  const p = await open(path, { context: await fresh() });
+  const out = await p.evaluate((n) => [...document.querySelectorAll('article.page [data-book] :is(p, li)')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 120).slice(n, n + 2).map((t) => t.slice(0, 100).replace(/\s\S*$/, '')), nth);
+  await p.close();
+  return out;
+};
+const [a1, a2] = await words('/v/4/p3/', 0);
+const [b1] = await words('/v/4/p4/', 0);
+ok('two section pages gave three real quotes', !!a1 && !!a2 && !!b1, [a1, a2, b1].map((q) => q?.length).join());
+
+const ID = { a1: 'aaaaaaaaaaa2', a2: 'aaaaaaaaaaa3', b1: 'aaaaaaaaaaa4', f: 'aaaaaaaaaaa5', o: 'aaaaaaaaaaa6' };
+const T = '2026-12-01T10:00:00.000Z';
+const entry = (s, q, o, c, n = '') => ({ s, q, p: '', x: '', o, c, n, at: T, t: T });
+const seed = () => ({
+  hl: {
+    [ID.o]: entry('nosuchsection', 'orphan words that no section holds', 0, 2),
+    [ID.b1]: entry('p4', b1, 400, 2),
+    [ID.f]: entry('p4', 'a run of words that are not anywhere in the book at all', 10, 1),
+    [ID.a2]: entry('p3', a2, 900, 3, 'A note that I wrote'),
+    [ID.a1]: entry('p3', a1, 50, 1),
+  },
+  gone: {},
+});
+
+// ---------- an empty list ----------
+const blank = await open('/highlights/', { context: await fresh() });
+const none = await blank.evaluate(() => ({ line: document.querySelector('[data-hl-none]').textContent, shown: !document.querySelector('[data-hl-none]').hidden, items: document.querySelectorAll('[data-hl-item]').length, controls: !document.querySelector('[data-hl-controls]').hidden }));
+ok('with no highlight the page shows one line, no item and no controls', none.shown && none.line.length > 10 && none.items === 0 && !none.controls, JSON.stringify(none));
+ok('with no highlight the header has no highlights link', await blank.$eval('[data-hls]', (a) => getComputedStyle(a).display === 'none'));
+await blank.close();
+
+// ---------- the list ----------
+const ctx = await fresh();
+const p = await open(null, { context: ctx });
+await seedOnce(p, seed());
+await p.evaluateOnNewDocument(() => {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } }, configurable: true });
+  HTMLAnchorElement.prototype.click = function () { if (this.download) fetch(this.href).then((r) => r.text()).then((t) => { window.saved = { name: this.download, text: t }; }); };
+  addEventListener('keydown', (e) => { window.lastKey = { key: e.key, prevented: e.defaultPrevented }; });
+});
+await p.goto(`${base}/highlights/`, { waitUntil: 'load' });
+await wait(1500);
+const sections = await p.$eval('[data-hl-sections]', (s) => JSON.parse(s.textContent));
+const at = (id) => sections.findIndex((s) => s[0] === id);
+ok('the sections row has [id, title, route, volume, volume title] for each section in book order', sections.length > 200 && sections.every((s) => s.length === 5 && /^\/v\/\d+\/[^/]+\/$/.test(s[2])) && at('p3') >= 0 && at('p4') > at('p3'), `${sections.length} rows`);
+const groups = await p.$$eval('.hl-group', (g) => g.map((x) => ({ head: x.querySelector('h2').textContent, href: x.querySelector('h2 a')?.getAttribute('href') ?? null, ids: [...x.querySelectorAll('[data-hl-item]')].map((i) => i.dataset.hlItem) })));
+ok('the groups are in book order with the items in the order of o, and a section that is not in the book goes last', JSON.stringify(groups.map((g) => g.ids)) === JSON.stringify([[ID.a1, ID.a2], [ID.f, ID.b1], [ID.o]]), JSON.stringify(groups.map((g) => g.ids)));
+ok('a group heading is a link to its section', groups[0].href === sections[at('p3')][2] && groups[1].href === sections[at('p4')][2] && groups[2].href === null, JSON.stringify(groups.map((g) => g.href)));
+const tags = await p.$$eval('[data-hl-item]', (a) => Object.fromEntries(a.map((x) => [x.dataset.hlItem, !x.querySelector('[data-hl-tag]').hidden])));
+ok('only the highlight with words that are not in the book has the tag "Text changed"', tags[ID.f] && !tags[ID.a1] && !tags[ID.a2] && !tags[ID.b1] && !tags[ID.o], JSON.stringify(tags));
+ok('the fake one keeps its words', await p.$eval(`[data-hl-item="${ID.f}"] blockquote`, (b) => b.textContent.startsWith('a run of words')));
+const looks = await p.$eval(`[data-hl-item="${ID.a2}"]`, (li) => ({ note: li.querySelector('.hl-note')?.textContent, bar: getComputedStyle(li.querySelector('blockquote')).borderLeftWidth, colours: li.querySelectorAll('.hl-c').length, pressed: [...li.querySelectorAll('.hl-c')].map((b) => b.getAttribute('aria-pressed')).join(), acts: [...li.querySelectorAll('.hl-tools [data-act]')].map((x) => x.textContent), open: li.querySelector('[data-act=open]').getAttribute('href') }));
+ok('an item has its words with a bar, its note, three colours with the right one pressed, Edit note, Open in the book and Delete', looks.note === 'A note that I wrote' && looks.bar === '6px' && looks.colours === 3 && looks.pressed === 'false,false,true' && looks.acts.join() === 'Edit note,Open in the book,Delete' && looks.open === `/v/4/p3/#hl=${ID.a2}`, JSON.stringify(looks));
+ok('the highlight of a missing section has no Open link', await p.$eval(`[data-hl-item="${ID.o}"]`, (li) => !li.querySelector('[data-act=open]')));
+
+// ---------- keys ----------
+await press(p, 'j');
+ok('j goes to the first item: it has is-on and the focus', (await on(p)).join() === ID.a1 && await p.evaluate((id) => document.activeElement.dataset.hlItem === id, ID.a1));
+await press(p, 'ArrowDown');
+ok('ArrowDown goes to the next item and does not scroll the page by itself (the key is stopped)', (await on(p)).join() === ID.a2 && await p.evaluate(() => window.lastKey.prevented));
+await press(p, 'ArrowRight'); await press(p, 'ArrowRight');
+ok('ArrowRight goes on, in book order, into the next group', (await on(p)).join() === ID.b1, (await on(p)).join());
+await press(p, 'ArrowUp');
+ok('ArrowUp goes back, and the key is stopped', (await on(p)).join() === ID.f && await p.evaluate(() => window.lastKey.prevented));
+await press(p, 'k'); await press(p, 'ArrowLeft');
+ok('k and ArrowLeft go back and stop at the first item', (await on(p)).join() === ID.a1);
+const centre = await p.$eval(`[data-hl-item="${ID.a1}"]`, (li) => { const r = li.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2); });
+ok('the item that the keys are on is scrolled to the middle of the screen', centre < 120, `${Math.round(centre)} px from the middle`);
+await Promise.all([p.waitForNavigation(), press(p, 'Enter')]);
+ok('Enter opens the item in the book at its address', new URL(p.url()).pathname === '/v/4/p3/' && new URL(p.url()).hash === `#hl=${ID.a1}`, p.url());
+await p.goBack({ waitUntil: 'load' });
+await wait(300);
+await p.keyboard.press('j');
+const seen = new Set();
+let same = 0, prev = (await on(p))[0];
+for (let i = 0; i < 12; i++) { await press(p, 'r'); const now = (await on(p))[0]; if (now === prev) same++; seen.add(now); prev = now; }
+ok('r is Random: it moves each time, never stays on the same item, and reaches more than two items', same === 0 && seen.size > 2, `${seen.size} items, ${same} repeats`);
+await p.click('[data-hl-random]');
+ok('the Random button moves too', (await on(p)).length === 1 && (await on(p))[0] !== prev);
+await p.evaluate(() => document.activeElement.blur());
+
+// ---------- the colour filter ----------
+const radio = (c) => `[role=radiogroup] [data-c="${c}"][role=radio]`;
+await p.click(radio(3));
+ok('the filter for colour 3 shows that colour only, and hides a group with no item left', (await shown(p)).join() === ID.a2 && await p.$$eval('.hl-group', (g) => g.filter((x) => x.getClientRects().length).length) === 1);
+await press(p, 'j'); await press(p, 'j');
+ok('the keys stay on the visible item', (await on(p)).join() === ID.a2);
+await p.click(radio(2));
+await press(p, 'j');
+const first2 = (await on(p))[0];
+await press(p, 'j');
+ok('with colour 2 the keys skip the hidden items', first2 === ID.b1 && (await on(p))[0] === ID.o, `${first2} ${(await on(p))[0]}`);
+await p.click(radio(1));
+ok('colour 1 shows the two items of colour 1', (await shown(p)).join() === `${ID.a1},${ID.f}`);
+await p.click(radio(0));
+ok('All shows everything again, and the radio is checked', (await shown(p)).length === 5 && await p.$eval(radio(0), (b) => b.getAttribute('aria-checked') === 'true'));
+
+// ---------- export ----------
+const wantMd = (ids) => ids.map((id) => seed().hl[id].q);
+await p.click(radio(0));
+await p.click('[data-hl-copy]');
+const all = await p.evaluate(() => window.copied);
+const origin = new URL(base).origin;
+ok('Copy as Markdown: a title, a heading for the volume and the section, each quote with ">", the note and the address', all.startsWith('# Highlights: Meditation from Cold Start to Complete Mastery\n')
+  && all.includes(`## ${sections[at('p3')][3]}. ${sections[at('p3')][4]}`) && all.includes(`### ${sections[at('p3')][1]}`) && wantMd(Object.keys(ID).map((k) => ID[k])).every((q) => all.includes(`> ${q}`))
+  && all.includes('\nA note that I wrote\n') && all.includes(`${origin}/v/4/p3/`) && all.includes(`${origin}/v/4/p4/`), all.slice(0, 200));
+await p.click(radio(3));
+await p.click('[data-hl-copy]');
+const one = await p.evaluate(() => window.copied);
+ok('the export takes what is visible: with colour 3 only that quote is in it', one.includes(`> ${a2}`) && !one.includes(a1) && !one.includes(b1) && one.includes('A note that I wrote'));
+await p.click('[data-hl-save]');
+await wait(500);
+const saved = await p.evaluate(() => window.saved);
+ok('Save as a file gives meditationbook-highlights.md with the same text', saved?.name === 'meditationbook-highlights.md' && saved.text === one);
+await p.click(radio(0));
+
+// ---------- edit and delete ----------
+await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
+const typed = 'hello jkr note';
+await p.keyboard.type(typed);
+ok('keys typed in the note box do not move the list', (await on(p)).join() === ID.a1 && await p.evaluate(() => document.activeElement.value === 'hello jkr note'));
+await wait(900);
+const e1 = (await store(p)).hl[ID.a1];
+ok('the note is saved to localStorage after a pause, and the change is newer', e1.n === typed && e1.t > T && e1.q === a1 && e1.c === 1, JSON.stringify(e1).slice(0, 120));
+await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
+await wait(200);
+ok('Done puts the note back as text', await p.$eval(`[data-hl-item="${ID.a1}"]`, (li) => !li.querySelector('textarea') && li.querySelector('.hl-note').textContent === 'hello jkr note' && li.querySelector('[data-act=edit]').textContent === 'Edit note'));
+await wait(500);
+await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
+await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control');
+await p.keyboard.press('Backspace');
+await p.evaluate(() => document.activeElement.blur());
+await wait(300);
+const e2 = (await store(p)).hl[ID.a1];
+ok('an emptied note is saved when the box loses the focus (no wait), and the note line is gone', e2.n === '' && await p.$eval(`[data-hl-item="${ID.a1}"]`, (li) => !li.querySelector('.hl-note') && !li.querySelector('textarea')));
+await p.click(`[data-hl-item="${ID.f}"] [data-pick="3"]`);
+const e3 = (await store(p)).hl[ID.f];
+ok('a colour button changes the colour in the store and on the item', e3.c === 3 && await p.$eval(`[data-hl-item="${ID.f}"]`, (li) => li.dataset.c === '3' && li.querySelector('[data-pick="3"]').getAttribute('aria-pressed') === 'true' && li.querySelector('[data-pick="1"]').getAttribute('aria-pressed') === 'false'));
+await p.click(`[data-hl-item="${ID.b1}"] [data-act=del]`);
+const after = await store(p);
+ok('Delete removes the highlight from the page and the store, and notes the delete', !after.hl[ID.b1] && !!after.gone[ID.b1] && !(await shown(p)).includes(ID.b1) && Object.keys(after.hl).length === 4);
+
+// ---------- a change from another tab ----------
+const other = await ctx.newPage();
+await other.goto(`${base}/`, { waitUntil: 'load' });
+await other.evaluate((k, id) => { const v = JSON.parse(localStorage.getItem(k)); delete v.hl[id]; localStorage.setItem(k, JSON.stringify(v)); }, HL, ID.a2);
+await wait(400);
+ok('a change made in another tab repaints the list', !(await shown(p)).includes(ID.a2) && (await shown(p)).length === 3, (await shown(p)).join());
+await other.close();
+await p.close();
+
+// ---------- the header link ----------
+const withBoth = async (path, w, h = 749, touch = false) => {
+  const q = await open(null, { w, h, touch, context: await fresh() });
+  await seedOnce(q, seed());
+  await q.evaluateOnNewDocument((k, time) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ star: { p3: time }, unstar: {} })); new MutationObserver((_, o) => { if (document.body) { window.hlAtBody = document.documentElement.hasAttribute('data-highlighted'); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); }, STAR, T);
+  await q.goto(`${base}${path}`, { waitUntil: 'load' });
+  return q;
+};
+for (const w of [1409, 1180, 1100, 1061]) {
+  const q = await withBoth('/', w);
+  const g = await q.evaluate(() => {
+    const t = document.querySelector('.tools').getBoundingClientRect();
+    const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1'));
+    const link = document.querySelector('[data-hls]'), stars = document.querySelector('[data-stars]');
+    return { hl: getComputedStyle(link).display !== 'none', text: link.textContent.trim(), stars: getComputedStyle(stars).display !== 'none', free: [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top), toolsInside: t.right <= innerWidth, early: window.hlAtBody };
+  });
+  ok(`with a highlight and a star, the home page shows both links and the tools do not cover the title at ${w} px`, g.hl && g.stars && g.text === '5' && g.free && g.toolsInside && g.early, JSON.stringify(g));
+  if (w === 1409) {
+    const vols = await q.$$eval('.vol', (v) => ({ n: v.length, bottom: Math.round(Math.max(...v.map((x) => x.getBoundingClientRect().bottom))) }));
+    ok('nine volumes are still visible at 1409 x 749 with both links', vols.n >= 9 && vols.bottom <= 749, JSON.stringify(vols));
+    ok('the link goes to /highlights/', await q.$eval('[data-hls]', (a) => new URL(a.href).pathname === '/highlights/'));
+  }
+  await q.close();
+}
+const onlyHl = await open(null, { context: await fresh() });
+await seedOnce(onlyHl, seed());
+await onlyHl.goto(`${base}/`, { waitUntil: 'load' });
+ok('with a highlight and no star the title is clear of the tools too', await onlyHl.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); return [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top) && getComputedStyle(document.querySelector('[data-stars]')).display === 'none'; }));
+await onlyHl.evaluate((k) => localStorage.setItem(k, '{"hl":{},"gone":{}}'), HL);
+await onlyHl.reload({ waitUntil: 'load' });
+ok('when the last highlight is gone the link is hidden', await onlyHl.$eval('[data-hls]', (a) => getComputedStyle(a).display === 'none'));
+await onlyHl.close();
+
+// ---------- a narrow screen ----------
+for (const path of ['/highlights/', '/', '/v/4/p3/']) {
+  const q = await withBoth(path, 390, 844, true);
+  await wait(path === '/highlights/' ? 800 : 100);
+  const g = await q.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, tools: [...document.querySelectorAll('.tools button, .tools a')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth) }));
+  ok(`no sideways scroll at 390 px on ${path} with highlights`, g.over <= 0 && g.tools, JSON.stringify(g));
+  await q.close();
+}
+
+await finish();
