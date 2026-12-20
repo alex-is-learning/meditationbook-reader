@@ -21,23 +21,14 @@ if (!existsSync(PDF)) {
   process.exit(1);
 }
 const files = readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort();
-if (files.length !== 10) faults.push(`${files.length} PDF files, need 10`);
-ran.push('ten files');
+// A part of volume 9 is named meditationbook-9-NN-<slug>.pdf, with NN two digits. The ten others have one number.
+const isPart = (f) => /^meditationbook-9-\d\d-/.test(f);
+const tenFiles = files.filter((f) => !isPart(f));
+const partFiles = files.filter(isPart);
+if (tenFiles.length !== 10) faults.push(`${tenFiles.length} PDF files for the front matter and the volumes, need 10`);
 
 // pdftotext joins a word that a line break split at a hyphen and drops the hyphen, so hyphens are left out on both sides of the PDF comparison.
 const compact = (s, hyphens = true) => s.normalize('NFKC').replace(/[\s\u200b\ufe0f\u00ad]+/g, '').replace(hyphens ? /$^/ : /[-‐]/g, '');
-const bytes = new Map(files.map((f) => [f, readFileSync(join(PDF, f))]));
-
-for (const [f, buf] of bytes) {
-  if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
-  const text = buf.toString('latin1');
-  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
-  if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
-  if (!/\/Type\s*\/Outlines\b/.test(text)) faults.push(`${f}: no outline`);
-  const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
-  if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
-}
-ran.push('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
 
 // His page, read the way a browser reads it, with the hidden words made visible by this check's own rule.
 const raw = readFileSync(join(UP, 'index.html'), 'utf8');
@@ -47,17 +38,37 @@ const shown = raw.slice(0, cut) + raw.slice(cut).replace(/<(\/?)([a-zA-Z][\w-]*)
 const $ = cheerio.load(shown);
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 const expected = compact($('body').text());
+const appendixIds = new Set($('[id]').toArray().map((e) => e.attribs.id).filter((id) => /^appendix-\d+-/.test(id)));
+if (partFiles.length !== appendixIds.size) faults.push(`${partFiles.length} appendix PDFs, but his page has ${appendixIds.size} appendix headings`);
+else if (partFiles.length !== 14) faults.push(`${partFiles.length} appendix PDFs, need 14`);
+partFiles.forEach((f, i) => { if (Number(f.split('-')[2]) !== i + 1) faults.push(`${f}: part numbers must run 1, 2, 3 in order`); });
+ran.push(`ten files, and ${partFiles.length} appendix files (his page has ${appendixIds.size} appendix headings)`);
 
-const names = readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
-const sliceFiles = existsSync(SLICES) ? names.map((f) => join(SLICES, f.replace(/\.pdf$/, '.html'))) : [];
+const sliceOf = (f) => join(SLICES, f.replace(/\.pdf$/, '.html'));
+const hasHeadings = (f) => (existsSync(sliceOf(f)) ? cheerio.load(readFileSync(sliceOf(f), 'utf8'))('body h1, body h2, body h3, body h4, body h5, body h6').length > 0 : true);
+const bytes = new Map(files.map((f) => [f, readFileSync(join(PDF, f))]));
+
+for (const [f, buf] of bytes) {
+  if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
+  const text = buf.toString('latin1');
+  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
+  if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
+  if (!/\/Type\s*\/Outlines\b/.test(text) && (!isPart(f) || hasHeadings(f))) faults.push(`${f}: no outline`);
+  const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
+  if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
+}
+ran.push('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
+
+const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
+const sliceText = (f) => {
+  const s = cheerio.load(readFileSync(sliceOf(f), 'utf8'));
+  s('.pdf-front').remove();
+  s('head').remove();
+  return compact(s('body').text());
+};
+const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
 if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
-  let all = '';
-  for (const sf of sliceFiles) {
-    const s = cheerio.load(readFileSync(sf, 'utf8'));
-    s('.pdf-front').remove();
-    s('head').remove();
-    all += compact(s('body').text());
-  }
+  const all = names.map(sliceText).join('');
   if (all !== expected) {
     let i = 0;
     while (all[i] === expected[i]) i++;
@@ -66,9 +77,21 @@ if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
   ran.push(`words of the ten slices equal the words of his page (${expected.length} characters without spaces)`);
 } else skipped.push('words of the slices (src/generated/pdf-slices is missing)');
 
+const whole9 = names.find((f) => f.split('-')[1] === '9');
+if (whole9 && partFiles.length && existsSync(SLICES) && [whole9, ...partFiles].every((f) => existsSync(sliceOf(f)))) {
+  const together = partFiles.map(sliceText).join('');
+  const volume = sliceText(whole9);
+  if (together !== volume) {
+    let i = 0;
+    while (together[i] === volume[i]) i++;
+    faults.push(`the appendix slices, in order, do not hold the same words as the volume 9 slice, first difference at character ${i}: parts “${together.slice(i, i + 50)}” volume “${volume.slice(i, i + 50)}”`);
+  }
+  ran.push(`words of the ${partFiles.length} appendix slices, in order, equal the words of the volume 9 slice (${volume.length} characters without spaces)`);
+} else skipped.push('words of the appendix slices against the volume 9 slice (slices or files are missing)');
+
 if (pdftotext) {
-  let all = '';
-  for (const f of names) {
+  const restOf = new Map();
+  for (const f of [...names, ...partFiles]) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(PDF, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
@@ -77,9 +100,10 @@ if (pdftotext) {
     const text = run(pdftotext, ['-y', '0', '-H', '790', '-W', '595', join(PDF, f), '-']);
     const afterNotice = text.slice(text.search(/collaborators\.\s/) );
     const rest = afterNotice.slice(afterNotice.indexOf('collaborators.') + 'collaborators.'.length);
-    all += compact(rest, false);
+    restOf.set(f, compact(rest, false));
   }
-  ran.push('notice and link text on page 1 of each PDF (pdftotext), link to the original in each file');
+  const all = names.map((f) => restOf.get(f)).join('');
+  ran.push(`notice, link text on page 1 and link to the original in each of the ${names.length + partFiles.length} PDFs (pdftotext)`);
   // The numbers of an ordered list are drawn by the browser and show up in the PDF text.
   const $n = cheerio.load(shown);
   $n('body script, body noscript, body #darkmode, body .paypal-button').remove();
@@ -97,10 +121,20 @@ if (pdftotext) {
   // An older pdftotext drops one glyph beside an overline. A lost font or a cut page loses thousands of characters, so 20 is the limit.
   if (miscount > 20) faults.push(`the PDF text and his page count these characters differently: ${named}`);
   ran.push(`the text of the ten PDFs (pdftotext, footers cropped) has the same characters as his page plus list numbers: ${miscount} of ${expectedPdf.length} characters counted differently, limit 20${miscount ? ` (${named})` : ''}`);
+
+  if (whole9 && partFiles.length) {
+    const partsAll = partFiles.map((f) => restOf.get(f)).join('');
+    const g = tally(partsAll), w = tally(restOf.get(whole9));
+    const diff = [...new Set([...g.keys(), ...w.keys()])].filter((c) => g.get(c) !== w.get(c));
+    const mis = diff.reduce((n, c) => n + Math.abs((g.get(c) ?? 0) - (w.get(c) ?? 0)), 0);
+    const nm = diff.slice(0, 10).map((c) => `U+${c.codePointAt(0).toString(16)} (parts ${g.get(c) ?? 0}, volume ${w.get(c) ?? 0})`).join(', ');
+    if (mis > 20) faults.push(`the text of the appendix PDFs and of the volume 9 PDF count these characters differently: ${nm}`);
+    ran.push(`the text of the ${partFiles.length} appendix PDFs together has the same characters as the volume 9 PDF after the covers: ${mis} of ${restOf.get(whole9).length} characters counted differently, limit 20${mis ? ` (${nm})` : ''}`);
+  }
 } else skipped.push('notice on page 1 and PDF text against his page (pdftotext is not installed)');
 
 if (pdfinfo) {
-  for (const f of names) {
+  for (const f of [...names, ...partFiles]) {
     const out = run(pdfinfo, [join(PDF, f)]);
     const pages = Number(out.match(/^Pages:\s+(\d+)/m)?.[1] ?? 0);
     if (pages < 1) faults.push(`${f}: pdfinfo shows ${pages} pages`);
@@ -110,9 +144,13 @@ if (pdfinfo) {
 } else skipped.push('pdfinfo (not installed)');
 
 const list = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : null;
-if (!list || list.length !== 10) faults.push('src/generated/pdfs.json does not list ten files');
+if (!list || list.length !== 10 + partFiles.length || list.filter((e) => !e.part).length !== 10) faults.push(`src/generated/pdfs.json does not list ten files and ${partFiles.length} parts`);
 else for (const e of list) if (!bytes.has(e.file) || bytes.get(e.file).length !== e.bytes) faults.push(`pdfs.json: ${e.file} does not match the file`);
-ran.push('pdfs.json matches the files');
+if (list) {
+  const ps = list.filter((e) => e.part).sort((a, b) => a.part - b.part);
+  if (ps.some((e, i) => e.part !== i + 1 || e.of !== partFiles.length || e.volume !== 9 || !e.section)) faults.push('pdfs.json: the parts are not numbered 1 to N with of, volume 9 and section');
+}
+ran.push('pdfs.json matches the files, and its parts are numbered');
 
 console.log(`check:pdf proofs that ran:\n  - ${ran.join('\n  - ')}`);
 if (skipped.length) console.log(`check:pdf proofs that did not run:\n  - ${skipped.join('\n  - ')}`);

@@ -1,5 +1,6 @@
 ---
 import Base from '../../../../layouts/Base.astro';
+import { pdfOfSection, clickName, pdfHref } from '../../../../lib/pdfs.js';
 import { book, inOrder, bySection, volumeOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
 export const getStaticPaths = () => inOrder.map((s) => ({ params: { volume: String(s.volume), section: s.id }, props: { s } }));
 const { s } = Astro.props;
@@ -11,6 +12,7 @@ const crumbs = [{ href: `/v/${v.number}/`, title: `${v.number || ''} ${v.title}`
 if (parent) crumbs.push({ href: parent.route, title: parent.title });
 const directory = s.subItems.length > 100;
 const kind = kindOf(s);
+const pdf = pdfOfSection(s.id);
 const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
 ---
 <Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs}>
@@ -19,7 +21,7 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
-      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>
+      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}
     </p>
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>

@@ -34,7 +34,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface |
 | `npm run check:older` | compiles an older version of the book too |
 | `npm run check:altered` | changes a copy of the book (new files, moved volumes, code in the text) and makes sure that no word is lost and no code gets in |
-| `npm run check:pdf` | the ten PDFs against his own built `index.html`: files, outline, no PayPal or tag manager, notice on page 1, same words. Part of `npm run check`. It says which proofs ran (`pdftotext` and `pdfinfo` may be missing on a runner) |
+| `npm run check:pdf` | the ten PDFs and the appendix parts against his own built `index.html`: files, outline, no PayPal or tag manager, notice on page 1, same words. Part of `npm run check`. It says which proofs ran (`pdftotext` and `pdfinfo` may be missing on a runner) |
 | `npm run pdf` | only the PDF step. `SKIP_PDF=1` skips it in a build, and the pages then show no PDF link |
 | `npm run check:sync` | the sync endpoint with a store in memory: input that the page never sends, and two devices at one moment. Run after each change in `lib/` |
 | `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
@@ -99,17 +99,20 @@ The repo is public, so GitHub stops the daily schedule after 60 days with no com
 
 ## PDFs
 
-Ten files for a reader on a tablet: the front matter and each volume, at `/pdf/` (`public/pdf/`, list in `src/generated/pdfs.json`, both git-ignored). Never commit one.
+Ten files for a reader on a tablet: the front matter and each volume, at `/pdf/` (`public/pdf/`, list in `src/generated/pdfs.json`, both git-ignored). Volume 9 is also cut into one file for each appendix (14 now), because its whole file is long for an e-ink tablet. Never commit one.
 
 - `scripts/make-pdfs.mjs` cuts the top-level nodes of his built `index.html` into ten ranges, each volume from the node that holds its `anchorId` in `src/config/volumes.json` (volume 9: the first id that starts with `appendix-`). An empty `p` with only `span` ids just before a heading goes with that heading. A missing anchor fails the build. Each range becomes a standalone page with his own `<style>`, then Chrome prints it (A4, outline, tagged, footer with the page number).
 - His `@media print` rules sit inside `.paypal-button { }` because of a missing brace, so browsers ignore them. Our small style block sets light colours, no fixed widgets and a full-width body. Script, noscript, the dark-mode button and the PayPal form are removed, which removes the tag manager.
 - Words that his page hides are shown, with the rule in `scripts/lib/tags.mjs` that the compiler uses too. The rule runs only on the page from his first `h1`, because the notes above it hold his real markup.
+- The appendix parts are the top-level sections of volume 9 in `src/generated/book.json`. The script finds each one by its heading id in his page. A start that it cannot find, or one that is out of order, fails the build. It also asserts that the parts, in order, are exactly the nodes of volume 9. Nodes before the first appendix heading, if there are any, go in part 1.
+- A part is named `meditationbook-9-NN-<slug of the appendix title>.pdf`, with its title `<book name>, volume 9, part N: <appendix title>`. Its cover line is `Volume 9 of 9, part N of 14`. In `pdfs.json` a part has `part`, `of` and `section` (the section id). `pdfOf(9)` still gives the whole volume. `partsOf(9)` and `pdfOfSection(id)` in `src/lib/pdfs.js` give the parts. A part's counter name is `pdf-9-N`.
+- `/pdf/` shows the parts as indented rows under volume 9. The page of an appendix section links to its part in the first line. With `SKIP_PDF=1` there are no PDFs, no part rows and no links.
 - A link to an id in the same file stays. A link to an id in another file goes to `https://meditationbook.page/#id`.
 - Every PDF starts with the title, the volume line and the site's own notice, with a link to the original and the version. Write no other new sentence there.
 - Chrome: `CHROME`, then Chrome on this Mac, then `/usr/bin/google-chrome` (GitHub runner, `--no-sandbox` when `CI` is set). On Vercel the build machine has no Chrome, so `@sparticuz/chromium` (a dev dependency) unpacks its own, and it finds its libraries by itself when `VERCEL` is set. Its Chromium is the headless shell. The outline and the tags are in its PDFs.
 - Fonts: `scripts/pdf-fonts/` holds Tinos (the metric twin of Times, SIL Open Font Licence) and small subsets of Noto Serif JP, Noto Emoji and Noto Music, each with its licence. His page sets no font, so a reader sees Times, and the build machines have few fonts. The build prints `WARNING: no glyph …` for a character that no bundled font has, and does not fail. To add one, subset the full font with `pyftsubset` (fonttools) with that code point added, and replace the file.
 - The PDF title comes from the HTML `<title>`. File names are `meditationbook-<number>-<slug of his title>.pdf`.
-- Traps: `page.pdf` needs `document.fonts.ready` first. A page tree in Skia PDFs has nodes of 8 pages, so the page count is the largest `/Count`. `pdftotext` drops a hyphen at a line end and reads glyphs with an overline in another order, so `check:pdf` counts characters and proves the order on the slices (`src/generated/pdf-slices/`). Bullets are not text, but the numbers of an ordered list are.
+- Traps: `page.pdf` needs `document.fonts.ready` first. A page tree in Skia PDFs has nodes of 8 pages, so the page count is the largest `/Count`. `pdftotext` drops a hyphen at a line end and reads glyphs with an overline in another order, so `check:pdf` counts characters and proves the order on the slices (`src/generated/pdf-slices/`). It also proves that the appendix parts hold the same words as the whole volume 9 file, and counts the appendix headings in his page itself. Bullets are not text, but the numbers of an ordered list are.
 
 ## Traps
 

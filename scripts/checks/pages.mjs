@@ -210,8 +210,26 @@ const clearOfTitle = async (w) => {
   await p.close();
   return free;
 };
-const shown = (p) => p.$eval('.tools [data-pdfs]', (a) => a.getAttribute('href') === '/pdf/' && getComputedStyle(a).display !== 'none');
-ok('the header has a PDFs link on the home page and on a volume page, and the tools do not cover the title at 1409, 1180, 1100 and 1061 px', await shown(home) && await shown(vol) && (await Promise.all([1409, 1180, 1100, 1061].map(clearOfTitle))).every(Boolean));
+const pdfShown = (p) => p.$eval('.tools [data-pdfs]', (a) => a.getAttribute('href') === '/pdf/' && getComputedStyle(a).display !== 'none');
+ok('the header has a PDFs link on the home page and on a volume page, and the tools do not cover the title at 1409, 1180, 1100 and 1061 px', await pdfShown(home) && await pdfShown(vol) && (await Promise.all([1409, 1180, 1100, 1061].map(clearOfTitle))).every(Boolean));
+
+// ---------- the PDFs of the appendixes ----------
+const pdfList = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : [];
+const partList = pdfList.filter((e) => e.part);
+const pdfPage = await open('/pdf/', { context: ctx });
+const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), click: r.querySelector('a').dataset.goatcounterClick })));
+const at9 = rows.findIndex((r) => !r.part && /^\/pdf\/meditationbook-9-/.test(r.href));
+const under9 = rows.slice(at9 + 1, at9 + 1 + partList.length);
+ok('the /pdf/ page lists the parts of volume 9 under its row, each with its own file and counter name', partList.length === 14 && at9 >= 0 && under9.length === 14 && under9.every((r, i) => r.part && r.href === `/pdf/${partList[i].file}` && r.click === `pdf-9-${i + 1}`) && rows[at9].click === 'pdf-9' && rows.filter((r) => r.part).length === 14, `${rows.length} rows, ${under9.length} parts under volume 9`);
+await pdfPage.close();
+const sample = partList[1];
+const sectionPage = await open(`/v/9/${sample?.section}/`, { context: ctx });
+const sectionLink = await sectionPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
+ok('an appendix section page has a link to its own PDF in the first line', !!sample && sectionLink?.href === `/pdf/${sample.file}` && sectionLink.text === `PDF, ${sample.pages} pages` && sectionLink.click === 'pdf-9-2', JSON.stringify(sectionLink));
+await sectionPage.close();
+const otherSection = await open('/v/4/p3/', { context: ctx });
+ok('a section page outside volume 9 has no PDF link', !(await otherSection.$('.lede a[download]')));
+await otherSection.close();
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
