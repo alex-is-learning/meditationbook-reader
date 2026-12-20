@@ -27,6 +27,6 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 .pm-hud button { font: 12px/1 var(--sans); color: var(--mute); background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 3px 6px; cursor: pointer; }
 .pm-hud button:hover { color: var(--ink); }
 /* The running title: its bottom edge is a fixed distance above the text, so a title of two lines grows up. The script sets left and width. */
-.pm-head { position: absolute; top: 0; z-index: 3; height: calc(var(--pm-top) - 22px); display: flex; align-items: flex-end; pointer-events: none; font: 13px/1.4 var(--sans); color: var(--mute); }
+.pm-head { position: absolute; top: 0; z-index: 3; height: calc(var(--pm-top) - 22px); display: flex; align-items: flex-end; pointer-events: none; font: 14px/1.4 var(--sans); color: var(--mute); }
 .pm-head[hidden] { display: none; }
 .pm-head span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
