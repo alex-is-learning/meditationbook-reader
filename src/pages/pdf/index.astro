@@ -1,10 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { pdfs, partsOf, clickName, pdfHref, megabytes } from '../../lib/pdfs.js';
+import { pdfs, partsOf, clickName, pdfHref, megabytes, zip } from '../../lib/pdfs.js';
 ---
 <Base title="PDFs" crumbs={[{ href: '/pdf/', title: 'PDFs' }]}>
   <div class="pdfs">
-    <h1>PDFs</h1>
+    <div class="head">
+      <h1>PDFs</h1>
+      {zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all (zip, {megabytes(zip.bytes)} MB)</a>}
+    </div>
     <table>
       <thead><tr><th>File</th><th>Pages</th><th>MB</th></tr></thead>
       <tbody>
@@ -31,6 +34,9 @@ import { pdfs, partsOf, clickName, pdfHref, megabytes } from '../../lib/pdfs.js'
 
 <style>
   .pdfs { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 1rem; }
+  .all { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); text-decoration: none; color: inherit; white-space: nowrap; }
+  .all:hover { border-color: var(--mute); }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: .45rem .5rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
   tr.part td:first-child { padding-left: 1.5rem; }
