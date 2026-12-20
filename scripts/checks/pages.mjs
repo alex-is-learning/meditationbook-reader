@@ -817,7 +817,8 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
   const noCard = async (p) => { await wait(600); return p.$eval('#card', (c) => c.hidden); };
 
   if (route) {
-    const hx = await fresh();
+    const mouse = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: [...(process.env.CI ? ['--no-sandbox'] : []), '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'] });
+    const hx = await mouse.createBrowserContext();
     const g = await open(route, { context: hx });
     await front(g);
     const have = await g.evaluate((first, later) => ({ first: document.querySelectorAll(first).length, later: document.querySelectorAll(later).length, inLink: document.querySelectorAll('a .gl, .gl a, h1 .gl, h2 .gl, h3 .gl, h4 .gl, code .gl, pre .gl').length, tabindex: document.querySelectorAll('.gl[tabindex]').length }), first, later);
@@ -895,6 +896,7 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
     await g.reload({ waitUntil: 'load' });
     ok('a look choice stored before this switch existed means On', (await line(g, first)).style === 'dotted' && await g.evaluate(() => document.documentElement.dataset.theme === 'light' && !document.documentElement.dataset.gloss));
     await g.close();
+    await mouse.close();
 
     const t = await open(route, { touch: true, context: await fresh() });
     const tv = await t.evaluate((first) => ({ line: getComputedStyle(document.querySelector(first)).textDecorationLine, row: getComputedStyle(document.querySelector('.look-row[data-look=gloss]')).display }), first);
