@@ -153,7 +153,8 @@ if (pdftotext) {
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(S.dir, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
-    if (!first.replace(/\s+/g, ' ').includes('Please consider donating to Mark: patreon.com/meditationstuff or PayPal.')) faults.push(`${f}: the donation line is not on page 1`);
+    // A narrow page can break the line at any space or after the slash, so the spaces are left out.
+    if (!first.replace(/\s+/g, '').includes('PleaseconsiderdonatingtoMark:patreon.com/meditationstufforPayPal.')) faults.push(`${f}: the donation line is not on page 1`);
     if (f === TOUR && !/Guided tour: Mark.s own picks, in his order/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the cover line is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
