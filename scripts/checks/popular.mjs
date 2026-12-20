@@ -58,7 +58,7 @@ const listed = (await call(null, 'GET')).body.top;
 ok('GET does not show a section or key that is not in the map', JSON.stringify(listed) === JSON.stringify([['sec-a', 'abcdef12', 3], ['sec-b', 'key111', 2]]), JSON.stringify(listed));
 ok('GET alone does not rewrite the file', 'sec-old' in stored());
 await call({ s: 'sec-b', k: ['key222'] });
-ok('the next POST removes them from the file, and keeps the real counts', JSON.stringify(stored()) === JSON.stringify({ 'sec-a': { abcdef12: 3 }, 'sec-b': { key111: 2, key222: 1 } }), JSON.stringify(stored()));
+ok('a POST keeps the rows that its list does not have (another build of the site can have another list), and adds its count', JSON.stringify(stored()) === JSON.stringify({ 'sec-a': { abcdef12: 3, gone0001: 9 }, 'sec-old': { oldkey1: 9 }, 'sec-b': { key111: 2, key222: 1 } }), JSON.stringify(stored()));
 
 // GET
 const big = {};

@@ -4,7 +4,7 @@ import { blobStore } from '../lib/store.js';
 // The list of real keys comes from the site's own file, once for each running copy of the function. A failed load is tried again at the next request.
 let keys = null;
 async function valid(request) {
-  keys ??= fetch(new URL('/hl-keys.json', request.url)).then(async (r) => {
+  keys ??= fetch(new URL('/hl-keys.json', request.url), { signal: AbortSignal.timeout(3000) }).then(async (r) => {
     if (!r.ok) throw new Error('hl-keys.json');
     return new Map(Object.entries(await r.json()).map(([s, list]) => [s, new Set(list)]));
   }).catch(() => { keys = null; return null; });
