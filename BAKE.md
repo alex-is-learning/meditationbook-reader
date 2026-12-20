@@ -241,3 +241,4 @@ Run 10 (20 Dec 2026): glossary hover cards. The owner asked for the definition o
 - Run 10. Clean-up: the three worker worktrees and branches (also on GitHub) and their server folders are removed. The lead's worktree, the branch `glossary-hover` and one server folder stay until the feature is live.
 - Run 10. The owner read the six words on the preview and said "ship" (20 Dec 2026). `main` did not move after the last check run, so the branch goes to `main` with this commit as a fast-forward, with no new check run.
 - Run 9, after the run. The owner read a section in the mode and said that from the second chunk on he did not know what he read. The mode now keeps a small copy of the title above the text (`914a42b`). Box, full walk: 296 pages, every rule passes, with three new lines for the running title. Live after about 90 seconds.
+- Run 9, after the run. GitHub check run 50626782737 at `914a42b`: RESULT: success.
