@@ -1,4 +1,4 @@
-/* The same three colours as hl-page.css. The lead keeps one copy when the lanes join. */
+/* The page of the reader's own highlights, /highlights/. The colour variables are in hl-page.css. */
 
 .hl-page { max-width: 760px; }
 .hl-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 16px 0 6px; font: 13px/1.4 var(--sans); }
@@ -30,3 +30,11 @@
 .hl-c[aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); border-color: transparent !important; }
 @media (pointer: coarse) { .hl-controls > button, .hl-tools button, .hl-tools a { min-height: 40px; display: inline-flex; align-items: center; } .hl-c { min-height: 22px !important; } }
 @media (max-width: 700px) { .hl-note, .hl-tools, .hl-edit, .hl-tag { margin-left: 0; } .hl-edit { width: 100%; } }
+
+.hl-popular { margin-top: 56px; }
+.hl-popular > h2 { font-size: 1.4rem; padding-bottom: 5px; border-bottom: 1px solid var(--ink); }
+.hl-how, .hl-quiet { margin: 10px 0 0; color: var(--mute); font-size: 1rem; text-wrap: pretty; }
+.hl-popular ol { list-style: none; padding: 0; }
+.hl-popular li { padding: 12px 0; border-bottom: 1px solid var(--rule); line-height: 1.45; }
+.hl-popular li a { text-decoration: none; overflow-wrap: anywhere; } .hl-popular li a:hover { color: var(--link); }
+.hl-meta { display: block; margin-top: 4px; font: 13px/1.4 var(--sans); color: var(--mute); }

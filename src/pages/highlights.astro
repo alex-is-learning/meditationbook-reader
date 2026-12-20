@@ -22,6 +22,12 @@ const sections = inOrder.map((s) => [s.id, s.title, s.route, s.volume, volumeOf(
       <span role="status" data-hl-said></span>
     </div>
     <ol class="hl-groups" data-hl-list></ol>
+    <section class="hl-popular" data-hl-popular hidden>
+      <h2>Most highlighted</h2>
+      <p class="hl-how">When one of your highlights is ten minutes old, the site adds one to a counter for that paragraph. The counter doesn’t know who you are, and it never sees your notes.</p>
+      <p class="hl-quiet" data-hl-top-none hidden></p>
+      <ol data-hl-top></ol>
+    </section>
     <script type="application/json" data-hl-sections set:html={JSON.stringify(sections)}></script>
   </div>
   <script>import '../scripts/hl-list.js';</script>
