@@ -40,6 +40,7 @@ for (const rel of listFiles(dir).filter((f) => f.endsWith('.html') && !f.startsW
     const classes = (attr(n, 'class') ?? '').split(/\s+/);
     const text = textOf(n);
     used.add(id);
+    if (n.parentNode.tagName && attr(n.parentNode, 'data-book') !== undefined && /(^|\s)prose(\s|$)/.test(attr(n.parentNode, 'class') ?? '')) fault(route, `mark "${text}" is a direct child of a prose block`);
     if (bad.length) fault(route, `mark "${text}" sits inside <${bad.join('> <')}>`);
     if (!(id in cards)) fault(route, `data-gl "${id}" is not in glossary-cards.json`);
     const t = termOf.get(id);
