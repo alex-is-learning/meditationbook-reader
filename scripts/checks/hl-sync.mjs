@@ -208,6 +208,6 @@ await many.evaluate(() => {
   localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
   document.dispatchEvent(new CustomEvent('mf:hl', { detail: { quiet: false } }));
 });
-ok('two deletes bring it under 1,000: the highlights sync and the line goes', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === 'Synced.'), 20000) && storedHl() === 999, String(storedHl()));
+ok('two deletes bring it under 1,000: the highlights sync and the line goes', await until(() => storedHl() === 999, 20000) && await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === 'Synced.'), 20000), String(storedHl()));
 
 await finish();

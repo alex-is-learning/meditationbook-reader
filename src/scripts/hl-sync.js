@@ -12,8 +12,8 @@ const real = (at) => TIME.test(at) && !Number.isNaN(Date.parse(at));
 const goodEntry = ([id, e]) => HL_ID.test(id) && e && typeof e === 'object' && typeof e.s === 'string' && typeof e.q === 'string' && e.q !== '' && TIME.test(e.t);
 
 // After the site said that it cannot take the highlights, they stay home until one changes or the page loads again.
-let blocked = false;
-document.addEventListener('mf:hl', (e) => { if (!e.detail?.quiet) blocked = false; });
+let blocked = '';
+document.addEventListener('mf:hl', (e) => { if (!e.detail?.quiet) blocked = ''; });
 
 // { id: t } of what the site holds, for the code that it belongs to.
 function sentOf(code) {
@@ -60,8 +60,8 @@ export const hlChanged = (out) => !out?.ctx || raw() !== out.ctx.was;
 // Returns { more, error }: more is true when highlights wait to be sent or to be received, and error is the text 'shape' or 'too many' when the site refused the highlights.
 export async function hlIn(code, answer, same, out) {
   const ctx = out?.ctx;
-  if (!ctx || !answer) return { more: false };
-  if (answer.hlError) { blocked = true; return { more: false, error: answer.hlError }; }
+  if (!ctx || !answer) return { more: false, error: blocked || undefined };
+  if (answer.hlError) { blocked = answer.hlError; return { more: false, error: answer.hlError }; }
   if (typeof answer.hlGone !== 'object' || !answer.hlGone) return { more: false };
   const remote = { hl: {}, gone: {} };
   const known = {};
