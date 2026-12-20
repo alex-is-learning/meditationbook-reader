@@ -76,7 +76,7 @@ function paint() {
     b.textContent = on ? '✓ Read' : 'Mark as read';
   }
   for (const el of $$('[data-read-total]')) el.textContent = Object.keys(state).length;
-  for (const vol of $$('.vol')) {
+  for (const vol of $$('.vol[data-vol]')) {
     const n = $$('.strip .is-read:not([data-part])', vol).length;
     vol.classList.toggle('begun', n > 0);
     countInto($('.count', vol), n);

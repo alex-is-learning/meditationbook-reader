@@ -18,6 +18,7 @@ const next = book.volumes[i + 1];
     <div class="head">
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
       <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a>{pdf && <> <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}</p>
+      {v.number === 1 && <p class="lede"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a></p>}
       {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={withStates(v.introHtml.html)} />}
       {glossed && <p class="lede">The grey lines after p1 to p9 are example summaries by br, one of Mark’s collaborators. For the other practices, the grey line is the practice’s own opening words.</p>}
       {list.length > 12 && (
