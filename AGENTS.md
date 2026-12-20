@@ -44,7 +44,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
-Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
+Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. On a server, use a folder that no other session or person builds in: the PDF step deletes `public/pdf/` at its start, so two builds in one folder break each other, and the checks then read a mixed result. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
 
 On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
 
