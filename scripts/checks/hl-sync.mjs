@@ -231,7 +231,7 @@ await wait(1000);
 ok('it took no more than two requests, and only one of them carried it', log.slice(lostFrom).filter((r) => r.ids.length).length === 1 && log.slice(lostFrom).length <= 3, String(log.slice(lostFrom).length));
 const lostB = await fresh();
 ok('a second browser joins', await join(lostB, lostCode));
-ok('and gets all three, the lost one too', await until(async () => !!(await hlOf(lostB)).hl[lostId] && Object.keys((await hlOf(lostB)).hl).length === 3));
+ok('and gets all three, the lost one too', await until(async () => !!(await hlOf(lostB)).hl?.[lostId] && Object.keys((await hlOf(lostB)).hl).length === 3));
 const lostC = carried();
 await wait(4000);
 ok('no request carries a highlight in the 4 seconds after', carried() === lostC);
