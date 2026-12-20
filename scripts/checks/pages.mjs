@@ -235,6 +235,17 @@ const otherSection = await open('/v/4/p3/', { context: ctx });
 ok('a section page outside volume 9 has no PDF link', !(await otherSection.$('.lede a[download]')));
 await otherSection.close();
 
+// ---------- the PDF of the guided tour ----------
+const tourEntry = pdfList.find((e) => e.tour);
+const tourRow = await open('/pdf/', { context: ctx });
+const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.querySelector('a').textContent, pages: r.children[1].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
+ok('the /pdf/ page has the guided tour as its first row, with its page count', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages === String(tourEntry.pages) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
+await tourRow.close();
+const tourPage = await open('/tour/', { context: ctx });
+const tourLink = await tourPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
+ok('the tour page has a link to its PDF in the first line', !!tourEntry && tourLink?.href === `/pdf/${tourEntry.file}` && tourLink.text === `PDF, ${tourEntry.pages} pages` && tourLink.click === 'pdf-tour', JSON.stringify(tourLink));
+await tourPage.close();
+
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
 const pressed = (p, id) => p.$eval(`[data-id="${id}"] .tick`, (t) => t.getAttribute('aria-pressed') === 'true');
