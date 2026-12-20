@@ -73,7 +73,7 @@ Run 9, Paragraph mode (2026-12-20, budget 1 hour, lead Fable 5.2, check worker a
 - [x] Para: no chunk has fewer than 25 words, unless it is the only chunk of its section, it holds a table or a picture, or it is 150 px tall or more (a list of short items) (mechanical: npm run check:para): 0 small chunks in 3,958, median 80 words
 - [x] Para: a highlight made in the mode stays, and after Esc the page is as it was before the mode (mechanical: npm run check:para): passes. The reviewer found an empty `class` attribute left on `<html>`, corrected in `b8c68d8`
 - [x] Para: the older checks pass on the same commit (mechanical: gh workflow run checks.yml, RESULT: success): run 50615378621 at `b8c68d8`, RESULT: success
-- [ ] Para: the mode is on the live site (mechanical: the live section page serves the mode's script and button)
+- [x] Para: the mode is on the live site (mechanical: the live section page serves the mode's script and button): `main` at `4af0348`. The reviewer ran Chrome against the live address at 1409 x 749: the button and `window.mfPara` are there, `p` gives `1 / 20`, `→` gives `2 / 20`, Esc leaves no class on `<html>`, Space after a mouse click goes on, a second click on one in-page link shows its chunk, and the home page and a volume page load with no error
 
 ## Decisions
 | Decision | Default taken | How to reverse |
@@ -208,3 +208,6 @@ Run 9, Paragraph mode (2026-12-20, budget 1 hour, lead Fable 5.2, check worker a
 - Run 9. The lead looked at screenshots from the box at 1409 x 749: first chunk, a middle chunk, a cut numbered list (the numbers stay), a long list item with its grey lead line, the end panel, dark colours.
 - Run 9. Fresh Sonnet review at `a0fd58e`: lines 1 to 4 pass, and no fault breaks the hard rule. Two small faults, corrected in `b8c68d8`: a second click on the same in-page link showed nothing (no `hashchange` comes), and Space after a mouse click on the button ended the mode (the button kept the focus). Its points about the check, also in `b8c68d8`: a page with no text on the normal page now fails, and the tall-chunk step proves that each line was whole inside the window. Accepted limits of the check: the walk of all pages uses `mfPara.go()` and one window size (the reviewer's own probes covered keys and three sizes on this commit's logic), and the repeat rule accepts any text of a list item.
 - Run 9. Known limits of the mode: the browser's "find in page" sees only the current chunk, and the "Aa" box is not reachable in the mode (Esc first).
+- Run 9. Live: `main` moved from `7920f99` to `4af0348` by a fast-forward push, and the site served the mode after about 75 seconds. Fresh review of the live site: line 6 passes, and both corrected faults are gone. 6 of 6 lines pass.
+- Run 9. Open after the run: a line about the mode for the About page (the owner reads it first), and the named colour themes, which the owner wants in a separate run.
+- Run 9. Clean-up: the lead's worktree and branch `paragraph-mode`, the check worker's worktree and branch, and the lead's build folder on the server are removed.
