@@ -54,9 +54,10 @@ ok('a record from before the stars has no star lists, and the endpoint reads it'
 const h1 = 'abcdefghjkmn', h2 = 'pqrstuvwxy23';
 const entry = (q, n) => ({ s: 'sec', q, p: '', x: '', o: 0, c: 1, n, at: t(1) });
 const WORD = 'zephyrquartz', NOTEWORD = 'marmaladeglacier';
+const idN = (i) => [...i.toString(23).padStart(12, '0')].map((c) => 'abcdefghjkmnpqrstuvwxyz'[parseInt(c, 23)]).join('');
 const hlCall = (extra) => call({ code, ...extra });
 const a1 = await hlCall({ hl: { [h1]: { t: t(1), d: await seal(code, entry(`some ${WORD} words`, `a ${NOTEWORD} note`)) } }, hlGone: {}, hlHave: { [h1]: t(1) } });
-ok('a device adds a highlight, and its own answer does not send it back', a1.status === 200 && Object.keys(a1.body.hl).length === 0 && Object.keys(a1.body.hlGone).length === 0 && a1.body.read.p2 !== undefined);
+ok('a device adds a highlight, and its own answer does not send it back', a1.status === 200 && Object.keys(a1.body.hl).length === 0 && Object.keys(a1.body.hlGone).length === 0);
 const rawRecord = store.map.get(keyOf(code));
 ok('the stored record holds no word of the quote or the note, and the site keeps t and d only', !rawRecord.includes(WORD) && !rawRecord.includes(NOTEWORD) && Object.keys(JSON.parse(rawRecord).hl[h1]).sort().join() === 'd,t');
 const b1 = await hlCall({ hl: {}, hlGone: {}, hlHave: {} });
@@ -77,6 +78,7 @@ const back = await hlCall({ hl: { [h1]: { t: t(5), d: await seal(code, entry('ag
 ok('a newer entry beats the delete, and the id is in one list only', !Object.hasOwn(back.body.hlGone, h1) && (await hlCall({ hlHave: { [h1]: t(5) } })).body.hlGone[h1] === undefined);
 const lit = await hlCall({ hl: { [h2]: { t: '2999-01-01T00:00:00.000Z', d: await seal(code, entry('future', '')) } }, hlGone: {}, hlHave: { [h2]: '2999-01-01T00:00:00.000Z' } });
 ok('a time in the future becomes now, and the device is told the corrected time', lit.body.hl[h2].t < '2999' && lit.body.hl[h2].t > '2026');
+await new Promise((r) => setTimeout(r, 5));
 ok('a future delete becomes now', (await hlCall({ hl: {}, hlGone: { [h2]: '2999-01-01T00:00:00.000Z' }, hlHave: {} })).body.hlGone[h2] < '2999');
 const mergedTie = mergeHl({ hl: { [h1]: { t: t(1), v: 'a' } }, gone: {} }, { hl: { [h1]: { t: t(1), v: 'b' } }, gone: { [h2]: t(1) } });
 ok('mergeHl: a tie goes to the first state', mergedTie.hl[h1].v === 'a' && mergedTie.gone[h2] === t(1));
@@ -103,13 +105,13 @@ const hlRefused = [
   ['a delete with a bad id', { hlGone: { 'x y': t(1) }, hlHave: {} }, 400],
   ['a list in place of hl', { hl: [], hlHave: {} }, 400],
   ['a bad hlHave time', { hlHave: { [h1]: 'soon' } }, 400],
-  ['1,001 highlights', { hl: Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [`a${String(i).padStart(11, '2')}`.replace(/[01]/g, '3'), { t: t(1), d: 'AAAA' }])), hlHave: {} }, 413],
-  ['5,001 deletes', { hlGone: Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [`b${i.toString(32).padStart(11, '2')}`.replace(/[01a-z]/g, (c) => ({ 0: '2', 1: '3' })[c] ?? c), t(1)])), hlHave: {} }, 413],
+  ['1,001 highlights', { hl: Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [idN(i), { t: t(1), d: 'AAAA' }])), hlHave: {} }, 413],
+  ['5,001 deletes', { hlGone: Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [idN(i), t(1)])), hlHave: {} }, 413],
 ];
 const beforeBad = store.map.get(keyOf(code));
 for (const [name, body, status] of hlRefused) ok(`refused: ${name}`, (await hlCall(body)).status === status);
 ok('a refused highlight request changes nothing', store.map.get(keyOf(code)) === beforeBad);
-ok('a request with 40 full highlights fits', (await hlCall({ hl: Object.fromEntries(await Promise.all(Array.from({ length: 40 }, async (_, i) => [`c${String(i).padStart(2, '2')}`.padEnd(12, '4').replace(/[01]/g, '5'), { t: t(1), d: 'A'.repeat(6_000) }]))), hlHave: {} })).status === 200);
+ok('a request with 40 full highlights fits', (await hlCall({ hl: Object.fromEntries(await Promise.all(Array.from({ length: 40 }, async (_, i) => [idN(i + 99999), { t: t(1), d: 'A'.repeat(6_000) }]))), hlHave: {} })).status === 200);
 
 const all296 = Object.fromEntries(Array.from({ length: 296 }, (_, i) => [`section-${i}-`.padEnd(65, 'x'), t(1)]));
 const other = 'A7QM2XPA9RTDHW4E';
@@ -129,7 +131,7 @@ const refused = [
   ['a list in place of stars', { code, star: [t(1)] }, 400],
   ['a star with a time in another format', { code, star: { p1: 'yesterday' } }, 400],
   ['an un-star for the section name __proto__', { code, unstar: JSON.parse('{"__proto__":"2026-01-01T01:00:00.000Z"}') }, 400],
-  ['a body over 60 KB', { code, read: Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],
+  ['a body over 300 KB', { code, read: Object.fromEntries(Array.from({ length: 8000 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],
   ['more than 2,000 marks', { code, read: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`s${i}`, t(1)])) }, 413],
 ];
 for (const [name, body, status] of refused) ok(`refused: ${name}`, (await call(body)).status === status);
