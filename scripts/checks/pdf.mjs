@@ -265,13 +265,13 @@ const SEC = join(PDF, 's');
 const SEC_LIST = 'src/generated/section-pdfs.json';
 const bookJson = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
 const readableOf = (ns) => ns.flatMap((n) => [...(n.isContainer ? [] : [n]), ...readableOf(n.children)]);
-const expectedSecIds = bookJson.volumes.filter((v) => v.number !== 9).flatMap((v) => readableOf(v.items).map((s) => s.id)).sort();
+const expectedSecFiles = bookJson.volumes.filter((v) => v.number !== 9).flatMap((v) => readableOf(v.items).map((s) => `${s.id}.pdf`)).sort();
 if (!existsSync(SEC)) faults.push(`${SEC} is missing: per-section PDFs were not made`);
 else {
   const secFiles = readdirSync(SEC).filter((f) => f.endsWith('.pdf')).sort();
-  if (secFiles.join('\n') !== expectedSecIds.map((id) => `${id}.pdf`).join('\n')) faults.push(`${SEC} has ${secFiles.length} PDFs, expected ${expectedSecIds.length} (one for each readable section outside volume 9)`);
+  if (secFiles.join('\n') !== expectedSecFiles.join('\n')) faults.push(`${SEC} has ${secFiles.length} PDFs, expected ${expectedSecFiles.length} (one for each readable section outside volume 9)`);
   const secList = existsSync(SEC_LIST) ? JSON.parse(readFileSync(SEC_LIST, 'utf8')) : null;
-  if (!secList || secList.length !== expectedSecIds.length) faults.push(`${SEC_LIST} does not list ${expectedSecIds.length} section PDFs`);
+  if (!secList || secList.length !== expectedSecFiles.length) faults.push(`${SEC_LIST} does not list ${expectedSecFiles.length} section PDFs`);
   const byFile = new Map((secList ?? []).map((e) => [e.file, e]));
   for (const f of secFiles) {
     const buf = readFileSync(join(SEC, f));
