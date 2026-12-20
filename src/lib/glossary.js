@@ -10,7 +10,7 @@ const ASCII_ENTITY = new Set(['amp', 'lt', 'gt', 'quot', 'apos', 'nbsp']);
 const forms = [];
 for (const t of glossary.terms) {
   if (t.hover === false) continue;
-  const not = (t.hoverNot ?? []).map((p) => p.toLowerCase());
+  const not = (t.hoverNot ?? []).map((p) => p.toLowerCase().replace(/\u2019/g, "'"));
   for (const f of [...t.term.split(' / '), ...(t.also ?? [])]) forms.push({ form: f.trim(), id: t.id, not });
 }
 forms.sort((a, b) => b.form.length - a.form.length);
@@ -44,7 +44,7 @@ function matchesOf(text) {
     }
   }
   all.sort((a, b) => a.start - b.start || b.end - a.end);
-  const lower = masked.toLowerCase();
+  const lower = masked.toLowerCase().replace(/\u2019/g, "'");
   const out = [];
   let at = 0;
   for (const m of all) {
