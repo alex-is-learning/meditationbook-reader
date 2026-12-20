@@ -12,8 +12,8 @@ const label = (p, layout, f) => `${name(p)}, ${layout}, ${f.pages} pages, ${mega
       <thead>
         <tr>
           <th>File</th>
-          <th>Original typesetting{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all" aria-label={`Download all, original typesetting (zip, ${megabytes(zip.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
-          <th>Wider margins{zipWide && <a class="all" href={zipWide.href} download data-goatcounter-click="pdf-all-wide" aria-label={`Download all, wider margins (zip, ${megabytes(zipWide.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zipWide.bytes)} MB)</span></a>}</th>
+          <th><span class="tip" tabindex="0" aria-describedby="tip-original">Original typesetting</span><span class="bubble" role="tooltip" id="tip-original">Mark’s page as it is, printed on A4.</span>{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all" aria-label={`Download all, original typesetting (zip, ${megabytes(zip.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
+          <th><a class="tip" href="/pdf/wider-margins/" aria-describedby="tip-wide">Wider margins</a><span class="bubble" role="tooltip" id="tip-wide">Sized for a reMarkable 2, with room to scribble notes. Click to see why.</span>{zipWide && <a class="all" href={zipWide.href} download data-goatcounter-click="pdf-all-wide" aria-label={`Download all, wider margins (zip, ${megabytes(zipWide.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zipWide.bytes)} MB)</span></a>}</th>
         </tr>
       </thead>
       <tbody>
@@ -42,7 +42,12 @@ const label = (p, layout, f) => `${name(p)}, ${layout}, ${f.pages} pages, ${mega
   .pdfs { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; vertical-align: top; padding: .45rem 1rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-  th { vertical-align: bottom; }
+  th { vertical-align: bottom; position: relative; }
+  .tip { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--mute); text-underline-offset: 4px; cursor: help; }
+  a.tip { cursor: pointer; }
+  a.tip:hover { color: var(--link); }
+  .bubble { display: none; position: absolute; left: 0; bottom: 100%; z-index: 2; width: max-content; max-width: 17rem; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--lift); box-shadow: 0 2px 10px rgb(0 0 0 / .12); font: 13px/1.45 var(--sans); font-weight: normal; white-space: normal; }
+  .tip:hover + .bubble, .tip:focus + .bubble { display: block; }
   th:last-child, td:last-child { padding-right: 0; }
   th:not(:first-child), td:not(:first-child) { width: 14rem; font-variant-numeric: tabular-nums; }
   td:not(:first-child) { white-space: nowrap; }
@@ -54,5 +59,6 @@ const label = (p, layout, f) => `${name(p)}, ${layout}, ${f.pages} pages, ${mega
     th:not(:first-child), td:not(:first-child) { width: 6.6rem; }
     th, td { padding-right: .6rem; }
     .all { font-size: 12px; padding: 4px 7px; white-space: normal; }
+    .bubble { left: auto; right: 0; max-width: 60vw; }
   }
 </style>
