@@ -119,6 +119,16 @@ ok('and has each of the 45', await until(async () => Object.keys((await hlOf(lat
 await wait(1500);
 ok('and it sends none of them back', bulkRequests() === bulkBefore);
 
+// A time of the right form that is not a date (month 13) gets the time now before it is sent.
+const ID5 = 'dfghjkmnpqrs';
+await one.evaluate((id) => {
+  const s = JSON.parse(localStorage.getItem('mfcstcm_hl_v1'));
+  s.hl[id] = { s: 'some-section', q: 'odd time', p: '', x: '', o: 0, c: 1, n: '', at: '2026-13-01T00:00:00.000Z', t: '2026-13-01T00:00:00.000Z' };
+  localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
+  document.dispatchEvent(new CustomEvent('mf:hl', { detail: { quiet: false } }));
+}, ID5);
+ok('an entry with a time that is not a date reaches the site with a real time', await until(() => JSON.parse(record()).hl?.[ID5]) && !Number.isNaN(Date.parse(JSON.parse(record()).hl[ID5].t)) && !Number.isNaN(Date.parse((await hlOf(one)).hl[ID5].t)));
+
 await one.evaluate(() => localStorage.setItem('mfcstcm_read_v1', JSON.stringify({ 'a-section': { readAt: new Date().toISOString() } })));
 await one.reload({ waitUntil: 'load' });
 await until(() => JSON.parse(record()).read?.['a-section']);
