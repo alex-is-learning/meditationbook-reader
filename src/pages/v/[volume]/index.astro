@@ -2,9 +2,11 @@
 import Base from '../../../layouts/Base.astro';
 import Tree from '../../../components/Tree.astro';
 import { book, duration, readable, withStates } from '../../../lib/book.js';
+import { glossaryMarker } from '../../../lib/glossary.js';
 import { pdfOf, clickName, pdfHref } from '../../../lib/pdfs.js';
 export const getStaticPaths = () => book.volumes.map((v) => ({ params: { volume: String(v.number) }, props: { v } }));
 const { v } = Astro.props;
+const mark = glossaryMarker();
 const list = readable(v.items);
 const groups = (nodes, d = 0) => nodes.flatMap((n) => (n.isContainer && d < 2 ? [{ n, d }, ...groups(n.children, d + 1)] : []));
 const jumps = groups(v.items);
@@ -19,7 +21,7 @@ const next = book.volumes[i + 1];
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
       <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a>{pdf && <> <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}</p>
       {v.number === 1 && <p class="lede"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a></p>}
-      {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={withStates(v.introHtml.html)} />}
+      {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={mark(withStates(v.introHtml.html))} />}
       {glossed && <p class="lede">The grey lines after p1 to p9 are example summaries by br, one of Mark’s collaborators. For the other practices, the grey line is the practice’s own opening words.</p>}
       {list.length > 1 && (
         <div class="filters">
@@ -46,7 +48,7 @@ const next = book.volumes[i + 1];
         {jumps.map(({ n, d }) => <a href={`#${n.id}`} style={`--d:${d}`}>{n.title}</a>)}
       </nav>
     )}
-    <ol class="rows"><Tree nodes={v.items} /></ol>
+    <ol class="rows"><Tree nodes={v.items} mark={mark} /></ol>
     <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
     {next && <p class="after"><a href={`/v/${next.number}/`}>Volume {next.number}: {next.title}</a></p>}
   </div>
