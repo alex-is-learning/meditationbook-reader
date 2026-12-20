@@ -9,8 +9,8 @@ import { pdfs, partsOf, clickName, pdfHref, alexHref, megabytes, zip, zipAlex } 
       <thead>
         <tr>
           <th>File</th>
-          <th>A4{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all (zip, {megabytes(zip.bytes)} MB)</a>}</th>
-          <th>Alex's version{zipAlex && <a class="all" href={zipAlex.href} download data-goatcounter-click="pdf-all-alex">Download all (zip, {megabytes(zipAlex.bytes)} MB)</a>}</th>
+          <th>A4{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
+          <th>Alex's version{zipAlex && <a class="all" href={zipAlex.href} download data-goatcounter-click="pdf-all-alex">Download all<span class="zipsize"> (zip, {megabytes(zipAlex.bytes)} MB)</span></a>}</th>
         </tr>
       </thead>
       <tbody>
@@ -36,19 +36,19 @@ import { pdfs, partsOf, clickName, pdfHref, alexHref, megabytes, zip, zipAlex } 
 </Base>
 
 <style>
-  .pdfs { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  .pdfs { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; vertical-align: top; padding: .45rem 1rem .45rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
   th:last-child, td:last-child { padding-right: 0; }
-  th:not(:first-child), td:not(:first-child) { width: 11rem; font-variant-numeric: tabular-nums; }
+  th:not(:first-child), td:not(:first-child) { width: 14rem; font-variant-numeric: tabular-nums; }
   td:not(:first-child) { white-space: nowrap; }
   tr.part td:first-child { padding-left: 1.5rem; }
-  .all { display: block; width: fit-content; margin-top: .4rem; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); font-weight: normal; text-decoration: none; color: inherit; }
+  .all { display: block; width: fit-content; margin-top: .4rem; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; white-space: nowrap; font: 13px/1.4 var(--sans); font-weight: normal; text-decoration: none; color: inherit; }
   .all:hover { border-color: var(--mute); }
-  @media (max-width: 600px) {
-    .mb { display: none; }
+  @media (max-width: 699px) {
+    .mb, .zipsize { display: none; }
     th:not(:first-child), td:not(:first-child) { width: 6.5rem; }
     th, td { padding-right: .6rem; }
-    .all { font-size: 12px; padding: 4px 7px; }
+    .all { font-size: 12px; padding: 4px 7px; white-space: normal; }
   }
 </style>
