@@ -50,8 +50,9 @@ button { cursor: pointer; }
 .bar nav a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; min-width: 3em; } .bar nav a:last-child { color: var(--ink); } .bar nav a:hover { color: var(--link); }
 .bar nav a:first-child { flex: 0 1 auto; } .short { display: none; }
 .tools { display: flex; gap: 8px; margin-left: auto; flex: none; }
-.tools button, .filters button, .lens button, dialog button { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); }
-.tools button:hover, dialog button:hover { border-color: var(--mute); }
+.tools button, .tools a, .filters button, .lens button, dialog button { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); }
+.tools a { text-decoration: none; color: inherit; }
+.tools button:hover, .tools a:hover, dialog button:hover { border-color: var(--mute); }
 kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; margin-left: 8px; }
 .bar.home { position: absolute; right: 0; border: 0; background: none; padding: 22px 40px; }
 
@@ -196,11 +197,11 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .begin :is(h2:nth-of-type(2), .changes) { display: none; }
 }
 @media (max-width: 760px) { .look-row[data-look=width] { display: none; } }
-@media (max-width: 900px) { .bar:not(.home) [data-sync-open] { display: none; } }
+@media (max-width: 900px) { .bar:not(.home) :is([data-sync-open], [data-pdfs]) { display: none; } }
 @media (max-width: 700px) {
   body { font-size: 17px; }
   .bar.home .tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
-  .tools { gap: 6px; } .tools button { padding-inline: 8px; }
+  .tools { gap: 6px; } .tools :is(button, a) { padding-inline: 8px; }
   .bar { padding: 8px 16px; gap: 10px; } .bar.home { padding: 10px 18px 0; } .long { display: none; } .short { display: inline; } .bar nav a:first-child { flex: none; } .bar nav > :nth-child(n + 4) { display: none; } kbd { display: none; } .bar:has(.mark) [data-open=progress] { display: none; }
   .front { padding: 12px 18px; } .title h1 { font-size: 1.65rem; } .title p { font-size: .95rem; }
   .map { gap: 8px; } .segments a span { display: none; } .segments a { justify-content: center; padding: 0; min-width: 7px; } .segments a:not(:has(span)) b { font-size: 10px; } .core .segments a:not(:has(span)) b { font-size: 0; } .reference .segments a:not(:has(span)) b { font-size: 0; }
