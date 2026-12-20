@@ -2,6 +2,7 @@
 import '../styles/site.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
+import donate from '../config/donate.json';
 const { title, canonical = book.upstream.canonicalUrl, home = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
@@ -67,6 +68,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   </header>
   <main id="main"><slot /></main>
   <footer class="notice" data-notice>
+    {!home && <p class="give">Please consider donating to Mark: <a data-donate href={donate.patreon}>Patreon</a> or <a data-donate href={donate.paypal}>PayPal</a>.</p>}
     <p>This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a data-canonical href={canonical}>meditationbook.page</a> and may be newer than this.
     Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
     All rights in the text belong to “meditationstuff” and collaborators.</p>

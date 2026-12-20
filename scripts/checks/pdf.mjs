@@ -3,9 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as cheerio from 'cheerio';
+import { donateOf } from './lib.mjs';
 
 const PDF = 'public/pdf';
-const ALEX = 'public/pdf/alex';
+const WIDE = 'public/pdf/wide-margins';
 const SLICES = 'src/generated/pdf-slices';
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const faults = [];
@@ -34,6 +35,9 @@ const shown = raw.slice(0, cut) + raw.slice(cut).replace(/<(\/?)([a-zA-Z][\w-]*)
 const $ = cheerio.load(shown);
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 const expected = compact($('body').text());
+// The title page of each PDF asks for a donation to Mark. The two addresses are read here from his own page.
+const donate = donateOf(raw);
+if (donate.length !== 2) faults.push(`his page has ${donate.length} donation addresses, need his Patreon link and his PayPal button`);
 const appendixIds = new Set($('[id]').toArray().map((e) => e.attribs.id).filter((id) => /^appendix-\d+-/.test(id)));
 
 
@@ -64,11 +68,11 @@ const checkSet = (S) => {
 const files = readdirSync(S.dir).filter((f) => f.endsWith('.pdf')).sort();
 // A part of volume 9 is named meditationbook-9-NN-<slug>.pdf, with NN two digits. The ten others have one number.
 const isPart = (f) => /^meditationbook-9-\d\d-/.test(f);
-const TOUR = S.alex ? 'meditationbook-guided-tour-alex.pdf' : 'meditationbook-guided-tour.pdf';
-const baseName = (f) => (S.alex ? f.replace(/-alex\.pdf$/, '.pdf') : f);
-const say = (m) => ran.push(S.alex ? `Alex's version: ${m}` : m);
-const a4Files = S.alex ? readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort() : null;
-if (a4Files && files.join('\n') !== a4Files.map((f) => f.replace(/\.pdf$/, '-alex.pdf')).join('\n')) faults.push(`${S.dir} does not hold one -alex file for each of the ${a4Files.length} files of ${PDF}`);
+const TOUR = S.wide ? 'meditationbook-guided-tour-wide-margins.pdf' : 'meditationbook-guided-tour.pdf';
+const baseName = (f) => (S.wide ? f.replace(/-wide-margins\.pdf$/, '.pdf') : f);
+const say = (m) => ran.push(S.wide ? `Wider margins: ${m}` : m);
+const a4Files = S.wide ? readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort() : null;
+if (a4Files && files.join('\n') !== a4Files.map((f) => f.replace(/\.pdf$/, '-wide-margins.pdf')).join('\n')) faults.push(`${S.dir} does not hold one -wide-margins file for each of the ${a4Files.length} files of ${PDF}`);
 const tourFile = files.includes(TOUR) ? TOUR : null;
 if (!tourFile) faults.push(`no ${TOUR}`);
 const tenFiles = files.filter((f) => !isPart(f) && f !== TOUR);
@@ -87,13 +91,14 @@ const bytes = new Map(files.map((f) => [f, readFileSync(join(S.dir, f))]));
 for (const [f, buf] of bytes) {
   if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
   const text = buf.toString('latin1');
-  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
+  if (/paypal/i.test(donate.reduce((t, h) => t.replaceAll(`/URI (${h})`, ''), text))) faults.push(`${f}: contains "paypal" outside the donation link of the title page`);
+  for (const h of donate) if (!text.includes(`/URI (${h})`)) faults.push(`${f}: no link to ${h} in the file`);
   if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
   if (!/\/Type\s*\/Outlines\b/.test(text) && (!isPart(f) || hasHeadings(f))) faults.push(`${f}: no outline`);
   const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
   if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
 }
-say('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
+say('%PDF header, no paypal but the donation link, no googletagmanager, the two donation links, outline, at least one page (read from the bytes)');
 
 const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
 const sliceText = (f) => {
@@ -103,7 +108,7 @@ const sliceText = (f) => {
   return compact(s('body').text());
 };
 const whole9 = names.find((f) => f.split('-')[1] === '9');
-if (!S.alex) {
+if (!S.wide) {
 const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
 if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
   const all = names.map(sliceText).join('');
@@ -148,17 +153,19 @@ if (pdftotext) {
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(S.dir, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
+    // A narrow page can break the line at any space or after the slash, so the spaces are left out.
+    if (!first.replace(/\s+/g, '').includes('PleaseconsiderdonatingtoMark:patreon.com/meditationstufforPayPal.')) faults.push(`${f}: the donation line is not on page 1`);
     if (f === TOUR && !/Guided tour: Mark.s own picks, in his order/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the cover line is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
     // The crop leaves out the footer, which holds the page numbers.
-    const text = run(pdftotext, ['-y', '0', '-H', ...(S.alex ? ['568', '-W', '448'] : ['790', '-W', '595']), join(S.dir, f), '-']);
+    const text = run(pdftotext, ['-y', '0', '-H', ...(S.wide ? ['568', '-W', '448'] : ['790', '-W', '595']), join(S.dir, f), '-']);
     const afterNotice = text.slice(text.search(/collaborators\.\s/) );
     const rest = afterNotice.slice(afterNotice.indexOf('collaborators.') + 'collaborators.'.length);
     restOf.set(f, compact(rest, false));
   }
   const all = names.map((f) => restOf.get(f)).join('');
-  say(`notice, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
+  say(`notice, donation line, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
   // The numbers of an ordered list are drawn by the browser and show up in the PDF text.
   const $n = cheerio.load(shown);
   $n('body script, body noscript, body #darkmode, body .paypal-button').remove();
@@ -204,17 +211,17 @@ if (pdfinfo) {
     const pages = Number(out.match(/^Pages:\s+(\d+)/m)?.[1] ?? 0);
     if (pages < 1) faults.push(`${f}: pdfinfo shows ${pages} pages`);
     if (!/^Title:\s+Meditation from Cold Start/m.test(out)) faults.push(`${f}: no title in the file`);
-    if (f === TOUR && !/^Title:.*, guided tour(, Alex’s version)?$/m.test(out)) faults.push(`${f}: the title does not end with “, guided tour”`);
-    if (S.alex) {
-      if (!/^Title:.*, Alex’s version$/m.test(out)) faults.push(`${f}: the title does not end with “, Alex’s version”`);
+    if (f === TOUR && !/^Title:.*, guided tour(, wider margins)?$/m.test(out)) faults.push(`${f}: the title does not end with “, guided tour”`);
+    if (S.wide) {
+      if (!/^Title:.*, wider margins$/m.test(out)) faults.push(`${f}: the title does not end with “, wider margins”`);
       const size = out.match(/^Page size:\s+([\d.]+) x ([\d.]+) pts/m);
       if (!size || Math.abs(Number(size[1]) - 447.3) > 1 || Math.abs(Number(size[2]) - 596.4) > 1) faults.push(`${f}: page size is ${size ? `${size[1]} x ${size[2]}` : 'not shown'} pt, need 447.3 x 596.4`);
     }
   }
-  say(S.alex ? 'pdfinfo: pages, title and page size 447.3 x 596.4 pt' : 'pdfinfo: pages and title');
+  say(S.wide ? 'pdfinfo: pages, title and page size 447.3 x 596.4 pt' : 'pdfinfo: pages and title');
 } else skipped.push('pdfinfo (not installed)');
 
-if (S.alex) {
+if (S.wide) {
   if (pdffonts && tourFile) {
     if (!/EBGaramond/.test(run(pdffonts, [join(S.dir, tourFile)]))) faults.push(`${tourFile}: no font with EBGaramond in its name`);
     say('pdffonts: a font named EBGaramond in the guided tour file');
@@ -222,20 +229,20 @@ if (S.alex) {
 }
 
 const list = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : null;
-const entryOf = (e) => (S.alex ? { file: e.alex?.file.replace(/^alex\//, ''), bytes: e.alex?.bytes } : e);
+const entryOf = (e) => (S.wide ? { file: e.wide?.file.replace(/^wide-margins\//, ''), bytes: e.wide?.bytes } : e);
 if (!list || list.length !== 11 + partFiles.length || list.filter((e) => !e.part && !e.tour).length !== 10 || list.filter((e) => e.tour).length !== 1 || list.find((e) => e.tour)?.file !== baseName(TOUR) || list.find((e) => e.tour)?.volume !== undefined) faults.push(`src/generated/pdfs.json does not list ten files, the guided tour and ${partFiles.length} parts`);
 else for (const e of list) {
   const { file, bytes: size } = entryOf(e);
-  if (!file || !bytes.has(file) || bytes.get(file).length !== size) faults.push(`pdfs.json: ${S.alex ? 'the alex entry of ' : ''}${e.file} does not match the file`);
+  if (!file || !bytes.has(file) || bytes.get(file).length !== size) faults.push(`pdfs.json: ${S.wide ? 'the wide entry of ' : ''}${e.file} does not match the file`);
 }
-if (list && !S.alex) {
+if (list && !S.wide) {
   const ps = list.filter((e) => e.part).sort((a, b) => a.part - b.part);
   if (ps.some((e, i) => e.part !== i + 1 || e.of !== partFiles.length || e.volume !== 9 || !e.section)) faults.push('pdfs.json: the parts are not numbered 1 to N with of, volume 9 and section');
 }
 say('pdfs.json matches the files, lists the guided tour, and its parts are numbered');
 
 // The zip for "Download all" holds every PDF once, with the same bytes. unzip reads it, not the script that wrote it.
-const ZIP = S.alex ? 'meditationbook-pdfs-alex' : 'meditationbook-pdfs';
+const ZIP = S.wide ? 'meditationbook-pdfs-wide-margins' : 'meditationbook-pdfs';
 const unzip = have('unzip');
 if (!existsSync(join(S.dir, `${ZIP}.zip`))) faults.push(`${ZIP}.zip is missing. npm run pdf makes it after the last PDF`);
 else if (unzip) {
@@ -249,9 +256,9 @@ else if (unzip) {
 
 };
 
-checkSet({ dir: PDF, alex: false });
-if (existsSync(ALEX)) checkSet({ dir: ALEX, alex: true });
-else faults.push(`${ALEX} is missing: the second set was not made`);
+checkSet({ dir: PDF, wide: false });
+if (existsSync(WIDE)) checkSet({ dir: WIDE, wide: true });
+else faults.push(`${WIDE} is missing: the second set was not made`);
 
 console.log(`check:pdf proofs that ran:\n  - ${ran.join('\n  - ')}`);
 if (skipped.length) console.log(`check:pdf proofs that did not run:\n  - ${skipped.join('\n  - ')}`);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { donateOf } from './lib.mjs';
 
 const BOILER = [
   /^<p>\[<a href="[^"]*">Go up to this (?:section's|appendix') line in the (?:Full|Appendix) Table of Contents<\/a>\]\[<a href="[^"]*">Go to the Partial Guided Tour \(in the Quick Start Guide\)<\/a>\]<\/p>$/,
@@ -94,6 +95,7 @@ export function buildFakeDist(upstreamDir, outDir, { aliases = true } = {}) {
   const chrome = (title, canon, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body>
 <header><a href="/">Home</a> <a data-canonical href="${canon}">Read on meditationbook.page</a></header>
 <p data-notice>This is an unofficial, non-commercial reader for a book by meditationstuff.</p>
+<p>${donateOf(html).map((h) => `<a data-donate href="${h}">Donate</a>`).join(' ')}</p>
 <p data-commit>${sha} · ${date}</p>
 ${body}
 </body></html>`;

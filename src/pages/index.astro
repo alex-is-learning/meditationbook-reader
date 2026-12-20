@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import donate from '../config/donate.json';
 import { book, readable, duration, kindOf as kind, longDate, shortDate, question, timeOf } from '../lib/book.js';
 const { stats, upstream, guidedTour } = book;
 const shelves = ['core', 'reference'].map((shelf) => {
@@ -34,7 +35,10 @@ const linesOf = (list) => {
   <div class="front">
     <div class="title">
       <h1>Meditation from Cold Start to Complete Mastery</h1>
-      <p>by Mark (“<a data-author href="https://x.com/meditationstuff">meditationstuff</a>”) and collaborators. An unofficial copy of <a href={upstream.canonicalUrl}>meditationbook.page</a>, as of {longDate(upstream.commitDate)}.</p>
+      <div class="by">
+        <p>by Mark (“<a data-author href="https://x.com/meditationstuff">meditationstuff</a>”) and collaborators. An unofficial copy of <a href={upstream.canonicalUrl}>meditationbook.page</a>, as of {longDate(upstream.commitDate)}.</p>
+        <p class="give">Please consider donating to Mark: <a data-donate href={donate.patreon}>Patreon</a> or <a data-donate href={donate.paypal}>PayPal</a>.</p>
+      </div>
     </div>
 
     <nav class="map" aria-label="The nine volumes, drawn to scale">

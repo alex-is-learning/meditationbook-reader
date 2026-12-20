@@ -131,6 +131,13 @@ export const readable = (html) =>
     .replace(/<(\/?)([a-zA-Z][\w-]*)/g, (m, _s, t) => (HTML_TAGS.has(t.toLowerCase()) ? m : m.replace('<', '&lt;')))
     .replace(/<p>\|[\s\S]*?<\/p>/g, (m) => m.replace(/\|(?:\s*---\s*\|)+/g, ' ').replace(/(^|[\s>])\|(?=[\s<])/g, '$1 '));
 
+// The two places where Mark's own page asks for money: his Patreon link and his PayPal donate button, as a link.
+export function donateOf(html) {
+  const patreon = [...new Set([...html.matchAll(/href="(https:\/\/www\.patreon\.com\/[^"]+)"/g)].map((m) => m[1]))];
+  const button = [...new Set([...html.matchAll(/<form action="https:\/\/www\.paypal\.com\/donate"[^>]*>\s*<input type="hidden" name="hosted_button_id" value="(\w+)"/g)].map((m) => m[1]))];
+  return [...patreon, ...button.map((id) => `https://www.paypal.com/donate/?hosted_button_id=${id}`)];
+}
+
 let oracleCache;
 export function loadOracle() {
   if (oracleCache) return oracleCache;
@@ -169,6 +176,7 @@ export function scanPage(html, rel) {
   const canonical = [];
   const notice = [];
   const commit = [];
+  const donate = [];
   let metaRefresh = false;
   (function rec(n) {
     if (n.tagName) {
@@ -181,13 +189,14 @@ export function scanPage(html, rel) {
       if (t === 'link' && hasAttr(n, 'href') && !['canonical'].includes(attr(n, 'rel'))) links.push({ tag: t, value: attr(n, 'href') });
       if ((t === 'script' || t === 'img' || t === 'source') && hasAttr(n, 'src')) links.push({ tag: t, value: attr(n, 'src') });
       if (t === 'a' && hasAttr(n, 'data-canonical')) canonical.push(attr(n, 'href'));
+      if (t === 'a' && hasAttr(n, 'data-donate')) donate.push(attr(n, 'href'));
       if (hasAttr(n, 'data-notice')) notice.push(collapsedText(n, 5000));
       if (hasAttr(n, 'data-commit')) commit.push({ text: collapsedText(n, 5000), attrs: n.attrs.map((a) => a.value).join(' '), times: [] });
       if (t === 'meta' && /refresh/i.test(attr(n, 'http-equiv') || '')) metaRefresh = true;
     }
     kids(n).forEach(rec);
   })(doc);
-  return { rel, route: routeOf(rel), book, ids, dupIds, links, canonical, notice, commit, metaRefresh };
+  return { rel, route: routeOf(rel), book, ids, dupIds, links, canonical, notice, commit, donate, metaRefresh };
 }
 
 export function loadDist(dir = distDir()) {

@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { handle } from '../../lib/sync.js';
 import { memoryStore } from '../../lib/store.js';
+import { donateOf } from './lib.mjs';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -259,6 +260,12 @@ const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
 const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://www.alexanderlarge.com/,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
 ok('the home page has one foot: no rule above the credit line', await home.$eval('[data-credit]', (c) => getComputedStyle(c.parentElement).borderTopWidth === '0px'));
+const DONATE = donateOf(readFileSync(join(process.env.UPSTREAM_DIR ?? '.upstream', 'index.html'), 'utf8'));
+const give = (p) => p.$$eval('[data-donate]', (a) => a.map((x) => ({ href: x.href, shown: x.getClientRects().length > 0, line: x.closest('p').textContent.trim(), at: x.closest('.title') ? 'title' : x.closest('footer') ? 'foot' : 'other' })));
+const gives = [await give(home), await give(vol), await give(aux)];
+ok('each page asks for a donation to Mark with his own two addresses: the home page under the title, each other page in its foot',
+  DONATE.length === 2 && gives.every((g) => g.map((x) => x.href).join() === DONATE.join() && g.every((x) => x.shown && x.line === 'Please consider donating to Mark: Patreon or PayPal.'))
+  && gives[0].every((x) => x.at === 'title') && gives.slice(1).every((g) => g.every((x) => x.at === 'foot')), JSON.stringify(gives.map((g) => g.map((x) => [x.href, x.shown, x.at]))));
 const clearOfTitle = async (w) => {
   const p = await open('/', { w, context: ctx });
   const free = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); return [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top); });
@@ -272,18 +279,18 @@ ok('the header has a PDFs link on the home page and on a volume page, and the to
 const pdfList = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : [];
 const partList = pdfList.filter((e) => e.part);
 const pdfPage = await open('/pdf/', { context: ctx });
-const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => { const [a, b] = r.querySelectorAll('a'); return { part: r.classList.contains('part'), href: a.getAttribute('href'), click: a.dataset.goatcounterClick, alexHref: b?.getAttribute('href'), alexClick: b?.dataset.goatcounterClick }; }));
-const alexOf = (e) => `/pdf/${e?.alex?.file}`;
-ok('every row of the /pdf/ page has a second link to its own -alex file, with the same counter name plus -alex', pdfList.length > 0 && rows.length === pdfList.length && rows.every((r, i) => r.alexHref === alexOf(pdfList.find((e) => `/pdf/${e.file}` === r.href)) && /^\/pdf\/alex\/.+-alex\.pdf$/.test(r.alexHref) && r.alexClick === `${r.click}-alex`) && rows.some((r) => r.alexClick === 'pdf-5-alex') && rows.some((r) => r.alexClick === 'pdf-9-2-alex') && rows[0].alexClick === 'pdf-tour-alex', `${rows.length} rows`);
+const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => { const [a, b] = r.querySelectorAll('a'); return { part: r.classList.contains('part'), href: a.getAttribute('href'), click: a.dataset.goatcounterClick, wideHref: b?.getAttribute('href'), wideClick: b?.dataset.goatcounterClick }; }));
+const wideOf = (e) => `/pdf/${e?.wide?.file}`;
+ok('every row of the /pdf/ page has a second link to its own -wide-margins file, with the same counter name plus -wide', pdfList.length > 0 && rows.length === pdfList.length && rows.every((r, i) => r.wideHref === wideOf(pdfList.find((e) => `/pdf/${e.file}` === r.href)) && /^\/pdf\/wide-margins\/.+-wide-margins\.pdf$/.test(r.wideHref) && r.wideClick === `${r.click}-wide`) && rows.some((r) => r.wideClick === 'pdf-5-wide') && rows.some((r) => r.wideClick === 'pdf-9-2-wide') && rows[0].wideClick === 'pdf-tour-wide', `${rows.length} rows`);
 const at9 = rows.findIndex((r) => !r.part && /^\/pdf\/meditationbook-9-/.test(r.href));
 const under9 = rows.slice(at9 + 1, at9 + 1 + partList.length);
 ok('the /pdf/ page lists the parts of volume 9 under its row, each with its own file and counter name', partList.length === 14 && at9 >= 0 && under9.length === 14 && under9.every((r, i) => r.part && r.href === `/pdf/${partList[i].file}` && r.click === `pdf-9-${i + 1}`) && rows[at9].click === 'pdf-9' && rows.filter((r) => r.part).length === 14, `${rows.length} rows, ${under9.length} parts under volume 9`);
 const allLink = await pdfPage.$eval('a[data-goatcounter-click="pdf-all"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
 ok('the /pdf/ page has a "Download all" link to the zip, and the zip is in the build', allLink?.href === '/pdf/meditationbook-pdfs.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allLink.text) && existsSync(join(DIST, 'pdf/meditationbook-pdfs.zip')), JSON.stringify(allLink));
-const allAlex = await pdfPage.$eval('a[data-goatcounter-click="pdf-all-alex"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
-ok('the /pdf/ page has a second "Download all" link to the zip of Alex\'s version, and that zip is in the build', allAlex?.href === '/pdf/alex/meditationbook-pdfs-alex.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allAlex.text) && existsSync(join(DIST, 'pdf/alex/meditationbook-pdfs-alex.zip')), JSON.stringify(allAlex));
+const allWide = await pdfPage.$eval('a[data-goatcounter-click="pdf-all-wide"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
+ok('the /pdf/ page has a second "Download all" link to the zip with wider margins, and that zip is in the build', allWide?.href === '/pdf/wide-margins/meditationbook-pdfs-wide-margins.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allWide.text) && existsSync(join(DIST, 'pdf/wide-margins/meditationbook-pdfs-wide-margins.zip')), JSON.stringify(allWide));
 const headings = await pdfPage.$$eval('thead th', (ths) => ths.map((t) => t.firstChild.textContent.trim()));
-ok('the /pdf/ page has the columns File, A4 and Alex\'s version, and the "Download all" links sit under the last two headings', headings.join('|') === "File|A4|Alex's version" && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-alex'), headings.join('|'));
+ok('the /pdf/ page has the columns File, Original typesetting and Wider margins, and the "Download all" links sit under the last two headings', headings.join('|') === 'File|Original typesetting|Wider margins' && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-wide'), headings.join('|'));
 const fitsAt = async (w, h) => { const q = await open('/pdf/', { w, h, context: ctx }); const r = await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1); await q.close(); return r; };
 ok('the /pdf/ page has no sideways scroll at 1409 and at 390 px', await fitsAt(1409, 749) && await fitsAt(390, 800));
 await pdfPage.close();
@@ -299,8 +306,8 @@ await otherSection.close();
 // ---------- the PDF of the guided tour ----------
 const tourEntry = pdfList.find((e) => e.tour);
 const tourRow = await open('/pdf/', { context: ctx });
-const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, alexPages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
-ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.alexPages.startsWith(`${tourEntry.alex.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
+const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, widePages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
+ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.widePages.startsWith(`${tourEntry.wide.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
 await tourRow.close();
 const tourPage = await open('/tour/', { context: ctx });
 const tourLink = await tourPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
@@ -735,8 +742,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
 ok('every page has the Suggest features link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
-const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge|Alex's version/.test(h)).map(([f]) => f);
-ok("the owner's name is on the home page and the About page, and the label \"Alex's version\" is on the /pdf/ page, and nowhere else", named.sort().join() === 'about/index.html,index.html,pdf/index.html', named.slice(0, 4).join(', '));
+const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge|Alex(’|'|&#39;|&#x27;)s (version|typesetting)|-alex\b/.test(h)).map(([f]) => f);
+ok("the owner's name is on the home page and the About page, and nowhere else (the /pdf/ page and its files have no name)", named.sort().join() === 'about/index.html,index.html', named.slice(0, 4).join(', '));
 const aboutless = htmls.filter(([, h]) => !/<a data-about href="\/about\/">About this site<\/a>/.test(h)).map(([f]) => f);
 ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! Alexander here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
 ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));
