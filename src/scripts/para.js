@@ -9,7 +9,9 @@ const SHORT = 25, MIN = 60, MAX = 170, SPLIT = 220;
 const MEDIA = 'img, svg, table, pre, video, audio, iframe, canvas, figure, object, embed, math';
 const BLOCK = 'p, ul, ol, blockquote, pre, table, div, h1, h2, h3, h4, h5, h6, hr, dl, figure, details';
 const MARKS = ['pm-off', 'pm-on', 'pm-ctx', 'pm-first'];
-const wide = matchMedia('(min-width: 900px) and (pointer: fine)');
+const broad = matchMedia('(min-width: 900px)');
+const touch = matchMedia('(pointer: coarse)');
+const wide = () => broad.matches && !touch.matches;
 const root = document.documentElement;
 const article = document.querySelector('article.page');
 const button = document.querySelector('[data-para]');
@@ -151,7 +153,7 @@ else {
   }
 
   function start(auto = false) {
-    if (on || !wide.matches) { if (!on) root.classList.remove('pm'); return; }
+    if (on || !wide()) { if (!on) root.classList.remove('pm'); return; }
     collect();
     const top = (document.querySelector('.bar')?.offsetHeight ?? 0) + 8;
     const seen = auto ? null : units.find((u) => { const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
@@ -221,7 +223,7 @@ else {
   });
   let resized = null;
   addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
-  wide.addEventListener('change', () => { if (on && !wide.matches) stop(); });
+  broad.addEventListener('change', () => { if (on && !wide()) stop(); });
 
   // at: the reader's place for "Continue reading", which app.js asks for while the mode is on. seek: app.js sends the stored place here.
   window.mfPara = {

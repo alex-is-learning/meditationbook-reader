@@ -44,7 +44,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     };
     try { mfLook(JSON.parse(localStorage.getItem('mfcstcm_look_v1'))); } catch {}
     try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
-    try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && matchMedia('(min-width: 900px) and (pointer: fine)').matches) document.documentElement.classList.add('pm'); } catch {}
+    try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('pm'); } catch {}
     try { const h = JSON.parse(localStorage.getItem('mfcstcm_hl_v1')); if (h && h.hl && Object.keys(h.hl).length) document.documentElement.setAttribute('data-highlighted', ''); } catch {}
   </script>
 </head>

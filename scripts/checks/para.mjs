@@ -145,7 +145,7 @@ if (!journey) await finish();
 
 const counted = (p) => p.evaluate(() => (document.querySelector('[data-para-count]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
 const modeOn = (p) => p.evaluate(() => document.documentElement.classList.contains('pm'));
-const measure = (p) => p.evaluate((src) => ({ h: document.documentElement.scrollHeight, nodes: new Set(new Function(`return (${src})`)().out).size }), COLLECT.toString());
+const measure = (p) => p.evaluate((src) => ({ h: document.documentElement.scrollHeight, nodes: new Set(new Function(`return (${src})`)()().out).size }), COLLECT.toString());
 const rendered = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; }, sel);
 const settle = (p) => p.evaluate(() => new Promise((res) => { let last = -1, same = 0; const f = () => { same = scrollY === last ? same + 1 : 0; last = scrollY; same >= 3 ? res() : requestAnimationFrame(f); }; f(); }));
 const blur = (p) => p.evaluate(() => document.activeElement?.blur());
@@ -193,7 +193,7 @@ ok(`ArrowRight gives 2 / ${n}`, await press(jp, 'ArrowRight', `2 / ${n}`), await
 ok(`Space gives 3 / ${n}`, await press(jp, 'Space', `3 / ${n}`), await counted(jp));
 ok(`ArrowLeft gives 2 / ${n}`, await press(jp, 'ArrowLeft', `2 / ${n}`), await counted(jp));
 
-await jp.evaluate((src) => { window.__first = new Function(`return (${src})`)().out[0].parentElement; }, COLLECT.toString());
+await jp.evaluate((src) => { window.__first = new Function(`return (${src})`)()().out[0].parentElement; }, COLLECT.toString());
 await jp.keyboard.press('Escape');
 ok('Escape leaves the mode', await off(jp));
 const gone = await jp.evaluate((k) => ({
@@ -216,7 +216,7 @@ ok('a click on [data-para-off] leaves the mode', clicked && (await off(jp)) && (
 await jp.keyboard.press('p');
 await inMode(jp);
 const picked = await jp.evaluate((src) => {
-  const node = new Set(new Function(`return (${src})`)().out);
+  const node = new Set(new Function(`return (${src})`)()().out);
   const t = [...node].find((x) => x.data.length >= 60 && !x.parentElement.closest('a, code, mark, h1, h2'));
   if (!t) return null;
   t.parentElement.scrollIntoView({ block: 'center' });
