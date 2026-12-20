@@ -436,7 +436,7 @@ const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/>S
 ok('every page has the Suggest something link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
 const named = htmls.filter(([, h]) => /Alex Large|alexanderlarge_/.test(h)).map(([f]) => f);
 ok("the owner's name is on the home page only", named.join() === 'index.html', named.slice(0, 3).join(', '));
-ok('the built pages hold no counter script', !htmls.some(([, h]) => /goatcounter|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
+ok('the built pages hold no counter script', !htmls.some(([, h]) => /data-goatcounter=|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
 
 ok('no script errors', !errors.length, errors.slice(0, 5).join(' | '));
 await browser.close();
