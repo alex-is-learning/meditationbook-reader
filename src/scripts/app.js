@@ -489,6 +489,7 @@ const SYNC_WORDS = {
   gone: 'The site’s copy was deleted from another device. Your ticks are still in this browser.',
   stopped: 'Sync is off in this browser. Your ticks are still here.',
   forgotten: 'The site’s copy is gone. Your ticks are still in this browser.',
+  tooMany: 'That’s more highlights than the site can sync. The limit is 1,000.',
   copied: 'Copied.',
   link: 'Copied. Open the link on your other device.',
   carried: 'This link has a sync code in it. Click “Use this code” to share ticks with the device that made the link.',
@@ -498,6 +499,7 @@ let lastSyncState = '';
 function showSync(state = '') {
   const { code } = link();
   if (['ok', 'offline', 'failed'].includes(state)) lastSyncState = state;
+  else if (state === 'tooMany') lastSyncState = 'ok';
   $('[data-sync-off]').hidden = !!code;
   $('[data-sync-on]').hidden = !code;
   $('[data-sync-shown]').textContent = code ? showCode(code) : '';
@@ -537,12 +539,12 @@ async function syncNow({ code = link().code, make = false } = {}) {
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all.read).map(([id, readAt]) => [id, { readAt }]))));
   localStorage.setItem(STAR, JSON.stringify({ star: all.star, unstar: all.unstar }));
   setLink({ code, unread: all.unread });
-  const more = await hlIn(code, answer, !hlChanged(lit), lit).catch(() => false);
+  const hl = await hlIn(code, answer, !hlChanged(lit), lit).catch(() => ({}));
   lastSync = Date.now();
   paint();
-  if (!same || more) soon();
+  if (!same || hl.more) soon();
   $('[data-sync-code]').value = '';
-  return showSync('ok');
+  return showSync(hl.error === 'too many' ? 'tooMany' : 'ok');
 }
 
 onHl((quiet) => { if (!quiet) soon(); });
