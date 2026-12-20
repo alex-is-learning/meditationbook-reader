@@ -191,6 +191,7 @@ else {
     session(FLAG, null);
     for (const el of toggles) strip(el);
     root.classList.remove('pm', 'pm-end', 'pm-ready');
+    if (!root.classList.length) root.removeAttribute('class');
     hud.remove();
     scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
     for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
@@ -218,15 +219,20 @@ else {
     step();
   }, true);
 
-  button.addEventListener('click', () => { if (on) stop(); else start(); });
-  addEventListener('hashchange', () => {
-    if (!on || location.hash.length < 2) return;
-    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  // A click leaves the focus on the button, and Space on a focused button is a click, so the first Space would end the mode.
+  button.addEventListener('click', () => { button.blur(); if (on) stop(); else start(); });
+  const toTarget = (hash) => {
+    if (!on || hash.length < 2) return;
+    let target = null;
+    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch {}
     const k = chunkOfEl(target);
     if (k === null) return;
     show(k);
     if (target.getBoundingClientRect().bottom > innerHeight) target.scrollIntoView({ block: 'center' });
-  });
+  };
+  addEventListener('hashchange', () => toTarget(location.hash));
+  // A second click on the same link changes no address, so no hashchange comes.
+  article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) toTarget(a.getAttribute('href')); });
   let resized = null;
   addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
   broad.addEventListener('change', () => { if (on && !wide()) stop(); });

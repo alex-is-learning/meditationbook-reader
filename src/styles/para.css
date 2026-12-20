@@ -23,6 +23,6 @@ html.pm .pm-first { margin-top: 0 !important; }
 html.pm-end .page { display: none; }
 html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 
-.pm-hud { position: fixed; right: 22px; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 12px; font: 13px/1.4 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; }
+.pm-hud { position: fixed; right: 16px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 4px; background: var(--bg); font: 13px/1.4 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; }
 .pm-hud button { font: 12px/1 var(--sans); color: var(--mute); background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 3px 6px; cursor: pointer; }
 .pm-hud button:hover { color: var(--ink); }

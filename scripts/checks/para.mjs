@@ -102,6 +102,7 @@ ok(`found section pages to walk${only ? ' (PARA_ONLY)' : ''}`, pages.length > 0,
 if (!pages.length) await finish();
 
 const fail = { load: [], coverage: [], order: [], repeats: [], small: [], n: [] };
+const empty = [];
 const nOf = new Map(), tall = [], words = [];
 let chunks = 0;
 const p = await open('');
@@ -117,6 +118,7 @@ for (const [k, pg] of pages.entries()) {
     continue;
   }
   nOf.set(pg.path, r.n);
+  if (!r.base) empty.push(pg.id);
   if (r.missing[0]) fail.coverage.push(`${pg.id}: ${r.missing[0]} of ${r.base} missed [${r.missing[1].join(' | ')}]`);
   if (r.orderBad[0]) fail.order.push(`${pg.id}: ${r.orderBad[0]} out of order [${r.orderBad[1].join(' | ')}]`);
   if (r.repeats[0]) fail.repeats.push(`${pg.id}: ${r.repeats[0]} repeated [${r.repeats[1].join(' | ')}]`);
@@ -132,6 +134,7 @@ await p.close();
 
 const list = (a) => `${a.length} pages; ${a.slice(0, 3).join(' | ')}`;
 ok('every section page has window.mfPara and the walk ran', fail.load.length === 0, list(fail.load));
+ok('every section page has text on the normal page, so no page passes with nothing to prove', empty.length === 0, list(empty));
 ok('coverage: each rendered text node of the normal page shows in at least one step', fail.coverage.length === 0, list(fail.coverage));
 ok('order: the first step of each text node never goes back', fail.order.length === 0, list(fail.order));
 ok('repeats: only the lead text of a split list item shows in two steps', fail.repeats.length === 0, list(fail.repeats));
@@ -268,19 +271,36 @@ else {
   await tp.evaluate((i) => { window.mfPara.go(0); window.mfPara.go(i); }, t.step);
   await settle(tp);
   await blur(tp);
+  // Each line of the chunk must be whole inside the window at some moment between the first press and the next step.
+  const lines = () => tp.evaluate((src, i) => {
+    if (window.mfPara.i !== i) return;
+    window.__lines ??= new Map();
+    for (const node of new Set(new Function(`return (${src})`)()().out)) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const seen = window.__lines.get(node) ?? rects.map(() => false);
+      rects.forEach((r, k) => { if (r.top >= -1 && r.bottom <= innerHeight + 1) seen[k] = true; });
+      window.__lines.set(node, seen);
+    }
+  }, COLLECT.toString(), t.step);
+  await lines();
   const y0 = await tp.evaluate(() => scrollY);
   await tp.keyboard.press('ArrowRight');
   const scrolled = await waitFn(tp, (y0) => scrollY > y0, y0);
   await settle(tp);
+  await lines();
   const stayed = await tp.evaluate((i) => window.mfPara.i === i, t.step);
   ok(`tall chunk (${t.id}, step ${t.step}): the first ArrowRight raises scrollY and keeps the step`, scrolled && stayed);
   let moved = false;
   for (let k = 0; k < 40 && !moved; k++) {
     await tp.keyboard.press('ArrowRight');
     moved = await waitFn(tp, (i) => window.mfPara.i === i + 1, t.step);
-    if (!moved) await settle(tp);
+    if (!moved) { await settle(tp); await lines(); }
   }
   ok('repeated presses reach the next step', moved);
+  const unseen = await tp.evaluate(() => ({ lines: [...window.__lines.values()].flat().length, missed: [...window.__lines.values()].flat().filter((x) => !x).length }));
+  ok('on the way, each line of the tall chunk was whole inside the window', unseen.lines > 0 && unseen.missed === 0, `${unseen.missed} of ${unseen.lines} lines never in the window`);
   await tp.close();
 }
 
