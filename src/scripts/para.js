@@ -123,6 +123,9 @@ else {
   const chunkOf = (unit) => Math.max(0, chunks.findIndex((c) => c.units.includes(unit)));
   const chunkOfEl = (el) => { const u = el && units.find((x) => x.el === el || x.el.contains(el) || el.contains(x.el)); return u ? chunkOf(u) : null; };
   const span = () => (chunks.length ? Math.max(1, chunks.at(-1).units.at(-1).bottom - chunks[0].units[0].top) : 1);
+  // A reload keeps the reader's chunk: app.js keeps the stored place of this section and sets 0 for a new one.
+  const placed = () => { try { const p = JSON.parse(localStorage.getItem(PLACE)); return p?.id === here && p.at > 0 ? p.at : 0; } catch { return 0; } };
+  const byFrac = (frac) => Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001));
   const fracOf = (k) => (k >= chunks.length ? 1 : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
 
   function show(k) {
@@ -170,6 +173,7 @@ else {
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
       else if (location.hash.length > 1) k = chunkOfEl(document.getElementById(decodeURIComponent(location.hash.slice(1)))) ?? 0;
+      else k = byFrac(placed());
     }
     session(BACK, null);
     show(k);
@@ -229,7 +233,7 @@ else {
   window.mfPara = {
     get on() { return on; }, get n() { return chunks.length; }, get i() { return i; }, get at() { return at; },
     go(k) { if (!on) start(); if (on) show(k); },
-    seek(frac) { if (on) show(Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001))); },
+    seek(frac) { if (on) show(byFrac(frac)); },
     stop,
   };
 
