@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as cheerio from 'cheerio';
 
 const PDF = 'public/pdf';
+const ALEX = 'public/pdf/alex';
 const SLICES = 'src/generated/pdf-slices';
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const faults = [];
@@ -14,24 +15,16 @@ const skipped = [];
 const have = (cmd) => { for (const dir of [...(process.env.PATH ?? '').split(':'), '/opt/homebrew/bin']) if (existsSync(join(dir, cmd))) return join(dir, cmd); return null; };
 const pdftotext = have('pdftotext');
 const pdfinfo = have('pdfinfo');
+const pdffonts = have('pdffonts');
 const run = (bin, args) => execFileSync(bin, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 
 if (!existsSync(PDF)) {
   console.log('check:pdf: no public/pdf folder. Run npm run pdf first. Nothing checked.');
   process.exit(1);
 }
-const files = readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort();
-// A part of volume 9 is named meditationbook-9-NN-<slug>.pdf, with NN two digits. The ten others have one number.
-const isPart = (f) => /^meditationbook-9-\d\d-/.test(f);
-const TOUR = 'meditationbook-guided-tour.pdf';
-const tourFile = files.includes(TOUR) ? TOUR : null;
-if (!tourFile) faults.push(`no ${TOUR}`);
-const tenFiles = files.filter((f) => !isPart(f) && f !== TOUR);
-const partFiles = files.filter(isPart);
-if (tenFiles.length !== 10) faults.push(`${tenFiles.length} PDF files for the front matter and the volumes, need 10`);
-
 // pdftotext joins a word that a line break split at a hyphen and drops the hyphen, so hyphens are left out on both sides of the PDF comparison.
 const compact = (s, hyphens = true) => s.normalize('NFKC').replace(/[\s\u200b\ufe0f\u00ad]+/g, '').replace(hyphens ? /$^/ : /[-‐]/g, '');
+
 
 // His page, read the way a browser reads it, with the hidden words made visible by this check's own rule.
 const raw = readFileSync(join(UP, 'index.html'), 'utf8');
@@ -42,43 +35,7 @@ const $ = cheerio.load(shown);
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 const expected = compact($('body').text());
 const appendixIds = new Set($('[id]').toArray().map((e) => e.attribs.id).filter((id) => /^appendix-\d+-/.test(id)));
-if (partFiles.length !== appendixIds.size) faults.push(`${partFiles.length} appendix PDFs, but his page has ${appendixIds.size} appendix headings`);
-else if (partFiles.length !== 14) faults.push(`${partFiles.length} appendix PDFs, need 14`);
-partFiles.forEach((f, i) => { if (Number(f.split('-')[2]) !== i + 1) faults.push(`${f}: part numbers must run 1, 2, 3 in order`); });
-ran.push(`ten files, ${partFiles.length} appendix files (his page has ${appendixIds.size} appendix headings) and the guided tour file`);
 
-const sliceOf = (f) => join(SLICES, f.replace(/\.pdf$/, '.html'));
-const hasHeadings = (f) => (existsSync(sliceOf(f)) ? cheerio.load(readFileSync(sliceOf(f), 'utf8'))('body h1, body h2, body h3, body h4, body h5, body h6').length > 0 : true);
-const bytes = new Map(files.map((f) => [f, readFileSync(join(PDF, f))]));
-
-for (const [f, buf] of bytes) {
-  if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
-  const text = buf.toString('latin1');
-  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
-  if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
-  if (!/\/Type\s*\/Outlines\b/.test(text) && (!isPart(f) || hasHeadings(f))) faults.push(`${f}: no outline`);
-  const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
-  if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
-}
-ran.push('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
-
-const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
-const sliceText = (f) => {
-  const s = cheerio.load(readFileSync(sliceOf(f), 'utf8'));
-  s('.pdf-front').remove();
-  s('head').remove();
-  return compact(s('body').text());
-};
-const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
-if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
-  const all = names.map(sliceText).join('');
-  if (all !== expected) {
-    let i = 0;
-    while (all[i] === expected[i]) i++;
-    faults.push(`the ten slices do not hold the same words as his page, first difference at character ${i}: slices “${all.slice(i, i + 50)}” page “${expected.slice(i, i + 50)}”`);
-  }
-  ran.push(`words of the ten slices equal the words of his page (${expected.length} characters without spaces)`);
-} else skipped.push('words of the slices (src/generated/pdf-slices is missing)');
 
 // The guided tour: his own tour-list section, then each section of the built tour page once, in the order of that page. Sections are found from the heading ids in book.json and his page, not from the render script.
 const tourExpected = (doc, bodyText) => {
@@ -102,6 +59,61 @@ const tourExpected = (doc, bodyText) => {
   const starts = [front, ...ids.map((id) => at.get(id)).filter((i) => i !== undefined && i !== front)];
   return { ids, text: bodyText(starts.map((i) => ns.slice(...range(i)))) };
 };
+
+const checkSet = (S) => {
+const files = readdirSync(S.dir).filter((f) => f.endsWith('.pdf')).sort();
+// A part of volume 9 is named meditationbook-9-NN-<slug>.pdf, with NN two digits. The ten others have one number.
+const isPart = (f) => /^meditationbook-9-\d\d-/.test(f);
+const TOUR = S.alex ? 'meditationbook-guided-tour-alex.pdf' : 'meditationbook-guided-tour.pdf';
+const baseName = (f) => (S.alex ? f.replace(/-alex\.pdf$/, '.pdf') : f);
+const say = (m) => ran.push(S.alex ? `Alex's version: ${m}` : m);
+const a4Files = S.alex ? readdirSync(PDF).filter((f) => f.endsWith('.pdf')).sort() : null;
+if (a4Files && files.join('\n') !== a4Files.map((f) => f.replace(/\.pdf$/, '-alex.pdf')).join('\n')) faults.push(`${S.dir} does not hold one -alex file for each of the ${a4Files.length} files of ${PDF}`);
+const tourFile = files.includes(TOUR) ? TOUR : null;
+if (!tourFile) faults.push(`no ${TOUR}`);
+const tenFiles = files.filter((f) => !isPart(f) && f !== TOUR);
+const partFiles = files.filter(isPart);
+if (partFiles.length !== appendixIds.size) faults.push(`${partFiles.length} appendix PDFs, but his page has ${appendixIds.size} appendix headings`);
+else if (partFiles.length !== 14) faults.push(`${partFiles.length} appendix PDFs, need 14`);
+partFiles.forEach((f, i) => { if (Number(f.split('-')[2]) !== i + 1) faults.push(`${f}: part numbers must run 1, 2, 3 in order`); });
+say(`ten files, ${partFiles.length} appendix files (his page has ${appendixIds.size} appendix headings) and the guided tour file`);
+if (tenFiles.length !== 10) faults.push(`${tenFiles.length} PDF files for the front matter and the volumes, need 10`);
+
+
+const sliceOf = (f) => join(SLICES, baseName(f).replace(/\.pdf$/, '.html'));
+const hasHeadings = (f) => (existsSync(sliceOf(f)) ? cheerio.load(readFileSync(sliceOf(f), 'utf8'))('body h1, body h2, body h3, body h4, body h5, body h6').length > 0 : true);
+const bytes = new Map(files.map((f) => [f, readFileSync(join(S.dir, f))]));
+
+for (const [f, buf] of bytes) {
+  if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
+  const text = buf.toString('latin1');
+  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
+  if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
+  if (!/\/Type\s*\/Outlines\b/.test(text) && (!isPart(f) || hasHeadings(f))) faults.push(`${f}: no outline`);
+  const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
+  if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
+}
+say('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
+
+const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
+const sliceText = (f) => {
+  const s = cheerio.load(readFileSync(sliceOf(f), 'utf8'));
+  s('.pdf-front').remove();
+  s('head').remove();
+  return compact(s('body').text());
+};
+if (!S.alex) {
+const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
+if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
+  const all = names.map(sliceText).join('');
+  if (all !== expected) {
+    let i = 0;
+    while (all[i] === expected[i]) i++;
+    faults.push(`the ten slices do not hold the same words as his page, first difference at character ${i}: slices “${all.slice(i, i + 50)}” page “${expected.slice(i, i + 50)}”`);
+  }
+  say(`words of the ten slices equal the words of his page (${expected.length} characters without spaces)`);
+} else skipped.push('words of the slices (src/generated/pdf-slices is missing)');
+
 const sliceOfTour = tourFile && existsSync(sliceOf(tourFile));
 if (sliceOfTour) {
   const t = tourExpected($, (groups) => compact($.text(groups.flat())));
@@ -113,7 +125,7 @@ if (sliceOfTour) {
       while (got[i] === t.text[i]) i++;
       faults.push(`the guided tour slice does not hold the words of the tour sections in his page, in the order of the tour page, first difference at character ${i}: slice “${got.slice(i, i + 50)}” page “${t.text.slice(i, i + 50)}”`);
     }
-    ran.push(`words of the guided tour slice equal his tour-list section plus the ${t.ids.length} sections of the built tour page, each once, in that order (${got.length} characters without spaces)`);
+    say(`words of the guided tour slice equal his tour-list section plus the ${t.ids.length} sections of the built tour page, each once, in that order (${got.length} characters without spaces)`);
   }
 } else skipped.push('words of the guided tour (slice is missing)');
 
@@ -126,25 +138,27 @@ if (whole9 && partFiles.length && existsSync(SLICES) && [whole9, ...partFiles].e
     while (together[i] === volume[i]) i++;
     faults.push(`the appendix slices, in order, do not hold the same words as the volume 9 slice, first difference at character ${i}: parts “${together.slice(i, i + 50)}” volume “${volume.slice(i, i + 50)}”`);
   }
-  ran.push(`words of the ${partFiles.length} appendix slices, in order, equal the words of the volume 9 slice (${volume.length} characters without spaces)`);
+  say(`words of the ${partFiles.length} appendix slices, in order, equal the words of the volume 9 slice (${volume.length} characters without spaces)`);
 } else skipped.push('words of the appendix slices against the volume 9 slice (slices or files are missing)');
+
+}
 
 if (pdftotext) {
   const restOf = new Map();
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
-    const first = run(pdftotext, ['-f', '1', '-l', '1', join(PDF, f), '-']);
+    const first = run(pdftotext, ['-f', '1', '-l', '1', join(S.dir, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
     if (f === TOUR && !/Guided tour: Mark.s own picks, in his order/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the cover line is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
     // The crop leaves out the footer, which holds the page numbers.
-    const text = run(pdftotext, ['-y', '0', '-H', '790', '-W', '595', join(PDF, f), '-']);
+    const text = run(pdftotext, ['-y', '0', '-H', ...(S.alex ? ['568', '-W', '448'] : ['790', '-W', '595']), join(S.dir, f), '-']);
     const afterNotice = text.slice(text.search(/collaborators\.\s/) );
     const rest = afterNotice.slice(afterNotice.indexOf('collaborators.') + 'collaborators.'.length);
     restOf.set(f, compact(rest, false));
   }
   const all = names.map((f) => restOf.get(f)).join('');
-  ran.push(`notice, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
+  say(`notice, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
   // The numbers of an ordered list are drawn by the browser and show up in the PDF text.
   const $n = cheerio.load(shown);
   $n('body script, body noscript, body #darkmode, body .paypal-button').remove();
@@ -161,7 +175,7 @@ if (pdftotext) {
   const named = off.slice(0, 10).map((c) => `U+${c.codePointAt(0).toString(16)} (PDFs ${got.get(c) ?? 0}, page ${want.get(c) ?? 0})`).join(', ');
   // An older pdftotext drops one glyph beside an overline. A lost font or a cut page loses thousands of characters, so 20 is the limit.
   if (miscount > 20) faults.push(`the PDF text and his page count these characters differently: ${named}`);
-  ran.push(`the text of the ten PDFs (pdftotext, footers cropped) has the same characters as his page plus list numbers: ${miscount} of ${expectedPdf.length} characters counted differently, limit 20${miscount ? ` (${named})` : ''}`);
+  say(`the text of the ten PDFs (pdftotext, footers cropped) has the same characters as his page plus list numbers: ${miscount} of ${expectedPdf.length} characters counted differently, limit 20${miscount ? ` (${named})` : ''}`);
 
   if (tourFile && existsSync('dist/tour/index.html')) {
     const t = tourExpected($n, (groups) => compact($n.text(groups.flat()), false));
@@ -170,7 +184,7 @@ if (pdftotext) {
     const mis = diff.reduce((n, c) => n + Math.abs((g.get(c) ?? 0) - (w.get(c) ?? 0)), 0);
     const nm = diff.slice(0, 10).map((c) => `U+${c.codePointAt(0).toString(16)} (PDF ${g.get(c) ?? 0}, page ${w.get(c) ?? 0})`).join(', ');
     if (mis > 20) faults.push(`the text of the guided tour PDF and the tour sections of his page count these characters differently: ${nm}`);
-    ran.push(`the text of the guided tour PDF has the same characters as its sections of his page plus list numbers: ${mis} of ${t.text.length} characters counted differently, limit 20${mis ? ` (${nm})` : ''}`);
+    say(`the text of the guided tour PDF has the same characters as its sections of his page plus list numbers: ${mis} of ${t.text.length} characters counted differently, limit 20${mis ? ` (${nm})` : ''}`);
   }
 
   if (whole9 && partFiles.length) {
@@ -180,42 +194,64 @@ if (pdftotext) {
     const mis = diff.reduce((n, c) => n + Math.abs((g.get(c) ?? 0) - (w.get(c) ?? 0)), 0);
     const nm = diff.slice(0, 10).map((c) => `U+${c.codePointAt(0).toString(16)} (parts ${g.get(c) ?? 0}, volume ${w.get(c) ?? 0})`).join(', ');
     if (mis > 20) faults.push(`the text of the appendix PDFs and of the volume 9 PDF count these characters differently: ${nm}`);
-    ran.push(`the text of the ${partFiles.length} appendix PDFs together has the same characters as the volume 9 PDF after the covers: ${mis} of ${restOf.get(whole9).length} characters counted differently, limit 20${mis ? ` (${nm})` : ''}`);
+    say(`the text of the ${partFiles.length} appendix PDFs together has the same characters as the volume 9 PDF after the covers: ${mis} of ${restOf.get(whole9).length} characters counted differently, limit 20${mis ? ` (${nm})` : ''}`);
   }
 } else skipped.push('notice on page 1 and PDF text against his page (pdftotext is not installed)');
 
 if (pdfinfo) {
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
-    const out = run(pdfinfo, [join(PDF, f)]);
+    const out = run(pdfinfo, [join(S.dir, f)]);
     const pages = Number(out.match(/^Pages:\s+(\d+)/m)?.[1] ?? 0);
     if (pages < 1) faults.push(`${f}: pdfinfo shows ${pages} pages`);
     if (!/^Title:\s+Meditation from Cold Start/m.test(out)) faults.push(`${f}: no title in the file`);
-    if (f === TOUR && !/^Title:.*, guided tour$/m.test(out)) faults.push(`${f}: the title does not end with “, guided tour”`);
+    if (f === TOUR && !/^Title:.*, guided tour(, Alex’s version)?$/m.test(out)) faults.push(`${f}: the title does not end with “, guided tour”`);
+    if (S.alex) {
+      if (!/^Title:.*, Alex’s version$/m.test(out)) faults.push(`${f}: the title does not end with “, Alex’s version”`);
+      const size = out.match(/^Page size:\s+([\d.]+) x ([\d.]+) pts/m);
+      if (!size || Math.abs(Number(size[1]) - 447.3) > 1 || Math.abs(Number(size[2]) - 596.4) > 1) faults.push(`${f}: page size is ${size ? `${size[1]} x ${size[2]}` : 'not shown'} pt, need 447.3 x 596.4`);
+    }
   }
-  ran.push('pdfinfo: pages and title');
+  say(S.alex ? 'pdfinfo: pages, title and page size 447.3 x 596.4 pt' : 'pdfinfo: pages and title');
 } else skipped.push('pdfinfo (not installed)');
 
+if (S.alex) {
+  if (pdffonts && tourFile) {
+    if (!/EBGaramond/.test(run(pdffonts, [join(S.dir, tourFile)]))) faults.push(`${tourFile}: no font with EBGaramond in its name`);
+    say('pdffonts: a font named EBGaramond in the guided tour file');
+  } else skipped.push('pdffonts (not installed)');
+}
+
 const list = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : null;
-if (!list || list.length !== 11 + partFiles.length || list.filter((e) => !e.part && !e.tour).length !== 10 || list.filter((e) => e.tour).length !== 1 || list.find((e) => e.tour)?.file !== TOUR || list.find((e) => e.tour)?.volume !== undefined) faults.push(`src/generated/pdfs.json does not list ten files, the guided tour and ${partFiles.length} parts`);
-else for (const e of list) if (!bytes.has(e.file) || bytes.get(e.file).length !== e.bytes) faults.push(`pdfs.json: ${e.file} does not match the file`);
-if (list) {
+const entryOf = (e) => (S.alex ? { file: e.alex?.file.replace(/^alex\//, ''), bytes: e.alex?.bytes } : e);
+if (!list || list.length !== 11 + partFiles.length || list.filter((e) => !e.part && !e.tour).length !== 10 || list.filter((e) => e.tour).length !== 1 || list.find((e) => e.tour)?.file !== baseName(TOUR) || list.find((e) => e.tour)?.volume !== undefined) faults.push(`src/generated/pdfs.json does not list ten files, the guided tour and ${partFiles.length} parts`);
+else for (const e of list) {
+  const { file, bytes: size } = entryOf(e);
+  if (!file || !bytes.has(file) || bytes.get(file).length !== size) faults.push(`pdfs.json: ${S.alex ? 'the alex entry of ' : ''}${e.file} does not match the file`);
+}
+if (list && !S.alex) {
   const ps = list.filter((e) => e.part).sort((a, b) => a.part - b.part);
   if (ps.some((e, i) => e.part !== i + 1 || e.of !== partFiles.length || e.volume !== 9 || !e.section)) faults.push('pdfs.json: the parts are not numbered 1 to N with of, volume 9 and section');
 }
-ran.push('pdfs.json matches the files, lists the guided tour, and its parts are numbered');
+say('pdfs.json matches the files, lists the guided tour, and its parts are numbered');
 
 // The zip for "Download all" holds every PDF once, with the same bytes. unzip reads it, not the script that wrote it.
-const ZIP = 'meditationbook-pdfs';
+const ZIP = S.alex ? 'meditationbook-pdfs-alex' : 'meditationbook-pdfs';
 const unzip = have('unzip');
-if (!existsSync(join(PDF, `${ZIP}.zip`))) faults.push(`${ZIP}.zip is missing. npm run pdf makes it after the last PDF`);
+if (!existsSync(join(S.dir, `${ZIP}.zip`))) faults.push(`${ZIP}.zip is missing. npm run pdf makes it after the last PDF`);
 else if (unzip) {
-  const z = join(PDF, `${ZIP}.zip`);
+  const z = join(S.dir, `${ZIP}.zip`);
   const nameIn = (f) => `${ZIP}/${isPart(f) ? 'volume-9-by-appendix/' : ''}${f}`;
   const inZip = run(unzip, ['-Z1', z]).trim().split('\n').sort();
-  if (inZip.join('\n') !== files.map(nameIn).sort().join('\n')) faults.push(`${ZIP}.zip does not hold exactly the ${files.length} PDFs of ${PDF}: it has ${inZip.length} files. Make the zip after the last PDF (scripts/make-zip.mjs)`);
+  if (inZip.join('\n') !== files.map(nameIn).sort().join('\n')) faults.push(`${ZIP}.zip does not hold exactly the ${files.length} PDFs of ${S.dir}: it has ${inZip.length} files. Make the zip after the last PDF (scripts/make-zip.mjs)`);
   else for (const f of files) if (!execFileSync(unzip, ['-p', z, nameIn(f)], { maxBuffer: 1 << 28 }).equals(bytes.get(f))) faults.push(`${ZIP}.zip: ${f} does not have the bytes of the file`);
-  ran.push(`${ZIP}.zip holds the ${files.length} PDFs, each with the bytes of its file (unzip)`);
+  say(`${ZIP}.zip holds the ${files.length} PDFs, each with the bytes of its file (unzip)`);
 } else skipped.push('the zip against the files (unzip is not installed)');
+
+};
+
+checkSet({ dir: PDF, alex: false });
+if (existsSync(ALEX)) checkSet({ dir: ALEX, alex: true });
+else faults.push(`${ALEX} is missing: the second set was not made`);
 
 console.log(`check:pdf proofs that ran:\n  - ${ran.join('\n  - ')}`);
 if (skipped.length) console.log(`check:pdf proofs that did not run:\n  - ${skipped.join('\n  - ')}`);

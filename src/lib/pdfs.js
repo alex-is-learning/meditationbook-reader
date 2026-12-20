@@ -7,6 +7,8 @@ export const pdfOfSection = (id) => pdfs.find((p) => p.part && p.section === id)
 export const tourPdf = () => pdfs.find((p) => p.tour);
 export const clickName = (p) => (p.tour ? 'pdf-tour' : p.part ? `pdf-${p.volume}-${p.part}` : `pdf-${p.volume}`);
 export const pdfHref = (p) => `/pdf/${p.file}`;
+export const alexHref = (p) => `/pdf/${p.alex.file}`;
 export const megabytes = (bytes) => (bytes / 1048576).toFixed(1);
-const ZIP = 'meditationbook-pdfs.zip';
-export const zip = existsSync(`public/pdf/${ZIP}`) ? { href: `/pdf/${ZIP}`, bytes: statSync(`public/pdf/${ZIP}`).size } : null;
+const zipAt = (name) => (existsSync(`public/pdf/${name}`) ? { href: `/pdf/${name}`, bytes: statSync(`public/pdf/${name}`).size } : null);
+export const zip = zipAt('meditationbook-pdfs.zip');
+export const zipAlex = zipAt('alex/meditationbook-pdfs-alex.zip');
