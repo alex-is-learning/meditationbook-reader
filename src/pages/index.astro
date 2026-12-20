@@ -97,7 +97,7 @@ const linesOf = (list) => {
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
-      <p class="also"><a href="/start/">Quick start guide</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}</p>
+      <p class="also"><a href="/start/">Quick start guide</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/starred/">Starred</a></p>
       <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (

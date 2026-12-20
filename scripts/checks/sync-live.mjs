@@ -28,7 +28,7 @@ try {
   const found = await get(keyOf(code), { access: 'private', useCache: false, token });
   const text = found?.statusCode === 200 ? await new Response(found.stream).text() : '';
   const files = (await list({ prefix: 'sync/', token })).blobs.map((b) => b.pathname);
-  ok('the stored file is named by a hash, and holds the ticks and nothing else', files.includes(keyOf(code)) && files.every((f) => /^sync\/[0-9a-f]{64}\.json$/.test(f)) && !files.join().includes(code) && !text.includes(code) && Object.keys(JSON.parse(text)).join() === 'read,unread' && Object.keys(JSON.parse(text).read).every((id) => /^zz-live-check-\d$/.test(id)), `${files.length} file(s) in the store, ${text.length} characters`);
+  ok('the stored file is named by a hash, and holds the ticks, the stars and nothing else', files.includes(keyOf(code)) && files.every((f) => /^sync\/[0-9a-f]{64}\.json$/.test(f)) && !files.join().includes(code) && !text.includes(code) && Object.keys(JSON.parse(text)).join() === 'read,unread,star,unstar' && Object.keys(JSON.parse(text).read).every((id) => /^zz-live-check-\d$/.test(id)), `${files.length} file(s) in the store, ${text.length} characters`);
 } finally {
   ok('"forget" deletes it', call({ code, forget: true }).body.forgotten === true);
   ok('the file is gone from the store', !(await list({ prefix: 'sync/', token })).blobs.some((b) => b.pathname === keyOf(code)));

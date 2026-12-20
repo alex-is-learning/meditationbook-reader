@@ -6,6 +6,8 @@ const LINK = 'mfcstcm_sync_v1';
 // Where the reader is, and how the reader likes the text. Both are for this device only and are not part of the sync record.
 const PLACE = 'mfcstcm_place_v1';
 const LOOK = 'mfcstcm_look_v1';
+// Starred sections: { star: { id: time }, unstar: { id: time } }. It goes with the sync code like the ticks.
+const STAR = 'mfcstcm_star_v1';
 const RESUME = 'mfcstcm_resume';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -25,6 +27,21 @@ const link = () => {
   } catch { return { unread: {} }; }
 };
 const setLink = (v) => localStorage.setItem(LINK, JSON.stringify(v));
+const stars = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(STAR) ?? '{}');
+    const own = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+    return v && typeof v === 'object' ? { star: own(v.star), unstar: own(v.unstar) } : { star: {}, unstar: {} };
+  } catch { return { star: {}, unstar: {} }; }
+};
+const toggleStar = (id) => {
+  const v = stars(), now = new Date().toISOString();
+  if (v.star[id]) { delete v.star[id]; v.unstar[id] = now; }
+  else { v.star[id] = now; delete v.unstar[id]; }
+  localStorage.setItem(STAR, JSON.stringify(v));
+  paint();
+  soon();
+};
 const save = (state) => { localStorage.setItem(KEY, JSON.stringify(state)); paint(); soon(); };
 const toggle = (id) => {
   const state = load(), now = new Date().toISOString(), l = link();
@@ -35,12 +52,24 @@ const toggle = (id) => {
 };
 
 function paint() {
-  const state = load();
+  const state = load(), starred = stars().star;
   for (const el of $$('[data-id]')) {
-    const on = !!state[el.dataset.id];
+    const on = !!state[el.dataset.id], marked = !!starred[el.dataset.id];
     el.classList.toggle('is-read', on);
+    el.classList.toggle('is-starred', marked);
     $('.tick', el)?.setAttribute('aria-pressed', on);
+    $('.star', el)?.setAttribute('aria-pressed', marked);
   }
+  for (const b of $$('[data-star]')) {
+    const on = !!starred[b.dataset.star];
+    b.setAttribute('aria-pressed', on);
+    b.textContent = on ? '★ Starred' : '☆ Star';
+  }
+  const starCount = Object.keys(starred).length;
+  document.documentElement.toggleAttribute('data-starred', starCount > 0);
+  for (const el of $$('[data-star-total]')) el.textContent = starCount;
+  const kept = $('[data-starred-list]');
+  if (kept) $('.none-yet', kept).hidden = $$('.row.is-starred', kept).length > 0;
   for (const b of $$('[data-mark]')) {
     const on = !!state[b.dataset.mark];
     b.setAttribute('aria-pressed', on);
@@ -66,8 +95,12 @@ document.addEventListener('click', (e) => {
   if (tick) toggle(tick.closest('[data-id]').dataset.id);
   const mark = e.target.closest('[data-mark]');
   if (mark) toggle(mark.dataset.mark);
+  const star = e.target.closest('.star');
+  if (star) toggleStar(star.closest('[data-id]').dataset.id);
+  const starBtn = e.target.closest('[data-star]');
+  if (starBtn) toggleStar(starBtn.dataset.star);
 });
-addEventListener('storage', (e) => { if (e.key === KEY) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
+addEventListener('storage', (e) => { if (e.key === KEY || e.key === STAR) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
 document.addEventListener('mouseover', (e) => {
   const a = e.target.closest?.('.strip a');
@@ -397,8 +430,8 @@ $('[data-import]').addEventListener('click', () => {
 // A tick with no readable time (from text pasted by hand) gets an old time, so that it is the same in each snapshot.
 const time = (v) => { const d = new Date(v); return Number.isNaN(+d) ? '2000-01-01T00:00:00.000Z' : d.toISOString(); };
 const marksOf = (o, at) => Object.fromEntries(Object.entries(o).filter(([id]) => okId(id)).map(([id, v]) => [id, time(at(v))]));
-const snapshot = () => ({ read: marksOf(load(), (v) => v?.readAt), unread: marksOf(link().unread, (v) => v) });
-const canon = (s) => JSON.stringify([Object.entries(s.read).sort(), Object.entries(s.unread).sort()]);
+const snapshot = () => ({ read: marksOf(load(), (v) => v?.readAt), unread: marksOf(link().unread, (v) => v), star: marksOf(stars().star, (v) => v), unstar: marksOf(stars().unstar, (v) => v) });
+const canon = (s) => JSON.stringify([s.read, s.unread, s.star, s.unstar].map((o) => Object.entries(o).sort()));
 const SYNC_WORDS = {
   ok: 'Synced.',
   offline: 'No connection. Your ticks are still in this browser, and the site will try again later.',
@@ -448,8 +481,10 @@ async function syncNow({ code = link().code, make = false } = {}) {
   // If a tick did change (in this tab or in another), keep it and sync again.
   const here = snapshot();
   const same = canon(here) === canon(sent);
-  const all = same ? answer : merge(answer, here);
+  const got = { ...answer, star: answer.star ?? {}, unstar: answer.unstar ?? {} };
+  const all = same ? got : merge(got, here);
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all.read).map(([id, readAt]) => [id, { readAt }]))));
+  localStorage.setItem(STAR, JSON.stringify({ star: all.star, unstar: all.unstar }));
   setLink({ code, unread: all.unread });
   lastSync = Date.now();
   paint();

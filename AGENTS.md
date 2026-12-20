@@ -90,6 +90,16 @@ A reader can keep the same ticks on each device with no account. Alex chose this
 - `npm run dev` has no endpoint. Test sync with `npm run check:pages`, which serves `/api/sync/` from memory, or on the deployed site.
 - The Vercel Firewall has one rule, "Sync request limit": 30 requests a minute from one address to `/api/sync`, then HTTP 429 (`vercel firewall rules list`). The rule is a project setting and is not in the repo. A record never expires. Each page view by a reader with a code makes one request. Use above the included Blob amounts of the Vercel plan costs money.
 
+## Stars
+
+A reader can star a section. The star is for this reader and goes with the sync code. There is no share link yet.
+
+- Key: `localStorage` `mfcstcm_star_v1` = `{ star: { id: time }, unstar: { id: time } }`. A star sets `star[id]` and deletes `unstar[id]`. An un-star does the reverse. Read it defensively (`stars()` in `src/scripts/app.js`). Never change the shape or name of `mfcstcm_read_v1`, `mfcstcm_sync_v1`, `mfcstcm_place_v1` or `mfcstcm_look_v1`: a browser with old data must keep its ticks and its code.
+- Where the mark shows: a `button.star` at the right end of each `Row` (faint until hover or focus, always visible on a touch screen, solid when on); a `data-star` button beside "Mark as read" on a section page (in the header, hidden below 700 px, and at the end); a small ★ on the first piece of a home page bar (a shape, because colour already means tour, draft and stub); the header link `data-stars` with the count; the `/starred/` page (`src/pages/starred.astro`), which lists the starred rows in book order and is not in the search index. A line "Starred" is in the list under the tour on the home page.
+- `paint()` sets `is-starred` on each `[data-id]`, the pressed state of each star button, the number in the header link, and the attribute `data-starred` on `<html>`. The inline script in the `<head>` of `Base.astro` sets that attribute before the first paint, so the header link does not jump. CSS shows the link only with that attribute and raises the home title's `padding-right` for it (above 1060 px). Change both when you add a tool.
+- Sync: `snapshot()` sends `star` and `unstar` with the ticks, and `canon()` covers all four lists. The answer is handled by the same rule as the ticks (the answer replaces the stars when nothing changed during the request, else merge and sync again). An answer with no star lists means empty lists. `merge()` in `lib/merge.js` is the one rule. "Stop sync" and "Delete the copy on the site" leave the stars in the browser.
+- Test: `npm run check:pages` has one block marked `stars (begin)` to `stars (end)` in `scripts/checks/pages.mjs`.
+
 ## How it works
 
 1. `scripts/fetch-upstream.mjs` gets the book into `.upstream/`. Vercel and local builds get the commit in `upstream-state.json`, which passed the checks. Only the daily sync sets `SYNC` and gets the newest one.

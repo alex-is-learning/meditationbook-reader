@@ -8,4 +8,5 @@ const width = Math.min(100, Math.max(2, (100 * s.wordCount) / 250 / 25));
   <a href={s.route} data-pre={s.id}><span set:html={titleHtml(s.title)} />{s.gloss && <i class="gloss">{s.gloss}</i>}</a>
   <span class="len" aria-hidden="true"><i style={`width:${width.toFixed(1)}%`}></i></span>
   <span class="min">{s.wordCount < 125 ? '<1 min' : duration(s.readMinutes)}</span>
+  <button class="star" type="button" aria-pressed="false" aria-label={`Star: ${s.title}`}></button>
 </li>
