@@ -23,7 +23,7 @@ else {
   const lede = article.querySelector('.lede');
   const end = document.querySelector('nav.end');
   const here = document.querySelector('[data-mark]')?.dataset.mark;
-  let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null;
+  let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
 
   const leaf = (el, ctx) => {
     const text = el.textContent.trim();
@@ -86,7 +86,10 @@ else {
   function build() {
     for (const el of toggles) el.classList.remove(...MARKS);
     root.classList.remove('pm-end');
-    const pad = parseFloat(getComputedStyle(article).paddingTop) || 0;
+    const cs = getComputedStyle(article), box = article.getBoundingClientRect();
+    const pad = parseFloat(cs.paddingTop) || 0;
+    head.style.left = `${box.left + scrollX + parseFloat(cs.paddingLeft)}px`;
+    head.style.width = `${box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)}px`;
     const soft = Math.max(260, innerHeight - pad - 72) * 0.82;
     const y = scrollY;
     const shown = units.filter((u) => {
@@ -145,6 +148,7 @@ else {
     if (chunk) for (let el = chunk.units[0].el; el && el !== article; el = el.parentElement) el.classList.add('pm-first');
     root.classList.toggle('pm-end', i === chunks.length);
     hud.firstChild.textContent = chunk ? `${i + 1} / ${chunks.length}` : '';
+    head.hidden = i === 0;
     scrollTo(0, 0);
     at = fracOf(i);
     if (here) try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {}
@@ -169,7 +173,12 @@ else {
     hud.className = 'pm-hud';
     hud.innerHTML = '<span data-para-count></span><button type="button" data-para-off>Esc</button>';
     hud.lastChild.addEventListener('click', stop);
-    document.body.append(hud);
+    // From the second chunk on the title is out of view, so a small copy of it stays above the text.
+    head = document.createElement('div');
+    head.className = 'pm-head';
+    head.append(document.createElement('span'));
+    head.firstChild.textContent = (article.querySelector('h1')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    document.body.append(head, hud);
     build();
     let k = seen ? chunkOf(seen) : 0;
     if (auto) {
@@ -193,6 +202,7 @@ else {
     root.classList.remove('pm', 'pm-end', 'pm-ready');
     if (!root.classList.length) root.removeAttribute('class');
     hud.remove();
+    head.remove();
     scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
     for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
     units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
