@@ -204,6 +204,19 @@ if (list) {
 }
 ran.push('pdfs.json matches the files, lists the guided tour, and its parts are numbered');
 
+// The zip for "Download all" holds every PDF once, with the same bytes. unzip reads it, not the script that wrote it.
+const ZIP = 'meditationbook-pdfs';
+const unzip = have('unzip');
+if (!existsSync(join(PDF, `${ZIP}.zip`))) faults.push(`${ZIP}.zip is missing. npm run pdf makes it after the last PDF`);
+else if (unzip) {
+  const z = join(PDF, `${ZIP}.zip`);
+  const nameIn = (f) => `${ZIP}/${isPart(f) ? 'volume-9-by-appendix/' : ''}${f}`;
+  const inZip = run(unzip, ['-Z1', z]).trim().split('\n').sort();
+  if (inZip.join('\n') !== files.map(nameIn).sort().join('\n')) faults.push(`${ZIP}.zip does not hold exactly the ${files.length} PDFs of ${PDF}: it has ${inZip.length} files. Make the zip after the last PDF (scripts/make-zip.mjs)`);
+  else for (const f of files) if (!execFileSync(unzip, ['-p', z, nameIn(f)], { maxBuffer: 1 << 28 }).equals(bytes.get(f))) faults.push(`${ZIP}.zip: ${f} does not have the bytes of the file`);
+  ran.push(`${ZIP}.zip holds the ${files.length} PDFs, each with the bytes of its file (unzip)`);
+} else skipped.push('the zip against the files (unzip is not installed)');
+
 console.log(`check:pdf proofs that ran:\n  - ${ran.join('\n  - ')}`);
 if (skipped.length) console.log(`check:pdf proofs that did not run:\n  - ${skipped.join('\n  - ')}`);
 if (faults.length) {

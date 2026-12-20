@@ -10,7 +10,7 @@
     "compile": "node scripts/compile-book.mjs",
     "dev": "npm run fetch && npm run compile && astro dev",
     "build": "npm run fetch && npm run compile && npm run pdf && astro build && pagefind --site dist",
-    "pdf": "node scripts/make-pdfs.mjs",
+    "pdf": "node scripts/make-pdfs.mjs && node scripts/make-zip.mjs",
     "check:text": "node scripts/checks/text.mjs",
     "check:links": "node scripts/checks/links.mjs",
     "check:notice": "node scripts/checks/notice.mjs",

@@ -225,6 +225,8 @@ const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => ({ part: r
 const at9 = rows.findIndex((r) => !r.part && /^\/pdf\/meditationbook-9-/.test(r.href));
 const under9 = rows.slice(at9 + 1, at9 + 1 + partList.length);
 ok('the /pdf/ page lists the parts of volume 9 under its row, each with its own file and counter name', partList.length === 14 && at9 >= 0 && under9.length === 14 && under9.every((r, i) => r.part && r.href === `/pdf/${partList[i].file}` && r.click === `pdf-9-${i + 1}`) && rows[at9].click === 'pdf-9' && rows.filter((r) => r.part).length === 14, `${rows.length} rows, ${under9.length} parts under volume 9`);
+const allLink = await pdfPage.$eval('a[data-goatcounter-click="pdf-all"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
+ok('the /pdf/ page has a "Download all" link to the zip, and the zip is in the build', allLink?.href === '/pdf/meditationbook-pdfs.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allLink.text) && existsSync(join(DIST, 'pdf/meditationbook-pdfs.zip')), JSON.stringify(allLink));
 await pdfPage.close();
 const sample = partList[1];
 const sectionPage = await open(`/v/9/${sample?.section}/`, { context: ctx });
