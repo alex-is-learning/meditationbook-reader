@@ -31,6 +31,7 @@ const fail = (m) => { console.error(`PDF build failed: ${m}`); process.exit(1); 
 const bookData = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
 const { upstream } = bookData;
 const volumes = JSON.parse(readFileSync('src/config/volumes.json', 'utf8'));
+const donate = JSON.parse(readFileSync('src/config/donate.json', 'utf8'));
 
 // ---------- Slice his page ----------
 
@@ -131,6 +132,7 @@ h1, h2, h3, h4 { break-after: avoid; }
 .pdf-front p { line-height: 1.3; margin: 0 0 .6em; }
 .pdf-front .name { font-size: 2em; font-weight: bold; line-height: 1.15; }
 .pdf-front .part { font-size: 1.3em; margin-bottom: 1.6em; }
+.pdf-front .give a { text-decoration: underline; }
 .pdf-front .notice { margin-top: 2em; padding: .8em 1em; border: 1.5pt solid #121212; font-size: .9em; }
 .pdf-front .notice a { font-weight: bold; text-decoration: underline; }
 `;
@@ -224,6 +226,7 @@ const doc = (p) => `<!doctype html>
 <p class="name">${NAME}</p>
 <p>by “meditationstuff” and collaborators</p>
 <p class="part">${p.line}</p>
+<p class="give">Please consider donating to Mark: <a href="${donate.patreon}">${donate.patreon.replace(/^https:\/\/www\./, '')}</a> or <a href="${donate.paypal}">PayPal</a>.</p>
 <p class="notice">This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a href="${upstream.canonicalUrl}">meditationbook.page</a> and may be newer than this PDF.
 Copied from <a href="${commit}">version ${upstream.commitShortSha}, ${longDate(upstream.commitDate)}</a>.
 All rights in the text belong to “meditationstuff” and collaborators.</p>

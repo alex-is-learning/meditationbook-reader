@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as cheerio from 'cheerio';
+import { donateOf } from './lib.mjs';
 
 const PDF = 'public/pdf';
 const WIDE = 'public/pdf/wide-margins';
@@ -34,6 +35,9 @@ const shown = raw.slice(0, cut) + raw.slice(cut).replace(/<(\/?)([a-zA-Z][\w-]*)
 const $ = cheerio.load(shown);
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 const expected = compact($('body').text());
+// The title page of each PDF asks for a donation to Mark. The two addresses are read here from his own page.
+const donate = donateOf(raw);
+if (donate.length !== 2) faults.push(`his page has ${donate.length} donation addresses, need his Patreon link and his PayPal button`);
 const appendixIds = new Set($('[id]').toArray().map((e) => e.attribs.id).filter((id) => /^appendix-\d+-/.test(id)));
 
 
@@ -87,13 +91,14 @@ const bytes = new Map(files.map((f) => [f, readFileSync(join(S.dir, f))]));
 for (const [f, buf] of bytes) {
   if (buf.subarray(0, 4).toString('latin1') !== '%PDF') faults.push(`${f}: does not start with %PDF`);
   const text = buf.toString('latin1');
-  if (/paypal/i.test(text)) faults.push(`${f}: contains "paypal"`);
+  if (/paypal/i.test(donate.reduce((t, h) => t.replaceAll(`/URI (${h})`, ''), text))) faults.push(`${f}: contains "paypal" outside the donation link of the title page`);
+  for (const h of donate) if (!text.includes(`/URI (${h})`)) faults.push(`${f}: no link to ${h} in the file`);
   if (/googletagmanager/i.test(text)) faults.push(`${f}: contains "googletagmanager"`);
   if (!/\/Type\s*\/Outlines\b/.test(text) && (!isPart(f) || hasHeadings(f))) faults.push(`${f}: no outline`);
   const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
   if (!counts.length || Math.max(...counts) < 1) faults.push(`${f}: no pages`);
 }
-say('%PDF header, no paypal or googletagmanager, outline, at least one page (read from the bytes)');
+say('%PDF header, no paypal but the donation link, no googletagmanager, the two donation links, outline, at least one page (read from the bytes)');
 
 const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
 const sliceText = (f) => {
@@ -148,6 +153,8 @@ if (pdftotext) {
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(S.dir, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
+    // A narrow page can break the line at any space or after the slash, so the spaces are left out.
+    if (!first.replace(/\s+/g, '').includes('PleaseconsiderdonatingtoMark:patreon.com/meditationstufforPayPal.')) faults.push(`${f}: the donation line is not on page 1`);
     if (f === TOUR && !/Guided tour: Mark.s own picks, in his order/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the cover line is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
@@ -158,7 +165,7 @@ if (pdftotext) {
     restOf.set(f, compact(rest, false));
   }
   const all = names.map((f) => restOf.get(f)).join('');
-  say(`notice, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
+  say(`notice, donation line, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
   // The numbers of an ordered list are drawn by the browser and show up in the PDF text.
   const $n = cheerio.load(shown);
   $n('body script, body noscript, body #darkmode, body .paypal-button').remove();

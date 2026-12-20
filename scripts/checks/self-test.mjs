@@ -53,7 +53,7 @@ const mutations = [
   ['remove an id', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); }, /\(b\)/],
   ['move id to wrong page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace(/ id="95"/, '')); wr(d, 'start/index.html', rd(d, 'start/index.html').replace('</body>', '<span id="95"></span></body>')); }, /\(c\)/],
   ['duplicate id in a page', 'links', (d) => { const f = pageOf('95'); wr(d, f, rd(d, f).replace('</body>', '<span id="95"></span><span id="95"></span></body>')); }, /\(e\)/],
-  ['change an external href', 'links', (d) => { const f = find(d, /^v\//).find((x) => /<a [^>]*href="https:\/\/(?!meditationbook)/.test(rd(d, x))); wr(d, f, rd(d, f).replace(/(<a [^>]*href=")https:\/\/(?!meditationbook)/, '$1https://changed.example/')); }, /\(f\)/],
+  ['change an external href', 'links', (d) => { const f = find(d, /^v\//).find((x) => /<a (?!data-donate)[^>]*href="https:\/\/(?!meditationbook)/.test(rd(d, x))); wr(d, f, rd(d, f).replace(/(<a (?!data-donate)[^>]*href=")https:\/\/(?!meditationbook)/, '$1https://changed.example/')); }, /\(f\)/],
   ['bad anchors.json route', 'links', (d) => wr(d, 'anchors.json', JSON.stringify({ '1auxiliary': '/v/9/nothing/#do-less' })), /anchors\.json/],
   ['anchors.json removed', 'links', (d) => { fs.rmSync(path.join(d, 'anchors.json')); }, /\(b\)/],
   ['remove the notice', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(' data-notice', '')), /no \[data-notice\]/],
@@ -62,6 +62,8 @@ const mutations = [
   ['canonical points at another section', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#95"')), /belongs to oracle section/],
   ['canonical id not in the oracle', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#nope"')), /not an id/],
   ['wrong commit sha', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<p data-commit>)\w{7}/, '$1abcdef0')), /short SHA/],
+  ['donation link goes somewhere else', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<a data-donate href="https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=)\w+/, '$1SOMEONEELSE')), /a\[data-donate\] links/],
+  ['no donation links', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/<a data-donate /g, '<a ')), /a\[data-donate\] links/],
   ['wrong commit date', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace('2026-12-03', '2026-01-01')), /commit date/],
 ];
 
