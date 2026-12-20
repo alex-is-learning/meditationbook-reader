@@ -66,6 +66,17 @@ Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, wor
 | GitHub repo is public (19 Dec 2026) | Alex chose it. The history stays. A reviewer (Opus) read the files and the history first: no secret, none of the author's prose, and small owner details in old commits only | `gh repo edit alex-is-learning/meditationbook-reader --visibility private --accept-visibility-change-consequences` |
 | Name of the author | The repo files say “meditationstuff”, as the book does | - |
 | The site's own sentences | A second model (GPT-6 Astra) made a first pass at Alex's request: 13 pieces with new words, 16 kept, and a draft of an About page. They wait for Alex in a document. Nothing of it is live | - |
+| PDFs (run 4) | Ten files, made in each build from the author's own built page with headless Chrome: front matter and nine volumes. About 12 seconds. On Vercel the Chrome comes from `@sparticuz/chromium` | Take `npm run pdf` out of `build` in `package.json`, or set `SKIP_PDF=1` on the host |
+| PDF page | A4, margins of 15 mm, page numbers in the foot, a PDF outline from his headings. Tried no other size | `page.pdf` in `scripts/make-pdfs.mjs` |
+| PDF type | Tinos, the metric twin of Times New Roman, with small subsets for the CJK, emoji and music characters. His page sets no font, and Chrome on Linux has few | `FACES` and `OUR_CSS` in `scripts/make-pdfs.mjs` |
+| PDF first page | Title, the part line, and the site's notice with "this PDF". The rights line of the book asks for a prominent link back and an out-of-date warning | `doc()` in `scripts/make-pdfs.mjs` |
+| PDF links | A link to a place in another volume goes to the original page | `parts` in `scripts/make-pdfs.mjs` |
+| Light and dark | In the "Aa" box with size, font and width, not a button of its own: the header is full on a phone | `#look` in `src/layouts/Base.astro` |
+| Size, font, width | They change the reading text only. The home page is a one-screen design | `data-size`, `data-font`, `data-width` in `src/styles/site.css` |
+| Continue reading | The place is kept on each device and is not in the sync record. On a second device the newest tick gives the place | `mfcstcm_place_v1` in `src/scripts/app.js` |
+| Suggest something | A link to the GitHub issue chooser, which sends corrections of the text to the original. A form on the site was not built | `data-suggest` in `src/layouts/Base.astro`, `.github/ISSUE_TEMPLATE/` |
+| Visitor counter | The GoatCounter script is in the layout and off. It needs an account, and the owner decides | Set or remove `GOATCOUNTER` on the host |
+| "Changed since you read it" mark | Not built. The owner judged it not needed: the book changes little now | - |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -81,3 +92,4 @@ Run 4, reader settings and PDFs (2026-12-20, budget 2 hours, lead Fable 5.2, wor
 - Review 1 (Opus, text and licence) and review 2 (Sonnet, first-time reader) found 7 and 11 faults. All that were seen are corrected in 951b4a7. Both tested again and passed it. The small faults from the second pass are corrected too. Two stay: a shortened gloss can end inside an open bracket, and `<word>` in backticks would show an escaped sign (the book has none).
 - 19 Dec 2026, fast path after Alex tried the code on his phone: the site is public, the request limit is live, and the header has "Save your progress". `check:pages` 54 lines, `check:sync` 25 lines, `check` 4 lines: all pass.
 - Run 3 (19 Dec 2026): link preview card, credit on the home page, repo public. One lane by the lead, one Opus reviewer before the repo opened. A second model made a first pass at the site's own sentences, and they wait for Alex.
+- Run 4 (20 Dec 2026): two Sonnet workers in two worktrees, one for the interface and one for the PDFs, about 14 minutes each. Chrome ran in the Vercel build at the first attempt. One fault showed only on the combined code: the test for "no counter script" matched the click names on the PDF links. The test now looks for the script.

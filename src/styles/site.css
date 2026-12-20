@@ -107,7 +107,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .begin h2 { font-size: 1.2rem; font-style: italic; margin-bottom: 4px; padding-top: 4px; }
 .begin ol { list-style: none; } .begin ol li { border-bottom: 1px solid var(--rule); padding: 8px 0; line-height: 1.3; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: baseline; text-wrap: pretty; }
 .begin li a { text-decoration: none; } .begin li span { font: 13px/1.4 var(--sans); color: var(--mute); white-space: nowrap; }
-.also { display: flex; gap: 20px; margin: 10px 0 22px; }
+.also { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 22px; } .also a { white-space: nowrap; }
 .changes { list-style: none; font-size: 1rem; } .changes li { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 2px 0; align-items: baseline; }
 
 /* rows */

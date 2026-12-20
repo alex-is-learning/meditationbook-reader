@@ -35,6 +35,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `npm run pdf` | only the PDF step. `SKIP_PDF=1` skips it in a build, and the pages then show no PDF link |
 | `npm run check:sync` | the sync endpoint with a store in memory: input that the page never sends, and two devices at one moment. Run after each change in `lib/` |
 | `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
+| `gh workflow run checks.yml` | every check above on a GitHub machine, with Chrome. Use it in place of a run on the owner's computer: the Chrome checks load it. Then `gh run view <id> --log` and read the line `RESULT: success` or `RESULT: failure`. The run itself always ends green, so no failure email goes out |
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
 | `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page changes. Needs Chrome on the computer |
 
@@ -62,7 +63,7 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 
 ## Reader settings and place
 
-- The "Aa" box in the header sets Colours (Auto, Light, Dark), Size, Font and Width. The choice is in `localStorage` under `mfcstcm_look_v1`, for this device only. It is not in the sync record, and `lib/` and `api/` do not know it.
+- The "Aa" box in the header sets Colours (Auto, Light, Dark), Size, Font and Width. The Width row is hidden on a narrow screen, where the text is as wide as the screen. The choice is in `localStorage` under `mfcstcm_look_v1`, for this device only. It is not in the sync record, and `lib/` and `api/` do not know it.
 - Colours go on `<html>` as `data-theme` (only for Light and Dark). Size, font and width go on it as `data-size`, `data-font` and `data-width`, and they change `.prose` and `.page` only, so the home page keeps its one-screen layout. Sizes are factors of the prose size (`--r`), so a section keeps its place when the size changes.
 - A small inline script in the `<head>` of `Base.astro` reads the key and sets those attributes before the first paint, so a forced theme does not flash. It also sets both `theme-color` metas for a forced theme.
 - The dark colours are written twice in `site.css`: once for `:root[data-theme=dark]` and once for `prefers-color-scheme: dark` with `:root:not([data-theme=light])`. Change both together. The CSS function `light-dark()` is not used, because older iPhones lack it.
