@@ -295,16 +295,17 @@ if (gPage) {
   };
   let gTimer;
   gBox.addEventListener('input', () => { clearTimeout(gTimer); gTimer = setTimeout(filterGlossary, 60); });
-  addEventListener('hashchange', () => {
-    const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  const reveal = () => {
+    let target = null;
+    try { target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch {}
     if (target?.hidden) {
       gBox.value = '';
-      const allBtn = $('[data-glossary-cat="all"]', gPage);
-      if (allBtn) choose(allBtn);
-      else filterGlossary();
+      choose($('[data-glossary-cat="all"]', gPage));
       target.scrollIntoView();
     }
-  });
+  };
+  addEventListener('hashchange', reveal);
+  reveal();
 }
 
 // ---------- preview card ----------
@@ -312,8 +313,17 @@ if (gPage) {
 const card = $('#card');
 let showTimer, hideTimer, previews, owner;
 const previewData = () => (previews ??= fetch($('[data-previews]').dataset.previews).then((r) => r.json()).catch(() => ({})));
+let glossCards;
+const glossData = () => (glossCards ??= fetch('/glossary-cards.json').then((r) => r.json()).catch(() => ({})));
+const glossOn = () => document.documentElement.dataset.gloss !== 'off';
+const glossIn = (t) => (glossOn() ? t.closest?.('.gl') : null);
+const quiet = () => getSelection().isCollapsed;
 
 async function cardFor(a) {
+  if (a.classList.contains('gl')) {
+    const g = (await glossData())[a.dataset.gl];
+    return g ? { title: g.term, text: g.def, gl: a.dataset.gl, see: g.see } : null;
+  }
   if (a.dataset.card) return JSON.parse(a.dataset.card);
   const p = (await previewData())[a.dataset.preview];
   if (!p) return null;
@@ -322,10 +332,25 @@ async function cardFor(a) {
 }
 async function show(a, touch) {
   const data = await cardFor(a);
-  if (!data || owner !== a) return;
+  if (!data || owner !== a || (data.gl && !(glossOn() && quiet()))) return;
   const part = (tag, text) => { if (!text) return; const el = document.createElement(tag); el.textContent = text; card.append(el); };
   card.replaceChildren();
   part('b', data.title); part('i', data.gloss); part('small', data.meta); part('p', data.text);
+  if (data.gl) {
+    part('small', 'Unofficial definition');
+    const link = (href, text) => { const el = document.createElement('a'); el.href = href; el.textContent = text; return el; };
+    const more = document.createElement('p');
+    more.className = 'gl-links';
+    more.append(link(`/glossary/#${encodeURIComponent(data.gl)}`, 'Glossary'));
+    card.append(more);
+    if (data.see?.length) {
+      const book = document.createElement('p');
+      book.className = 'gl-links';
+      book.append('In the book: ');
+      data.see.forEach((s, i) => { if (i) book.append(', '); book.append(link(s.href, s.title)); });
+      card.append(book);
+    }
+  }
   if (touch) { const go = document.createElement('a'); go.className = 'go'; go.href = a.href; go.textContent = 'Go there'; card.append(go); }
   card.hidden = false;
   const rects = [...a.getClientRects()];
@@ -341,7 +366,7 @@ const linkOf = (t) => t.closest?.('a[data-preview], a[data-card]');
 document.addEventListener('pointerover', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (card.contains(e.target)) { clearTimeout(hideTimer); return; }
-  const a = linkOf(e.target);
+  const a = linkOf(e.target) ?? (e.buttons === 0 && quiet() ? glossIn(e.target) : null);
   if (!a || a === owner) { if (a) clearTimeout(hideTimer); return; }
   clearTimeout(showTimer); clearTimeout(hideTimer);
   owner = a;
@@ -349,14 +374,15 @@ document.addEventListener('pointerover', (e) => {
 });
 document.addEventListener('pointerout', (e) => {
   if (e.pointerType !== 'mouse' || !owner) return;
-  if (linkOf(e.target) || card.contains(e.target)) { clearTimeout(hideTimer); hideTimer = setTimeout(hideCard, 160); }
+  if (linkOf(e.target) || glossIn(e.target) || card.contains(e.target)) { clearTimeout(hideTimer); hideTimer = setTimeout(hideCard, 160); }
 });
 document.addEventListener('focusin', (e) => {
   const a = linkOf(e.target);
   if (a?.dataset.preview && a.matches(':focus-visible')) { owner = a; show(a); } else if (owner && !card.contains(e.target)) hideCard();
 });
 let lastPointer = 'mouse';
-document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; if (owner?.classList.contains('gl') && !card.contains(e.target)) hideCard(); }, true);
+document.addEventListener('selectionchange', () => { if (owner?.classList.contains('gl') && !quiet()) hideCard(); });
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-preview]');
   if (a && lastPointer === 'touch' && owner !== a) { e.preventDefault(); owner = a; show(a, true); return; }
@@ -376,7 +402,7 @@ look.addEventListener('click', (e) => {
   if (e.target === look && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) look.close();
 });
 
-const LOOKS = { theme: 'auto', size: 'm', font: 'serif', width: 'medium' };
+const LOOKS = { theme: 'auto', size: 'm', font: 'serif', width: 'medium', gloss: 'on' };
 const looks = () => {
   try { const v = JSON.parse(localStorage.getItem(LOOK)); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 };

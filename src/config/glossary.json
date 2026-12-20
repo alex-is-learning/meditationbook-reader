@@ -135,6 +135,7 @@
       "term": "autonomic",
       "also": ["sympathetic", "parasympathetic", "dysautonomia"],
       "cat": "body",
+      "hoverNot": ["sympathetic joy"],
       "def": "Relating to the autonomic nervous system, which runs involuntary body functions like heart rate, breathing, and digestion. Sympathetic gears you up (fight or flight); parasympathetic winds you down (rest and digest); dysautonomia is when that regulation goes haywire.",
       "see": ["autonomic-vulnerability-autonomic-nudity"]
     },
@@ -193,6 +194,7 @@
       "term": "contingent / contingency",
       "also": ["contingently", "contingencies"],
       "cat": "philosophy",
+      "hoverNot": ["contingency planning"],
       "def": "True or happening because of how things turned out, not because it had to be that way—it depends on circumstances and could have been otherwise."
     },
     {
@@ -256,6 +258,7 @@
       "id": "eg",
       "term": "e.g.",
       "cat": "latin",
+      "hover": false,
       "def": "Short for Latin exempli gratia, meaning \"for example.\" Compare i.e. (\"that is\")."
     },
     {
@@ -413,6 +416,7 @@
       "id": "ie",
       "term": "i.e.",
       "cat": "latin",
+      "hover": false,
       "def": "Short for Latin id est, meaning \"that is\" or \"in other words.\" Introduces a restatement, not an example (that's e.g.)."
     },
     {
@@ -432,6 +436,7 @@
       "term": "indicative / subjunctive",
       "also": ["affirmative"],
       "cat": "philosophy",
+      "hoverNot": ["affirmative action", "indicative of"],
       "def": "Grammatical moods: indicative states plain facts (\"it is raining\"); subjunctive talks about wishes, hypotheticals, or possibilities (\"if it were raining\")."
     },
     {
@@ -527,6 +532,7 @@
       "term": "manifold",
       "also": ["manifolds"],
       "cat": "math",
+      "hover": false,
       "def": "A smooth mathematical surface or space that looks flat up close even if it curves overall (like Earth's surface). Used loosely for the continuous space of possible states or ways attention can move.",
       "see": ["-mental-action-and-the-attentional-manifold"]
     },
@@ -651,6 +657,7 @@
       "term": "obtain",
       "also": ["obtains", "obtaining"],
       "cat": "philosophy",
+      "hoverNot": ["to obtain them", "impossible to obtain"],
       "def": "In philosophy, \"X obtains\" doesn't mean \"someone got X\"—it means \"X holds true\" or \"X is actually the case.\""
     },
     {
@@ -748,6 +755,7 @@
       "term": "proposition",
       "also": ["propositions", "propositional"],
       "cat": "philosophy",
+      "hoverNot": ["value proposition"],
       "def": "A claim or statement that can be true or false (\"the stove is hot\"), as opposed to wordless feeling or know-how.",
       "see": ["undefined-and-explications"]
     },
@@ -922,6 +930,7 @@
       "term": "synchronic",
       "also": ["synchrony"],
       "cat": "philosophy",
+      "hoverNot": ["synchrony"],
       "def": "Looking at how parts fit together at a single moment in time, as a cross-section. Compare diachronic."
     },
     {
@@ -940,6 +949,7 @@
       "id": "transitive",
       "term": "transitive",
       "cat": "math",
+      "hoverNot": ["it's transitive"],
       "def": "Chaining cleanly across steps: if A relates to B, and B relates to C, then A relates to C (like \"taller than\")."
     },
     {

@@ -37,7 +37,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   <meta name="theme-color" content="#fffff8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161613" media="(prefers-color-scheme: dark)">
   <script is:inline>
-    const ok = { theme: ['light', 'dark'], size: ['s', 'l', 'xl'], font: ['sans'], width: ['narrow', 'wide'] };
+    const ok = { theme: ['light', 'dark'], size: ['s', 'l', 'xl'], font: ['sans'], width: ['narrow', 'wide'], gloss: ['off'] };
     window.mfLook = (l) => {
       const root = document.documentElement;
       for (const k in ok) if (ok[k].includes(l?.[k])) root.dataset[k] = l[k]; else delete root.dataset[k];
@@ -114,7 +114,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   </dialog>
 
   <dialog id="look" aria-label="Text and colours">
-    {[['theme', 'Colours', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]], ['size', 'Size', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]], ['font', 'Font', [['serif', 'Serif'], ['sans', 'Sans']]], ['width', 'Width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide']]]].map(([key, label, options]) => (
+    {[['theme', 'Colours', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]], ['size', 'Size', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]], ['font', 'Font', [['serif', 'Serif'], ['sans', 'Sans']]], ['width', 'Width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide']]], ['gloss', 'Glossary hints', [['on', 'On'], ['off', 'Off']]]].map(([key, label, options]) => (
       <div class="look-row" data-look={key}>
         <span id={`look-${key}`}>{label}</span>
         <div role="radiogroup" aria-labelledby={`look-${key}`}>{options.map(([v, text]) => <button type="button" role="radio" aria-checked="false" data-v={v}>{text}</button>)}</div>
