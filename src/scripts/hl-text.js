@@ -52,9 +52,13 @@ export function locate(text, e) {
   if (!best) {
     const a = e.a ?? (q.length >= 80 ? q.slice(0, 40) : ''), z = e.z ?? (q.length >= 80 ? q.slice(-40) : '');
     const len = e.l ?? q.length;
+    // The last words can occur more than once after the first words: take the end that gives the length nearest to the old one.
     if (a && z) for (let i = text.indexOf(a), n = 0; i >= 0 && n < 5000; i = text.indexOf(a, i + 1), n++) {
-      const j = text.indexOf(z, i + a.length);
-      if (j >= 0 && j + z.length - i <= len * 1.5 + 40) offer(i, j + z.length, false);
+      let end = -1;
+      for (let j = text.indexOf(z, i + a.length), m = 0; j >= 0 && j + z.length - i <= len * 1.5 + 40 && m < 200; j = text.indexOf(z, j + 1), m++) {
+        if (end < 0 || Math.abs(j + z.length - i - len) < Math.abs(end - i - len)) end = j + z.length;
+      }
+      if (end >= 0) offer(i, end, false);
     }
   }
   return best && { start: best.start, end: best.end, exact: best.exact };
@@ -73,7 +77,10 @@ export function quoteAt(index, start, end) {
 export function spanOf(index, range) {
   const side = (i, add) => { try { return range.comparePoint(index.node[i], index.off[i] + add); } catch { return -1; } };
   const first = (test) => { let lo = 0, hi = index.text.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (test(mid)) hi = mid; else lo = mid + 1; } return lo; };
-  return { start: first((i) => side(i, 0) >= 0), end: first((i) => side(i, 1) > 0) };
+  let start = first((i) => side(i, 0) >= 0);
+  const end = first((i) => side(i, 1) > 0);
+  while (start < end && index.virt.has(start)) start++;
+  return { start, end };
 }
 
 // A DOM range for the characters [start, end), for a scroll or for the place of a box.
