@@ -67,6 +67,14 @@ Run 7 (20 Dec 2026): highlights and notes in three colours, a list page with key
 - [x] Run 7: every old check and each new one passes on a GitHub machine at the head of the branch (checks.yml says RESULT: success), and a preview deployment serves the feature (mechanical: run id, and curl of the preview): GitHub run 50607898827 at `ae5acc7` (the code with the newest `main` merged in): `RESULT: success` (text, links, notice, altered, pdf, pages, sync, highlights, self-test). The preview https://meditationbook-reader-git-highlights-alex-is-learnings-projects.vercel.app serves the feature: `scripts/checks/hl-live.mjs` ALL PASS against it (a highlight through the sync endpoint and back, the stored copy, two counts for a real paragraph, test data removed)
 - [x] Run 7: the three highlight colours do not read as tour, draft or stub in light and in dark, and the bar and the box are usable at 390 px (judgement: screenshots from the server, a fresh reviewer): a fresh Sonnet reviewer looked at ten screenshots from the server: blue, violet and pink do not read as green, amber or red in light or dark, the text on each is easy to read, and at 390 px the bar (dots of 40 px) and the box fit with nothing cut off. Its one note: the draft picture had no amber link beside the highlight, and the palette sheet shows that pair
 
+Run 9, Paragraph mode (2026-12-20, budget 1 hour, lead Fable 5.2, check worker and reviewer Sonnet). Goal: on a wide screen a reader presses `p` on a section page and reads one chunk at a time on a clean screen: → or Space for the next chunk, ← for the previous one, Esc to leave. The owner's hard rule: the mode must never make a reader miss a part of a section. Don't touch: Mark's text, the About page, a speed reader, auto-scroll, colour themes (a later run).
+- [ ] Para: on every section page, each piece of text that the normal page shows is visible in at least one chunk, in book order, and only the lead text of a split list item shows in more than one (mechanical: npm run check:para)
+- [ ] Para: `p` and the button start the mode, → and Space go on, ← goes back, Esc leaves at the same place, the last chunk leads to the end panel and then to the next section with the mode still on (mechanical: npm run check:para)
+- [ ] Para: no chunk has fewer than 25 words, unless it is the only chunk of its section or it holds a table or a picture (mechanical: npm run check:para)
+- [ ] Para: a highlight made in the mode stays, and after Esc the page is as it was before the mode (mechanical: npm run check:para)
+- [ ] Para: the older checks pass on the same commit (mechanical: gh workflow run checks.yml, RESULT: success)
+- [ ] Para: the mode is on the live site (mechanical: the live section page serves the mode's script and button)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|

@@ -1,0 +1,26 @@
+.lede .para { display: none; }
+@media (min-width: 900px) and (pointer: fine) {
+  .lede .para { display: inline; margin-left: .35em; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 2px; cursor: pointer; }
+  .lede .para:hover { color: var(--link); }
+}
+
+html.pm { --pm-top: clamp(64px, 15vh, 150px); }
+/* The page waits for the script before it shows. If the script never runs, the text comes back after two seconds. */
+@keyframes pm-reveal { to { visibility: visible; } }
+html.pm:not(.pm-ready) main { visibility: hidden; animation: pm-reveal 0s 2s forwards; }
+html.pm :is(.bar, .notice, .parts, .filter) { display: none !important; }
+html.pm .end { display: none; }
+html.pm .page { min-height: 100vh; padding-top: var(--pm-top); padding-bottom: 72px; }
+html.pm .page .sub { content-visibility: visible; }
+html.pm .pm-off { display: none !important; }
+/* A hidden list item keeps its place in the count, so a numbered list that is cut between chunks keeps its numbers. */
+html.pm li.pm-off { display: list-item !important; visibility: hidden; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; }
+html.pm .pm-first { margin-top: 0 !important; }
+:where(html.pm) .pm-ctx { color: var(--mute); }
+:where(html.pm) .pm-on { color: var(--ink); }
+html.pm-end .page { display: none; }
+html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
+
+.pm-hud { position: fixed; right: 22px; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 12px; font: 13px/1.4 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; }
+.pm-hud button { font: 12px/1 var(--sans); color: var(--mute); background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 3px 6px; cursor: pointer; }
+.pm-hud button:hover { color: var(--ink); }

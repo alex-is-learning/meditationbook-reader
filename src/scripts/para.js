@@ -1,0 +1,235 @@
+// Paragraph mode: on a wide screen a reader sees one chunk of a section at a time and walks the chunks with the arrow keys.
+// The owner's hard rule: the mode never makes a reader miss a part of a section. Each element of Mark's text is a unit, each unit is in one chunk,
+// and the mode only adds and removes classes. The one change to the tree is a span around a bare text node, which goes again when the mode ends.
+const FLAG = 'mfcstcm_para_v1';
+const BACK = 'mfcstcm_para_back_v1';
+const PLACE = 'mfcstcm_place_v1';
+// Words: a chunk grows to MIN, stops before MAX, and an atom under SHORT never stands alone. A list or quote above SPLIT is cut at its items.
+const SHORT = 25, MIN = 60, MAX = 170, SPLIT = 220;
+const MEDIA = 'img, svg, table, pre, video, audio, iframe, canvas, figure, object, embed, math';
+const BLOCK = 'p, ul, ol, blockquote, pre, table, div, h1, h2, h3, h4, h5, h6, hr, dl, figure, details';
+const MARKS = ['pm-off', 'pm-on', 'pm-ctx', 'pm-first'];
+const wide = matchMedia('(min-width: 900px) and (pointer: fine)');
+const root = document.documentElement;
+const article = document.querySelector('article.page');
+const button = document.querySelector('[data-para]');
+const count = (text) => (text.match(/\S+/g) ?? []).length;
+const session = (key, value) => { try { if (value === undefined) return sessionStorage.getItem(key); if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch {} return null; };
+
+if (!article || !button) root.classList.remove('pm');
+else {
+  const lede = article.querySelector('.lede');
+  const end = document.querySelector('nav.end');
+  const here = document.querySelector('[data-mark]')?.dataset.mark;
+  let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null;
+
+  const leaf = (el, ctx) => {
+    const text = el.textContent.trim();
+    const words = count(text);
+    const media = el.matches(MEDIA) || !!el.querySelector(MEDIA);
+    const rule = el.tagName === 'HR';
+    const heading = /^H[1-6]$/.test(el.tagName);
+    // glue: this unit stays with the one after it (a heading, an empty anchor, a short line that ends with a colon).
+    units.push({ el, words, media, rule, ctx, glue: heading || (!rule && !media && (!words || (words <= 80 && /[:：]$/.test(text)))) });
+    toggles.add(el);
+  };
+
+  const walk = (el, ctx) => {
+    const big = count(el.textContent) > SPLIT;
+    const kids = [...el.children];
+    const bare = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    if (big && el.matches('ul, ol, blockquote, div') && kids.length && !bare) {
+      toggles.add(el);
+      for (const kid of kids) walk(kid, ctx);
+      return;
+    }
+    const blocks = kids.filter((kid) => kid.matches(BLOCK));
+    if (big && el.matches('li') && blocks.length) {
+      toggles.add(el);
+      // The item's own line cannot be hidden apart from the item, so it shows with each chunk of the item: first as text, then as grey context.
+      const own = count([...el.childNodes].filter((n) => !blocks.includes(n)).map((n) => n.textContent).join(' '));
+      let inner = ctx;
+      if (own) { const self = { el, self: true, first: blocks[0], words: own, media: false, rule: false, glue: true, ctx }; units.push(self); inner = [...ctx, self]; }
+      for (const block of blocks) walk(block, inner);
+      return;
+    }
+    leaf(el, ctx);
+  };
+
+  function collect() {
+    units = []; toggles = new Set(); wraps = [];
+    if (lede) toggles.add(lede);
+    for (const sub of article.querySelectorAll('.sub')) toggles.add(sub);
+    for (const book of article.querySelectorAll('[data-book]')) {
+      if (!book.matches('.prose')) { leaf(book, []); continue; }
+      toggles.add(book);
+      for (const node of [...book.childNodes]) {
+        if (node.nodeType === 1) walk(node, []);
+        else if (node.nodeType === 3 && node.data.trim()) {
+          const wrap = document.createElement('span');
+          wrap.className = 'pm-wrap';
+          node.replaceWith(wrap);
+          wrap.append(node);
+          wraps.push(wrap);
+          leaf(wrap, []);
+        }
+      }
+    }
+  }
+
+  const strip = (el) => { el.classList.remove(...MARKS); if (!el.classList.length) el.removeAttribute('class'); };
+  const bottomOf = (u, r) => (u.self && u.first.getClientRects().length ? u.first.getBoundingClientRect().top : r.bottom);
+
+  // Measures every unit with all of them shown, in the layout of the mode, then cuts the section into chunks.
+  function build() {
+    for (const el of toggles) el.classList.remove(...MARKS);
+    root.classList.remove('pm-end');
+    const pad = parseFloat(getComputedStyle(article).paddingTop) || 0;
+    const soft = Math.max(260, innerHeight - pad - 72) * 0.82;
+    const y = scrollY;
+    const shown = units.filter((u) => {
+      const r = u.el.getBoundingClientRect();
+      u.top = r.top + y;
+      u.bottom = bottomOf(u, r) + y;
+      return u.el.getClientRects().length > 0;
+    });
+    const atoms = [];
+    let glued = false;
+    for (const u of shown) {
+      if (glued || (u.rule && atoms.length)) atoms.at(-1).push(u); else atoms.push([u]);
+      if (!u.rule) glued = u.glue;
+    }
+    const group = (us) => ({ units: us, words: us.reduce((sum, u) => sum + u.words, 0), media: us.some((u) => u.media) });
+    const join = (a, b) => group([...a.units, ...b.units]);
+    const fits = (a, b) => a.words + b.words <= MAX
+      && b.units.at(-1).bottom - a.units[0].top + a.units[0].ctx.reduce((sum, c) => sum + c.bottom - c.top, 0) <= soft;
+    const tiny = (c) => c.words < SHORT && !c.media;
+    const out = [];
+    const back = (c, force) => { const prev = out.at(-1); if (!prev || !(force || fits(prev, c))) return false; out[out.length - 1] = join(prev, c); return true; };
+    let cur = null;
+    for (const a of atoms.map(group)) {
+      if (!cur) { cur = a; continue; }
+      if (cur.words < MIN && fits(cur, a)) { cur = join(cur, a); continue; }
+      if (tiny(cur)) { cur = back(cur, false) ? a : join(cur, a); continue; }
+      if (!(cur.words < MIN && back(cur, false))) out.push(cur);
+      cur = a;
+    }
+    if (cur && !(cur.words < MIN && back(cur, tiny(cur)))) out.push(cur);
+    chunks = out;
+  }
+
+  const chunkOf = (unit) => Math.max(0, chunks.findIndex((c) => c.units.includes(unit)));
+  const chunkOfEl = (el) => { const u = el && units.find((x) => x.el === el || x.el.contains(el) || el.contains(x.el)); return u ? chunkOf(u) : null; };
+  const span = () => (chunks.length ? Math.max(1, chunks.at(-1).units.at(-1).bottom - chunks[0].units[0].top) : 1);
+  const fracOf = (k) => (k >= chunks.length ? 1 : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
+
+  function show(k) {
+    i = Math.max(0, Math.min(chunks.length, k));
+    const chunk = chunks[i];
+    const now = new Set(chunk?.units ?? []);
+    const live = new Set();
+    for (const u of now) for (let el = u.el; el && el !== article; el = el.parentElement) live.add(el);
+    if (lede && chunk?.units.some((u) => u.el.tagName === 'H1')) live.add(lede);
+    for (const el of toggles) { el.classList.remove('pm-on', 'pm-ctx', 'pm-first'); el.classList.toggle('pm-off', !live.has(el)); }
+    for (const u of now) {
+      const grey = u.ctx.filter((c) => !now.has(c));
+      for (const c of grey) c.el.classList.add('pm-ctx');
+      if (grey.length) u.el.classList.add('pm-on');
+    }
+    if (chunk) for (let el = chunk.units[0].el; el && el !== article; el = el.parentElement) el.classList.add('pm-first');
+    root.classList.toggle('pm-end', i === chunks.length);
+    hud.firstChild.textContent = chunk ? `${i + 1} / ${chunks.length}` : '';
+    scrollTo(0, 0);
+    at = fracOf(i);
+    if (here) try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {}
+  }
+
+  function rebuild() {
+    const keep = chunks[i]?.units[0];
+    build();
+    show(keep ? chunkOf(keep) : chunks.length);
+  }
+
+  function start(auto = false) {
+    if (on || !wide.matches) { if (!on) root.classList.remove('pm'); return; }
+    collect();
+    const top = (document.querySelector('.bar')?.offsetHeight ?? 0) + 8;
+    const seen = auto ? null : units.find((u) => { const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
+    on = true;
+    session(FLAG, '1');
+    root.classList.add('pm');
+    hud = document.createElement('div');
+    hud.className = 'pm-hud';
+    hud.innerHTML = '<span data-para-count></span><button type="button" data-para-off>Esc</button>';
+    hud.lastChild.addEventListener('click', stop);
+    document.body.append(hud);
+    build();
+    let k = seen ? chunkOf(seen) : 0;
+    if (auto) {
+      if (session(BACK)) k = chunks.length - 1;
+      else if (location.hash.length > 1) k = chunkOfEl(document.getElementById(decodeURIComponent(location.hash.slice(1)))) ?? 0;
+    }
+    session(BACK, null);
+    show(k);
+    root.classList.add('pm-ready');
+    // A font that arrives late changes the heights, so the chunks are cut again around the same first unit.
+    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (on) rebuild(); });
+  }
+
+  function stop() {
+    if (!on) return;
+    const target = i >= chunks.length ? end : i > 0 ? chunks[i].units[0].el : null;
+    on = false;
+    session(FLAG, null);
+    for (const el of toggles) strip(el);
+    root.classList.remove('pm', 'pm-end', 'pm-ready');
+    hud.remove();
+    scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
+    for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
+    units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
+  }
+
+  const leave = (link, back) => { if (!link) return; if (back) session(BACK, '1'); location.href = link.href; };
+  const more = () => root.scrollHeight - scrollY - innerHeight > 12;
+  // A chunk that is taller than the window scrolls first, so its lower part is never skipped.
+  const next = () => { if (i < chunks.length && more()) scrollBy(0, innerHeight * 0.8); else if (i < chunks.length) show(i + 1); else leave(document.querySelector('.end .next'), false); };
+  const prev = () => { if (i < chunks.length && scrollY > 12) scrollBy(0, -innerHeight * 0.8); else if (i > 0) show(i - 1); else leave(document.querySelector('.end .prev'), true); };
+
+  // In the capture phase, so that this runs before the arrow keys of app.js, which leave a prevented key alone.
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t?.closest('input, textarea, select, [contenteditable]')) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === 'p') { e.preventDefault(); if (on) stop(); else start(); return; }
+    if (!on) return;
+    if (key === ' ' && t?.closest('button, a, summary')) return;
+    const step = { ArrowRight: next, PageDown: next, ArrowLeft: prev, PageUp: prev, Escape: stop, ' ': e.shiftKey ? prev : next }[key];
+    if (!step || (e.shiftKey && key !== ' ')) return;
+    e.preventDefault();
+    step();
+  }, true);
+
+  button.addEventListener('click', () => { if (on) stop(); else start(); });
+  addEventListener('hashchange', () => {
+    if (!on || location.hash.length < 2) return;
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const k = chunkOfEl(target);
+    if (k === null) return;
+    show(k);
+    if (target.getBoundingClientRect().bottom > innerHeight) target.scrollIntoView({ block: 'center' });
+  });
+  let resized = null;
+  addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
+  wide.addEventListener('change', () => { if (on && !wide.matches) stop(); });
+
+  // at: the reader's place for "Continue reading", which app.js asks for while the mode is on. seek: app.js sends the stored place here.
+  window.mfPara = {
+    get on() { return on; }, get n() { return chunks.length; }, get i() { return i; }, get at() { return at; },
+    go(k) { if (!on) start(); if (on) show(k); },
+    seek(frac) { if (on) show(Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001))); },
+    stop,
+  };
+
+  if (root.classList.contains('pm')) start(true);
+}
