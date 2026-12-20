@@ -85,6 +85,10 @@ export async function hlIn(code, answer, same, out) {
   const ids = { ...sentOf(code), ...ctx.sentT, ...known };
   const kept = {};
   for (const id of Object.keys(ids)) if (ids[id] && (merged.hl[id] || (!merged.gone[id] && !local.gone[id]))) kept[id] = ids[id];
+  // The site lacks a highlight that this browser counted as sent (two devices wrote at the same moment, and the last write won). It goes again.
+  // Only an id that was in the list counts: an entry that was never sent (still waiting, or too large) is missing on purpose and asks for nothing.
+  let again = false;
+  if (Array.isArray(answer.hlMissing)) for (const id of answer.hlMissing) if (HL_ID.test(id) && merged.hl[id] && Object.hasOwn(kept, id)) { delete kept[id]; again = true; }
   setSent(code, kept);
-  return { more: ctx.more || answer.hlMore === true };
+  return { more: ctx.more || answer.hlMore === true || again };
 }
