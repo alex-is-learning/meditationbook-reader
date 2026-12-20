@@ -15,7 +15,7 @@ const press = async (p, k) => { await p.keyboard.press(k); await wait(60); };
 // Two paragraphs from each of two section pages, as the page's own text, each with a run of white space as one space.
 const words = async (path, nth) => {
   const p = await open(path, { context: await fresh() });
-  const out = await p.evaluate((n) => [...document.querySelectorAll('article.page .prose p')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 120).slice(n, n + 2).map((t) => t.slice(0, 100).replace(/\s\S*$/, '')), nth);
+  const out = await p.evaluate((n) => [...document.querySelectorAll('article.page [data-book] p')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t.length >= 120).slice(n, n + 2).map((t) => t.slice(0, 100).replace(/\s\S*$/, '')), nth);
   await p.close();
   return out;
 };
@@ -111,7 +111,6 @@ await p.click(radio(0));
 ok('All shows everything again, and the radio is checked', (await shown(p)).length === 5 && await p.$eval(radio(0), (b) => b.getAttribute('aria-checked') === 'true'));
 
 // ---------- export ----------
-const md = (q) => q.replace(/^/, '');
 const wantMd = (ids) => ids.map((id) => seed().hl[id].q);
 await p.click(radio(0));
 await p.click('[data-hl-copy]');
