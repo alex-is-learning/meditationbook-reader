@@ -64,8 +64,8 @@ for (const [w, h, touch] of [[390, 844, true], [1409, 749, false]]) {
 const ctx = await browser.createBrowserContext();
 const home = await open('/', { context: ctx });
 const last = await home.$$eval('.vol', (v) => ({ n: v.length, bottom: Math.round(Math.max(...v.map((x) => x.getBoundingClientRect().bottom))) }));
-ok('nine volumes are visible at 1409 x 749 without a scroll', last.n >= 9 && last.bottom <= 749, `${last.n} rows, last ends at ${last.bottom}`);
-const scale = await home.$$eval('.vol', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a')]; return a.reduce((n, e) => n + e.getBoundingClientRect().width, 0) / a.reduce((n, e) => n + +e.style.flexGrow, 0); }));
+ok('the quick start guide is row 0, and it and the nine volumes are visible at 1409 x 749 without a scroll', last.n >= 10 && await home.$eval('.vol', (v) => v.querySelector('.num').textContent === '0' && v.querySelector('.name').getAttribute('href') === '/start/') && last.bottom <= 749, `${last.n} rows, last ends at ${last.bottom}`);
+const scale = await home.$$eval('.vol[data-vol]', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a')]; return a.reduce((n, e) => n + e.getBoundingClientRect().width, 0) / a.reduce((n, e) => n + +e.style.flexGrow, 0); }));
 ok('each volume bar is drawn at one scale, so its length is its reading time', Math.max(...scale) / Math.min(...scale) < 1.15, `pixels for each word: ${Math.min(...scale).toFixed(4)} to ${Math.max(...scale).toFixed(4)}`);
 const split = await home.$eval('.strip a[data-part]', (a) => ({ id: a.dataset.id, vol: a.closest('.vol').dataset.vol }));
 await home.evaluate((id) => localStorage.setItem('mfcstcm_read_v1', JSON.stringify({ [id]: { readAt: new Date().toISOString() } })), split.id);
@@ -598,7 +598,7 @@ await sh.reload({ waitUntil: 'load' });
 ok('the home page list under the tour has a Starred link', await sh.$eval('.also a[href="/starred/"]', (a) => a.textContent === 'Starred'));
 
 const order = await sh.evaluate(() => {
-  const vols = [...document.querySelectorAll('.vol')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
+  const vols = [...document.querySelectorAll('.vol[data-vol]')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
   const ids = (v) => [...v.querySelectorAll('.strip a:not([data-part])')].map((a) => a.dataset.id);
   return { lo: ids(vols[0])[0], hi: ids(vols.at(-1)).at(-1) };
 });

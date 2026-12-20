@@ -11,6 +11,7 @@ const heads = { core: 'Main text', reference: 'Lists, essays and appendixes' };
 const tourIds = new Set(guidedTour.flatMap((g) => g.sectionIds));
 const all = book.volumes.flatMap((v) => readable(v.items));
 const count = (list) => `${list.length} sections, ${duration(Math.round(list.reduce((n, s) => n + s.wordCount, 0) / 250))}`;
+const startWords = book.front.sections.reduce((n, s) => n + s.html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length, 0);
 // One full line of a volume's bar is two hours of reading, so the area of a bar is its length.
 const LINE = 30000;
 const linesOf = (list) => {
@@ -63,6 +64,15 @@ const linesOf = (list) => {
       </div>
       {shelves.map((sh) => (
         <ol class:list={['shelf', sh.shelf]}>
+          {sh.shelf === 'core' && (
+            <li class="vol">
+              <span class="num">0</span>
+              <a class="name" href="/start/">quick start guide</a>
+              <span class="strip"></span>
+              <span class="time">{duration(Math.round(startWords / 250))}</span>
+              <span class="count"></span>
+            </li>
+          )}
           {sh.volumes.map((v) => {
             const list = readable(v.items);
             return (
@@ -97,7 +107,7 @@ const linesOf = (list) => {
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
-      <p class="also"><a href="/start/">Quick start guide</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/starred/">Starred</a></p>
+      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/starred/">Starred</a></p>
       <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (

@@ -1,6 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { pdfs, partsOf, clickName, pdfHref, alexHref, megabytes, zip, zipAlex } from '../../lib/pdfs.js';
+
+const name = (p) => (!p.part && p.volume ? `${p.volume}. ${p.title}` : p.title);
+const label = (p, layout, f) => `${name(p)}, ${layout}, ${f.pages} pages, ${megabytes(f.bytes)} MB`;
 ---
 <Base title="PDFs" crumbs={[{ href: '/pdf/', title: 'PDFs' }]}>
   <div class="pdfs">
@@ -9,23 +12,23 @@ import { pdfs, partsOf, clickName, pdfHref, alexHref, megabytes, zip, zipAlex } 
       <thead>
         <tr>
           <th>File</th>
-          <th>A4{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all">Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
-          <th>Alex's version{zipAlex && <a class="all" href={zipAlex.href} download data-goatcounter-click="pdf-all-alex">Download all<span class="zipsize"> (zip, {megabytes(zipAlex.bytes)} MB)</span></a>}</th>
+          <th>A4{zip && <a class="all" href={zip.href} download data-goatcounter-click="pdf-all" aria-label={`Download all, A4 (zip, ${megabytes(zip.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zip.bytes)} MB)</span></a>}</th>
+          <th>Alex's version{zipAlex && <a class="all" href={zipAlex.href} download data-goatcounter-click="pdf-all-alex" aria-label={`Download all, Alex's version (zip, ${megabytes(zipAlex.bytes)} MB)`}>Download all<span class="zipsize"> (zip, {megabytes(zipAlex.bytes)} MB)</span></a>}</th>
         </tr>
       </thead>
       <tbody>
         {pdfs.filter((p) => !p.part).map((p) => (
           <>
             <tr>
-              <td>{p.volume ? `${p.volume}. ${p.title}` : p.title}</td>
-              <td><a href={pdfHref(p)} download data-goatcounter-click={clickName(p)}>{p.pages} pages<span class="mb"> · {megabytes(p.bytes)} MB</span></a></td>
-              <td><a href={alexHref(p)} download data-goatcounter-click={`${clickName(p)}-alex`}>{p.alex.pages} pages<span class="mb"> · {megabytes(p.alex.bytes)} MB</span></a></td>
+              <td>{name(p)}</td>
+              <td><a href={pdfHref(p)} download data-goatcounter-click={clickName(p)} aria-label={label(p, 'A4', p)}>{p.pages} pages<span class="mb"> · {megabytes(p.bytes)} MB</span></a></td>
+              <td><a href={alexHref(p)} download data-goatcounter-click={`${clickName(p)}-alex`} aria-label={label(p, "Alex's version", p.alex)}>{p.alex.pages} pages<span class="mb"> · {megabytes(p.alex.bytes)} MB</span></a></td>
             </tr>
             {partsOf(p.volume).map((q) => (
               <tr class="part">
-                <td>{q.title}</td>
-                <td><a href={pdfHref(q)} download data-goatcounter-click={clickName(q)}>{q.pages} pages<span class="mb"> · {megabytes(q.bytes)} MB</span></a></td>
-                <td><a href={alexHref(q)} download data-goatcounter-click={`${clickName(q)}-alex`}>{q.alex.pages} pages<span class="mb"> · {megabytes(q.alex.bytes)} MB</span></a></td>
+                <td>{name(q)}</td>
+                <td><a href={pdfHref(q)} download data-goatcounter-click={clickName(q)} aria-label={label(q, 'A4', q)}>{q.pages} pages<span class="mb"> · {megabytes(q.bytes)} MB</span></a></td>
+                <td><a href={alexHref(q)} download data-goatcounter-click={`${clickName(q)}-alex`} aria-label={label(q, "Alex's version", q.alex)}>{q.alex.pages} pages<span class="mb"> · {megabytes(q.alex.bytes)} MB</span></a></td>
               </tr>
             ))}
           </>
