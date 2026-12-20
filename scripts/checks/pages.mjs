@@ -435,7 +435,9 @@ const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
 ok('every page has the Suggest features link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
 const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge/.test(h)).map(([f]) => f);
-ok("the owner's name is on the home page only", named.join() === 'index.html', named.slice(0, 3).join(', '));
+ok("the owner's name is on the home page and the About page only", named.sort().join() === 'about/index.html,index.html', named.slice(0, 3).join(', '));
+const aboutless = htmls.filter(([, h]) => !/<a data-about href="\/about\/">About this site<\/a>/.test(h)).map(([f]) => f);
+ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! Alexander here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
 ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));
 ok('the built pages hold no counter script', !htmls.some(([, h]) => /data-goatcounter=|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
 
