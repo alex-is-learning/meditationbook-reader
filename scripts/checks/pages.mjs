@@ -770,19 +770,20 @@ const glStats = await gl.evaluate(() => ({
 }));
 ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 6 && glStats.fitsWide, JSON.stringify(glStats));
 const glOrder = await gl.evaluate(() => {
-  const [first, rest] = [...document.querySelectorAll('.glossary-group')].map((g) => [...g.querySelectorAll('.sub')].map((x) => ({ term: x.querySelector('h2').textContent.trim(), sections: Number(x.dataset.sections), uses: Number(x.dataset.uses), shown: x.querySelector('.glossary-uses')?.textContent ?? '' })));
+  const [first, rest] = [...document.querySelectorAll('.glossary-group')].map((g) => [...g.querySelectorAll('.sub')].map((x) => ({ id: x.id, term: x.querySelector('h2').textContent.trim(), sections: Number(x.dataset.sections), uses: Number(x.dataset.uses), shown: x.querySelector('.glossary-uses')?.textContent ?? '' })));
   const names = rest.map((x) => x.term);
   const ids = [...document.querySelectorAll('.glossary-list .sub')].map((x) => x.id);
   return {
     first: first.length,
     falls: first.every((x, i) => i === 0 || x.sections <= first[i - 1].sections),
     counts: first.every((x) => x.sections > 0 && x.uses >= x.sections && x.shown.includes(`${x.sections} section`) && x.shown.includes(`${x.uses} use`)),
-    cut: Math.max(...rest.map((x) => x.sections)) <= first.at(-1).sections,
+    cut: Math.max(...rest.filter((x) => !['eg', 'ie'].includes(x.id)).map((x) => x.sections)) <= first.at(-1).sections,
+    everyday: ['eg', 'ie'].every((id) => rest.some((x) => x.id === id)),
     restSorted: names.join('|') === [...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })).join('|'),
     unique: new Set(ids).size === ids.length,
   };
 });
-ok('the glossary shows the 25 terms in the most sections first, each with its counts, then the rest from A to Z, each term once', glOrder.first === 25 && glOrder.falls && glOrder.counts && glOrder.cut && glOrder.restSorted && glOrder.unique, JSON.stringify(glOrder));
+ok('the glossary shows the 25 terms in the most sections first (without e.g. and i.e.), each with its counts, then the rest from A to Z, each term once', glOrder.first === 25 && glOrder.falls && glOrder.counts && glOrder.cut && glOrder.everyday && glOrder.restSorted && glOrder.unique, JSON.stringify(glOrder));
 await gl.click('[data-glossary-cat="math"]');
 const mathCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
 ok('the glossary topic filter narrows to that topic', mathCount > 10 && mathCount < glStats.total, `${mathCount} of ${glStats.total}`);
