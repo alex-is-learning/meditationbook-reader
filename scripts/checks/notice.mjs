@@ -1,4 +1,6 @@
-import { loadOracle, loadDist, locateSections, gitInfo, report } from './lib.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadOracle, loadDist, locateSections, gitInfo, report, donateOf, upstreamDir } from './lib.mjs';
 
 const oracle = loadOracle();
 const dist = loadDist();
@@ -24,6 +26,9 @@ const dateForms = (iso) => {
 };
 const okDates = [...new Set([git.committerDate, git.authorDate, git.committerIso.slice(0, 10), git.authorIso.slice(0, 10)])].flatMap(dateForms);
 
+const donate = donateOf(fs.readFileSync(path.join(upstreamDir(), 'index.html'), 'utf8'));
+if (donate.length !== 2) faults.push(`Mark's page has ${donate.length} donation addresses (${donate.join(' ') || 'none'}), need his Patreon link and his PayPal button. Update src/config/donate.json and the line that shows them.`);
+
 const skip = (p) => p.rel === '404.html' || p.metaRefresh;
 const checked = [];
 let skipped = 0;
@@ -34,6 +39,7 @@ for (const p of dist.pages) {
   if (p.canonical.length !== 1) faults.push(`${w}: ${p.canonical.length} a[data-canonical] elements, need exactly 1`);
   if (!p.notice.length) faults.push(`${w}: no [data-notice]`);
   else if (!p.notice.some((t) => /unofficial/i.test(t) && /non-?\s?commercial/i.test(t))) faults.push(`${w}: [data-notice] does not say unofficial and non-commercial: ${JSON.stringify(p.notice[0].slice(0, 80))}`);
+  if (p.donate.join(' ') !== donate.join(' ')) faults.push(`${w}: the a[data-donate] links are ${JSON.stringify(p.donate)}, but Mark's own page asks for money at ${JSON.stringify(donate)}`);
   if (!p.commit.length) faults.push(`${w}: no [data-commit]`);
   else {
     const c = p.commit[0];
@@ -71,5 +77,6 @@ notes.push(`${checked.length} pages checked, ${skipped} skipped (404 or meta-ref
 notes.push(`${oracle.sections.length - idSections.size} oracle H1 sections carry no id at all; ${noHeld} section pages hold no whole oracle section`);
 const sectionPages = checked.filter((p) => /^v\/\d+\/[^/]+\/index\.html$/.test(p.rel)).length;
 notes.push(`${sectionPages} section pages`);
+notes.push(`each page links to Mark's donation addresses, read from his own page: ${donate.join(' ')}`);
 if (!checked.length) faults.push('no HTML pages in dist');
 report('notice', faults, notes);

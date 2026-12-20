@@ -30,7 +30,7 @@ await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' 
 await page.setViewport({ width: W, height: Math.round(W * 630 / 1200), deviceScaleFactor: 1200 / W });
 await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' });
 await page.addStyleTag({ content: `
-  .bar, .begin, .lens, .notice, .skip { display: none !important; }
+  .bar, .begin, .lens, .notice, .skip, .give { display: none !important; }
   .front { display: block !important; padding: 44px 56px 0 !important; max-width: none !important; }
   .title h1 { padding-right: 0 !important; }
   html { overflow: hidden; }

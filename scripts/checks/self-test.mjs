@@ -62,6 +62,8 @@ const mutations = [
   ['canonical points at another section', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#95"')), /belongs to oracle section/],
   ['canonical id not in the oracle', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/data-canonical href="[^"]*"/, 'data-canonical href="https://meditationbook.page/#nope"')), /not an id/],
   ['wrong commit sha', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<p data-commit>)\w{7}/, '$1abcdef0')), /short SHA/],
+  ['donation link goes somewhere else', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/(<a data-donate href="https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=)\w+/, '$1SOMEONEELSE')), /a\[data-donate\] links/],
+  ['no donation links', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace(/<a data-donate /g, '<a ')), /a\[data-donate\] links/],
   ['wrong commit date', 'notice', (d) => wr(d, bigPage, rd(d, bigPage).replace('2026-12-03', '2026-01-01')), /commit date/],
 ];
 

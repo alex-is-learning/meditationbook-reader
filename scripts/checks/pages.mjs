@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { handle } from '../../lib/sync.js';
 import { memoryStore } from '../../lib/store.js';
+import { donateOf } from './lib.mjs';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -259,6 +260,12 @@ const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
 const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://www.alexanderlarge.com/,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
 ok('the home page has one foot: no rule above the credit line', await home.$eval('[data-credit]', (c) => getComputedStyle(c.parentElement).borderTopWidth === '0px'));
+const DONATE = donateOf(readFileSync(join(process.env.UPSTREAM_DIR ?? '.upstream', 'index.html'), 'utf8'));
+const give = (p) => p.$$eval('[data-donate]', (a) => a.map((x) => ({ href: x.href, shown: x.getClientRects().length > 0, line: x.closest('p').textContent.trim(), at: x.closest('.title') ? 'title' : x.closest('footer') ? 'foot' : 'other' })));
+const gives = [await give(home), await give(vol), await give(aux)];
+ok('each page asks for a donation to Mark with his own two addresses: the home page under the title, each other page in its foot',
+  DONATE.length === 2 && gives.every((g) => g.map((x) => x.href).join() === DONATE.join() && g.every((x) => x.shown && x.line === 'Please consider donating to Mark: Patreon or PayPal.'))
+  && gives[0].every((x) => x.at === 'title') && gives.slice(1).every((g) => g.every((x) => x.at === 'foot')), JSON.stringify(gives.map((g) => g.map((x) => [x.href, x.shown, x.at]))));
 const clearOfTitle = async (w) => {
   const p = await open('/', { w, context: ctx });
   const free = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); return [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top); });
