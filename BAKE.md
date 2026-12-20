@@ -48,6 +48,15 @@ Run 5, one foot, findable PDFs, appendix PDFs (2026-12-20, budget 1 hour, lead F
 - [x] Run 5: a build with `GOATCOUNTER` set holds the counter script, and the live site holds none (mechanical: grep of that build, curl of the live home page): a build with a test site code has the script on 312 of 312 pages (lead and reviewer, two separate builds). The live home, About and PDF pages have none.
 - [x] Run 5: the review document has a draft list for the About page and a sentence about the counter, and none of it is live (mechanical: read the document, grep the live About page): section 3 of the document has five bullets and one sentence that names the counter. The live About page has no list and no such word.
 
+Run 6 (20 Dec 2026): stars, a shared list of stars, and the guided tour as one PDF. The owner said "1 2 3" to three offered features. Lead: the session model. Workers: Sonnet. Each build and Chrome check runs on a server or a GitHub machine.
+
+- [ ] Run 6: a reader can star and un-star a section on its page and on a row, the star is there after a reload, and the home page bar and the row show a star mark for it (mechanical: check:pages in Chrome)
+- [ ] Run 6: `/starred/` lists the reader's stars in book order, and says so when there are none (mechanical: check:pages)
+- [ ] Run 6: "Copy a link to this list" gives a link, a second browser that opens it sees the same sections, and its own stars do not change until the reader clicks the add button (mechanical: check:pages)
+- [ ] Run 6: stars travel with a sync code in both directions, a request with no star lists leaves stored stars as they are, and ticks act as before (mechanical: check:sync, and the two-device journey in check:pages)
+- [ ] Run 6: the live site serves one PDF of the guided tour, a valid PDF with the notice and the link to the original on page 1 and no PayPal or tag manager, and it holds the words of the tour sections in the order of the tour page (mechanical: check:pdf, and curl of the live file)
+- [ ] Run 6: text, links, notice, altered, pdf, pages, sync and self-test pass on the merged commit on a GitHub machine (mechanical: checks.yml says RESULT: success at the head of main)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|

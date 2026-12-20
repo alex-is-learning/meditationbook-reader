@@ -249,7 +249,7 @@ ok('the header says "Save your progress", and "Progress saved" after the reader 
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
 ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
 const [[syncFile, syncRecord]] = [...kept.map];
-ok('the store holds a hash and the ticks, and not the code', kept.map.size === 1 && /^sync\/[0-9a-f]{64}\.json$/.test(syncFile) && !(syncFile + syncRecord).includes(syncCode.replaceAll('-', '')) && Object.keys(JSON.parse(syncRecord)).join() === 'read,unread', syncFile.slice(0, 18));
+ok('the store holds a hash, the ticks and the stars, and not the code', kept.map.size === 1 && /^sync\/[0-9a-f]{64}\.json$/.test(syncFile) && !(syncFile + syncRecord).includes(syncCode.replaceAll('-', '')) && Object.keys(JSON.parse(syncRecord)).join() === 'read,unread,star,unstar', syncFile.slice(0, 18));
 
 const two = await open('/v/4/', { context: await browser.createBrowserContext() });
 await (await front(two)).click('[data-open=progress]');
