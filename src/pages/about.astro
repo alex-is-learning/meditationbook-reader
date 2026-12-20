@@ -9,7 +9,7 @@ const counter = process.env.GOATCOUNTER;
   <div class="page" data-about>
     <h1>About this site</h1>
     <div class="prose">
-      <p>Hello! Alexander here.</p>
+      <p>Hello! <a href="https://www.alexanderlarge.com/">Alex</a> here.</p>
       <p>This is an unofficial reader website for Meditation from Cold Start to Complete Mastery, the book by Mark (he writes as “<a href="https://x.com/meditationstuff">meditationstuff</a>”) and his collaborators. The book is all his!! It’s free at <a href={original}>meditationbook.page</a>. This isn’t Mark’s site, and he hasn’t signed off on it.</p>
       <p>The reason I made this is pretty simple: the original website is one enormous page. I exported it and put it onto my reMarkable tablet and it’s hella slow and hard to navigate. So I wanted something that was easier to navigate. <em>Also</em>, I think the length of the original is more off-putting at first than it needs to be, because once you read it for a while you realise that there is maybe a core of 300-400 pages (this is my sense right now, at least), and then lots of (no doubt very useful!) appendix-y type stuff, or miscellaneous-type stuff. So I was hoping that a website that makes the high-level structure of the text more apparent might make it less forbidding for newcomers.</p>
       <p>E.g., here, Mark’s guided tour is in green, and the bits he’s marked as drafts or stubs are in amber and red. And you can search the whole book and tick off what you’ve read 😎</p>
@@ -25,7 +25,7 @@ const counter = process.env.GOATCOUNTER;
       </ul>
       <p>I haven’t changed, cut or reordered a word. The site rebuilds once a day from Mark’s text on GitHub, so it can be up to a day behind (but that means that for our purposes it should remain a totally faithful clone, unlike other clones that people made pre-LLMs-getting-very-good). Every page links back to its spot in the original.</p>
       <p>For privacy, there are no accounts → instead of making an account w/ your email to track progress, you copy a randomised code. Your ticks stay in your browser. If you make a sync code, the site keeps a copy under a scrambled version of the code, with no name or email attached, and anyone who has the code can see and change it. The host keeps ordinary request logs.<span data-hl-note> Highlights and notes sync the same way, except your browser scrambles them with the code first. The site also keeps a count of how often each paragraph gets highlighted, with no name, code or address on it.</span>{counter && <span data-counter-note> The site counts page views and PDF downloads with <a href="https://www.goatcounter.com/">GoatCounter</a>. No cookies, and it doesn’t keep anything that identifies you.</span>}</p>
-      <p>I’m Alexander Large. If something’s broken, tell me on X (<a href="https://x.com/alexanderlarge_">x.com/alexanderlarge_</a>) or open an issue on GitHub (<a href="https://github.com/alex-is-learning/meditationbook-reader">github.com/alex-is-learning/meditationbook-reader</a>).</p>
+      <p>If something’s broken, tell me on X (<a href="https://x.com/alexanderlarge_">x.com/alexanderlarge_</a>) or open an issue on GitHub (<a href="https://github.com/alex-is-learning/meditationbook-reader">github.com/alex-is-learning/meditationbook-reader</a>).</p>
     </div>
   </div>
 </Base>

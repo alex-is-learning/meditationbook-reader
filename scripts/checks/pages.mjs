@@ -791,7 +791,7 @@ const findable = htmls.filter(([, h]) => !h.includes('<meta name="robots" conten
 const ownAddress = htmls.filter(([, h]) => h.includes('<link rel="canonical" href="https://meditationbookdotpage.beauty/')).map(([f]) => f);
 ok('search engines can list the home page and the About page, and no other page', findable.sort().join() === 'about/index.html,index.html' && ownAddress.sort().join() === findable.join(), `${findable.slice(0, 4).join(', ')} | ${ownAddress.slice(0, 4).join(', ')}`);
 const aboutless = htmls.filter(([, h]) => !/<a data-about href="\/about\/">About this site<\/a>/.test(h)).map(([f]) => f);
-ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! Alexander here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
+ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! <a href="https:\/\/www\.alexanderlarge\.com\/">Alex<\/a> here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
 ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));
 ok('the built pages hold no counter script', !htmls.some(([, h]) => /data-goatcounter=|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
 
