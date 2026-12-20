@@ -137,7 +137,7 @@ const doc = (p) => `<!doctype html>
 <p class="name">${NAME}</p>
 <p>by “meditationstuff” and collaborators</p>
 <p class="part">${p.line}</p>
-<p class="notice">This is an unofficial, non-commercial reading copy. The original is <a href="${upstream.canonicalUrl}">meditationbook.page</a>, and it can be newer than this PDF.
+<p class="notice">This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a href="${upstream.canonicalUrl}">meditationbook.page</a> and may be newer than this PDF.
 Copied from <a href="${commit}">version ${upstream.commitShortSha}, ${longDate(upstream.commitDate)}</a>.
 All rights in the text belong to “meditationstuff” and collaborators.</p>
 </div>

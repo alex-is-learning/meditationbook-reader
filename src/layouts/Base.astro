@@ -4,7 +4,7 @@ import { book, longDate } from '../lib/book.js';
 const { title, canonical = book.upstream.canonicalUrl, home = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
-const description = 'An unofficial, non-commercial reading copy of meditationbook.page.';
+const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
 const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
 const counter = process.env.GOATCOUNTER;
 const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
@@ -61,7 +61,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   </header>
   <main id="main"><slot /></main>
   <footer class="notice" data-notice>
-    <p>This is an unofficial, non-commercial reading copy. The original is <a data-canonical href={canonical}>meditationbook.page</a>, and it can be newer than this page.
+    <p>This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a data-canonical href={canonical}>meditationbook.page</a> and may be newer than this.
     Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
     All rights in the text belong to “meditationstuff” and collaborators.</p>
     {home ? <p><a data-about href="/about/">About this site</a>. <span data-credit>Site built by <a href="https://www.alexanderlarge.com/">Alexander Large</a> (but you know, by Claude really). GitHub code <a href="https://github.com/alex-is-learning/meditationbook-reader">here</a>. Suggest features <a data-suggest href={suggest}>here</a>.</span></p> : <p class="more"><a data-about href="/about/">About this site</a>. Suggest features <a data-suggest href={suggest}>here</a>.</p>}
@@ -77,23 +77,23 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
     <h2 id="progress-title"><span data-read-total>0</span> of {book.stats.sectionCount} sections read</h2>
     <div data-sync-off>
-      <p>Your ticks are in this browser only, and a browser can clear them. A sync code saves them on the site and keeps them the same on your other devices. It needs no name and no email.</p>
+      <p>Your ticks only live in this browser, and browsers sometimes clear that kind of thing. A sync code keeps a copy on the site and shares it with your other devices. No name or email needed.</p>
       <p class="row-of-buttons"><button type="button" data-sync-make>Make a sync code</button></p>
-      <label>Or type a code from another device<input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-sync-code></label>
+      <label>Or enter a code from another device<input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-sync-code></label>
       <p class="row-of-buttons"><button type="button" data-sync-use>Use this code</button></p>
     </div>
     <div data-sync-on hidden>
-      <p>Type this code on another device, or open the link there. The devices then share one set of ticks, and no tick is lost.</p>
+      <p>Type this code on another device, or open the link there. Both devices will then share the same ticks, and nothing you’ve already ticked gets lost.</p>
       <p class="sync-code" data-sync-shown></p>
       <p class="row-of-buttons"><button type="button" data-sync-copy>Copy the code</button><button type="button" data-sync-link>Copy a link</button></p>
-      <p>The site stores your ticks under this code, with no name and no email. Anyone who has the code can see and change them.</p>
-      <p>The two buttons below leave your ticks in this browser.</p>
+      <p>The site keeps your ticks under this code, with no name or email attached. Anyone who has the code can see and change them.</p>
+      <p>Either button below leaves your ticks in this browser.</p>
       <p class="row-of-buttons"><button type="button" data-sync-stop>Stop sync in this browser</button><button type="button" data-sync-forget>Delete the copy on the site</button></p>
     </div>
     <p role="status" data-sync-said></p>
     <details class="by-hand">
-      <summary>Move ticks by hand, with no sync code</summary>
-      <p>Copy your ticks as text, and paste the text on another device. Nothing goes to the site.</p>
+      <summary>Move your ticks by hand, without a sync code</summary>
+      <p>Copy your ticks as text and paste them in on another device. Nothing gets sent to the site.</p>
       <p class="row-of-buttons"><button type="button" data-copy>Copy my ticks</button><button type="button" data-download>Save as a file</button></p>
       <label>Paste ticks here<textarea rows="3" spellcheck="false" data-paste></textarea></label>
       <p class="row-of-buttons"><button type="button" data-import>Add these ticks</button><span role="status" data-said></span></p>

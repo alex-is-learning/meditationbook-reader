@@ -238,11 +238,11 @@ await (await front(three)).click('[data-open=progress]');
 await three.type('[data-sync-code]', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ');
 await three.click('[data-sync-use]');
 await three.waitForFunction(() => document.querySelector('[data-sync-said]').textContent !== '', { timeout: 5000 }).catch(() => {});
-ok('a code that the site does not know finds nothing and says so', (await three.$eval('[data-sync-said]', (s) => s.textContent)).startsWith('No ticks are stored under that code') && kept.map.size === 1 && await three.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code));
+ok('a code that the site does not know finds nothing and says so', (await three.$eval('[data-sync-said]', (s) => s.textContent)).startsWith('Nothing’s stored under that code') && kept.map.size === 1 && await three.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code));
 const byLink = await open(`/#sync=${syncCode.replaceAll('-', '')}`, { context: await browser.createBrowserContext() });
 await front(byLink);
 const asked = await byLink.evaluate(() => ({ hash: location.hash, joined: !!JSON.parse(localStorage.mfcstcm_sync_v1 ?? '{}').code, filled: document.querySelector('[data-sync-code]').value, said: document.querySelector('[data-sync-said]').textContent }));
-ok('a link with the code fills the box and waits for the reader, and leaves no code in the address', asked.hash === '' && !asked.joined && asked.filled === syncCode && asked.said.startsWith('This link carries a sync code'), asked.said.slice(0, 30));
+ok('a link with the code fills the box and waits for the reader, and leaves no code in the address', asked.hash === '' && !asked.joined && asked.filled === syncCode && asked.said.startsWith('This link has a sync code in it'), asked.said.slice(0, 30));
 await byLink.click('[data-sync-use]');
 ok('"Use this code" then joins the third device', await inStep(byLink) && await byLink.evaluate(() => Object.keys(JSON.parse(localStorage.mfcstcm_read_v1)).join() === 'p4'));
 
@@ -264,7 +264,7 @@ ok('a tick from a clock that runs fast gets the time of the server, and a later 
 
 await (await front(one)).click('[data-open=progress]');
 await one.click('[data-sync-forget]');
-await one.waitForFunction(() => document.querySelector('[data-sync-said]').textContent.startsWith('The copy on the site is deleted'), { timeout: 5000 }).catch(() => {});
+await one.waitForFunction(() => document.querySelector('[data-sync-said]').textContent.startsWith('The site’s copy is gone'), { timeout: 5000 }).catch(() => {});
 await one.keyboard.press('Escape');
 ok('"Delete the copy on the site" empties the store, and the ticks stay in the browser', kept.map.size === 0 && await pressed(one, 'p4') && await one.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
 await (await front(two)).reload({ waitUntil: 'load' });

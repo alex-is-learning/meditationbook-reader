@@ -33,7 +33,7 @@ const linesOf = (list) => {
   <div class="front">
     <div class="title">
       <h1>Meditation from Cold Start to Complete Mastery</h1>
-      <p>by “<a data-author href="https://x.com/meditationstuff">meditationstuff</a>” and collaborators. An unofficial reading copy of <a href={upstream.canonicalUrl}>meditationbook.page</a> as of {longDate(upstream.commitDate)}.</p>
+      <p>by Mark (“<a data-author href="https://x.com/meditationstuff">meditationstuff</a>”) and collaborators. An unofficial copy of <a href={upstream.canonicalUrl}>meditationbook.page</a>, as of {longDate(upstream.commitDate)}.</p>
     </div>
 
     <nav class="map" aria-label="The nine volumes, drawn to scale">
@@ -91,14 +91,14 @@ const linesOf = (list) => {
 
     <aside class="begin">
       <a class="next resume" href="/" data-resume hidden><span>Continue reading</span><b></b><span></span></a>
-      <h2><i class="k" data-tour></i>Start with the author’s guided tour</h2>
+      <h2><i class="k" data-tour></i>Start with Mark’s guided tour</h2>
       <ol>
         {guidedTour.map((g, i) => (
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
       <p class="also"><a href="/start/">Quick start guide</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}</p>
-      <h2>Latest changes to the book</h2>
+      <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (
           <li><a href={`${upstream.repoUrl}/commit/${c.sha}`}>{c.message}</a> <span>{shortDate(c.date)}</span></li>

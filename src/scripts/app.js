@@ -401,17 +401,17 @@ const snapshot = () => ({ read: marksOf(load(), (v) => v?.readAt), unread: marks
 const canon = (s) => JSON.stringify([Object.entries(s.read).sort(), Object.entries(s.unread).sort()]);
 const SYNC_WORDS = {
   ok: 'Synced.',
-  offline: 'No connection. Your ticks stay in this browser, and the site tries again later.',
-  failed: 'The site could not save your ticks. It tries again later.',
-  shape: 'A code has 16 letters and numbers.',
-  unknown: 'No ticks are stored under that code. Check each character.',
-  gone: 'The copy on the site was deleted from another device. Your ticks stay in this browser.',
-  stopped: 'Sync is off in this browser. Your ticks stay here.',
-  forgotten: 'The copy on the site is deleted. Your ticks stay in this browser.',
+  offline: 'No connection. Your ticks are still in this browser, and the site will try again later.',
+  failed: 'The site couldn’t save your ticks. It’ll try again later.',
+  shape: 'A sync code is 16 letters and numbers.',
+  unknown: 'Nothing’s stored under that code. Check it character by character.',
+  gone: 'The site’s copy was deleted from another device. Your ticks are still in this browser.',
+  stopped: 'Sync is off in this browser. Your ticks are still here.',
+  forgotten: 'The site’s copy is gone. Your ticks are still in this browser.',
   copied: 'Copied.',
   link: 'Copied. Open the link on your other device.',
-  carried: 'This link carries a sync code. To share ticks with the device that made the link, click “Use this code”.',
-  taken: 'This browser has a sync code already. To use the code from the link, click “Stop sync in this browser” first.',
+  carried: 'This link has a sync code in it. Click “Use this code” to share ticks with the device that made the link.',
+  taken: 'This browser already has a sync code. To use the one from the link, click “Stop sync in this browser” first.',
 };
 let lastSyncState = '';
 function showSync(state = '') {

@@ -70,7 +70,7 @@ if (pdftotext) {
   let all = '';
   for (const f of names) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(PDF, f), '-']);
-    if (!/unofficial, non-commercial reading copy/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
+    if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
     // The crop leaves out the footer, which holds the page numbers.

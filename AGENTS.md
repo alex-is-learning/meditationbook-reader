@@ -11,7 +11,8 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 - The site knows a reader only by a sync code that the reader's browser makes. Do not add accounts, names or email addresses. See "Sync code".
 - The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
 - The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
-- Alex's name is at the foot of the home page, and on an About page when the site has one. It is on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
+- Alex's name is at the foot of the home page and on the About page. It is on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
+- The About page (`src/pages/about.astro`, `/about/`, linked from the foot of each page) is Alex's own text (20 Dec 2026). Do not rewrite it or tidy its voice. Correct a typing error only. It is not in the search index.
 - The credit at the foot of the home page is Alex's own wording (20 Dec 2026): “Site built by Alexander Large (but you know, by Claude really). GitHub code here. Suggest features here.” His name links to his own site. Do not rewrite it. Each other page has only “Suggest features here.”
 - The line under the title links “meditationstuff” to Mark's X account, https://x.com/meditationstuff. Mark's own page links to that account.
 - Write the site's own sentences as a relaxed person talks to friends, with contractions. Do not write them in a controlled English or in the voice of an institution: Alex found the first version clunky and the second too formal. Alex reads each new sentence before it goes live.
@@ -39,7 +40,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
 | `gh workflow run checks.yml` | every check above on a GitHub machine, with Chrome. Use it in place of a run on the owner's computer: the Chrome checks load it. Then `gh run view <id> --log` and read the line `RESULT: success` or `RESULT: failure`. The run itself always ends green, so no failure email goes out |
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
-| `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page changes. Needs Chrome on the computer |
+| `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page or the line under the title changes. Needs Chrome on the computer |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
