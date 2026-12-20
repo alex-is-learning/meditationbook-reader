@@ -127,10 +127,10 @@ const finished = await shown();
 ok('volume 5 filters by length and by drafts', long > 0 && long < 30 && finished > long && finished < all, `${all} all, ${long} long, ${finished} finished`);
 
 // lens on a volume page (begin)
-// The volume with the most even mix of tour rows and other rows, and a short volume, by the bars of the home page.
-const vols = await home.$$eval('.vol[data-vol]', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a:not([data-part])')], tour = a.filter((y) => y.hasAttribute('data-tour')).length; return { n: x.dataset.vol, all: a.length, mix: Math.min(tour, a.length - tour) }; }));
+// The volume with the most even mix of tour rows and other rows, and the short volume with the most drafts and stubs, by the bars of the home page.
+const vols = await home.$$eval('.vol[data-vol]', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a:not([data-part])')], tour = a.filter((y) => y.hasAttribute('data-tour')).length; return { n: x.dataset.vol, all: a.length, mix: Math.min(tour, a.length - tour), rough: a.filter((y) => !y.classList.contains('done')).length }; }));
 const mixed = vols.filter((v) => v.all > 12).sort((a, b) => b.mix - a.mix)[0];
-const little = vols.find((v) => v.all > 1 && v.all <= 12);
+const little = vols.filter((v) => v.all > 1 && v.all <= 12).sort((a, b) => b.rough - a.rough)[0];
 const lensWords = (p, s) => p.$$eval(`${s} [data-lens]`, (b) => b.map((x) => `${x.dataset.lens}:${x.textContent}`).join());
 const lv = await open(`/v/${mixed.n}/`, { context: ctx });
 const words = await lensWords(lv, '.filters');
@@ -145,7 +145,7 @@ const rowsNow = () => lv.evaluate(() => {
     onlyTour: on.every((x) => x.hasAttribute('data-tour')), shortTour: r.filter((x) => x.hasAttribute('data-tour') && +x.dataset.min < 3).length,
     lens: document.querySelector('[data-lens][aria-checked=true]')?.dataset.lens, len: !!document.querySelector('[data-len]'), left: document.querySelector('.left').textContent,
     groups: [...document.querySelectorAll('.group')].every((g) => g.hidden === !g.querySelector('.row:not([hidden])')),
-    jumps: [...document.querySelectorAll('.jumps a')].every((a) => a.hidden === !!document.getElementById(a.hash.slice(1))?.closest('.group')?.hidden),
+    jumps: [...document.querySelectorAll('.jumps a')].every((a) => a.hidden === !!document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('.group')?.hidden),
     jumpsGone: [...document.querySelectorAll('.jumps a')].filter((a) => a.hidden).length,
   };
 });
