@@ -157,6 +157,7 @@ const seed = (p, n, quote) => p.evaluate((n, quote) => {
   }
   localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
 }, n, quote);
+const codeOf = async (p) => { await p.waitForFunction(() => document.querySelector('[data-sync-shown]').textContent !== '', { timeout: 20000 }).catch(() => {}); return p.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', '')); };
 const fresh = async () => { const p = await open('', { context: await browser.createBrowserContext() }); await p.goto(one.url()); return p; };
 
 kept.map.clear();
@@ -165,7 +166,7 @@ await seed(big1, 400, 'y'.repeat(1990));
 const c0 = carried();
 await big1.click('[data-sync-open]');
 await big1.click('[data-sync-make]');
-const bigCode = await big1.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const bigCode = await codeOf(big1);
 ok('400 big highlights all reach the site', await until(() => kept.map.size === 1 && storedHl() === 400, 60000), String(kept.map.size ? storedHl() : 0));
 const batches = carried() - c0;
 await wait(5000);
@@ -189,7 +190,7 @@ const many = await fresh();
 await seed(many, 1001, 'small quote');
 await many.click('[data-sync-open]');
 await many.click('[data-sync-make]');
-const manyCode = await many.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const manyCode = await codeOf(many);
 const LINE = 'That’s more highlights than the site can sync. The limit is 1,000.';
 ok('with 1,001 highlights the sync box says the limit', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === LINE), 20000));
 await wait(1500);
@@ -210,4 +211,29 @@ await many.evaluate(() => {
 });
 ok('two deletes bring it under 1,000: the highlights sync and the line goes', await until(() => storedHl() === 999, 20000) && await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === 'Synced.'), 20000), String(storedHl()));
 
+// A write that another request overwrote: the record lacks a highlight that the browser counts as sent. It goes again, once.
+kept.map.clear();
+const lostA = await fresh();
+await seed(lostA, 3, 'lost write test');
+await lostA.click('[data-sync-open]');
+await lostA.click('[data-sync-make]');
+const lostCode = await codeOf(lostA);
+ok('three highlights reach the site', await until(() => kept.map.size === 1 && storedHl() === 3));
+await wait(1500);
+const [[lostKey, lostText]] = [...kept.map];
+const lostRecord = JSON.parse(lostText);
+const lostId = Object.keys(lostRecord.hl)[0];
+delete lostRecord.hl[lostId];
+kept.map.set(lostKey, JSON.stringify(lostRecord));
+const lostFrom = log.length;
+await lostA.reload({ waitUntil: 'load' });
+ok('after a sync the lost highlight is in the store again', await until(() => !!JSON.parse(record()).hl?.[lostId], 10000));
+await wait(1000);
+ok('it took no more than two requests, and only one of them carried it', log.slice(lostFrom).filter((r) => r.ids.length).length === 1 && log.slice(lostFrom).length <= 3, String(log.slice(lostFrom).length));
+const lostB = await fresh();
+ok('a second browser joins', await join(lostB, lostCode));
+ok('and gets all three, the lost one too', await until(async () => !!(await hlOf(lostB)).hl?.[lostId] && Object.keys((await hlOf(lostB)).hl).length === 3));
+const lostC = carried();
+await wait(4000);
+ok('no request carries a highlight in the 4 seconds after', carried() === lostC);
 await finish();

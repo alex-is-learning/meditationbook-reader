@@ -171,6 +171,18 @@ const manyGone = await call({ code: code5, make: true, hlGone: Object.fromEntrie
 ok('2,100 deletes: 2,000 stay, the oldest 100 go', manyGone.status === 200 && !manyGone.body.hlError && Object.keys(manyGone.body.hlGone).length === 2000 && !manyGone.body.hlGone[idN(500000)] && !!manyGone.body.hlGone[idN(500000 + 2099)]);
 await call({ code: code5, forget: true });
 
+// hlMissing: ids that the device has and the record lacks (a write that another request overwrote).
+const code6 = 'F7QM2XPA9RTDHW4E', m1 = 'abcdefghjkmn', m2 = 'pqrstuvwxy23', m3 = 'cdefghjkmnpq';
+await call({ code: code6, make: true, hl: { [m1]: { t: t(1), d: fakeD } }, hlGone: {}, hlHave: { [m1]: t(1) } });
+const lost = await call({ code: code6, hl: {}, hlGone: {}, hlHave: { [m1]: t(1), [m2]: t(1) } });
+ok('hlMissing holds an id of hlHave that the record lacks', JSON.stringify(lost.body.hlMissing) === JSON.stringify([m2]));
+const goneKnown = await call({ code: code6, hl: {}, hlGone: { [m3]: t(2) }, hlHave: { [m1]: t(1), [m3]: t(1) } });
+ok('an id that is in hlGone is not in hlMissing, and neither is one that the record holds', !('hlMissing' in goneKnown.body));
+const sentBack = await call({ code: code6, hl: { [m2]: { t: t(1), d: fakeD } }, hlGone: {}, hlHave: { [m1]: t(1), [m2]: t(1) } });
+ok('an id that the same request sends is not missing, and an answer with nothing missing has no hlMissing', sentBack.status === 200 && !('hlMissing' in sentBack.body));
+ok('a request with no hlHave gets no hlMissing', !('hlMissing' in (await call({ code: code6, hl: {} })).body));
+ok('an answer with hlError has no hlMissing', !('hlMissing' in (await call({ code: code6, hl: [], hlHave: { [m3]: t(1) } })).body));
+await call({ code: code6, forget: true });
 const all296 = Object.fromEntries(Array.from({ length: 296 }, (_, i) => [`section-${i}-`.padEnd(65, 'x'), t(1)]));
 const other = 'A7QM2XPA9RTDHW4E';
 ok('every section read and starred, with the longest names, fits in one request', (await call({ code: other, make: true, read: all296, star: all296 })).status === 200 && (await call({ code: other, forget: true })).body.forgotten === true);
