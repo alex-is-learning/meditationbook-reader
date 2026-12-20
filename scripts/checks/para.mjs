@@ -155,6 +155,22 @@ const settle = (p) => p.evaluate(() => new Promise((res) => { let last = -1, sam
 const blur = (p) => p.evaluate(() => document.activeElement?.blur());
 const ready = (p) => waitFn(p, () => window.mfPara);
 const inMode = (p) => waitFn(p, () => document.documentElement.classList.contains('pm') && !!document.querySelector('[data-para-count]'));
+// The running title: a small copy of the section title above the text, from the second chunk on.
+const headOf = (p) => p.evaluate(() => {
+  const h = document.querySelector('.pm-head');
+  const a = document.querySelector('article.page');
+  const r = h?.getBoundingClientRect();
+  const ar = a.getBoundingClientRect(), cs = getComputedStyle(a);
+  const flat = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
+  return {
+    shown: !!r && r.height > 0 && r.width > 0 && getComputedStyle(h).display !== 'none',
+    text: flat(h?.textContent),
+    title: flat(a.querySelector('h1')?.textContent),
+    inWindow: !!r && r.top >= 0 && r.left >= 0 && r.right <= innerWidth,
+    above: !!r && r.bottom <= ar.top + parseFloat(cs.paddingTop) + 1,
+    aligned: !!r && Math.abs(r.left - (ar.left + parseFloat(cs.paddingLeft))) < 2,
+  };
+});
 const off = (p) => waitFn(p, () => !document.documentElement.classList.contains('pm') && !document.documentElement.classList.contains('pm-end'));
 
 // A key that moves to the step with the count `want`. A press that only scrolls is repeated.
@@ -193,7 +209,12 @@ ok('p starts the mode', await inMode(jp));
 ok('the key is in sessionStorage', await jp.evaluate((k) => sessionStorage.getItem(k) === '1', KEY));
 ok('the header, the footer and the part list are not rendered', !(await rendered(jp, '.bar')) && !(await rendered(jp, '.notice')) && !(await rendered(jp, 'nav.parts')));
 ok(`the count reads 1 / ${n}`, (await counted(jp)) === `1 / ${n}`, await counted(jp));
+ok('at step 1 the running title is not rendered, because the title itself shows', !(await headOf(jp)).shown);
 ok(`ArrowRight gives 2 / ${n}`, await press(jp, 'ArrowRight', `2 / ${n}`), await counted(jp));
+{
+  const h = await headOf(jp);
+  ok('at step 2 the running title reads the title of the section, above the text, in line with it and inside the window', h.shown && h.title.length > 0 && h.text === h.title && h.inWindow && h.above && h.aligned, JSON.stringify(h));
+}
 ok(`Space gives 3 / ${n}`, await press(jp, 'Space', `3 / ${n}`), await counted(jp));
 ok(`ArrowLeft gives 2 / ${n}`, await press(jp, 'ArrowLeft', `2 / ${n}`), await counted(jp));
 
@@ -248,6 +269,7 @@ if (picked) {
 
 await jp.evaluate(() => { window.mfPara.go(0); window.mfPara.go(window.mfPara.n); });
 ok('go(n) shows the end panel', await waitFn(jp, () => document.documentElement.classList.contains('pm-end') && !!document.querySelector('nav.end') && document.querySelector('nav.end').getBoundingClientRect().height > 0));
+ok('the end panel keeps the running title', (await headOf(jp)).shown);
 const nextHref = await jp.evaluate(() => document.querySelector('.end .next')?.getAttribute('href'));
 ok('the end panel has a link to the next section', !!nextHref, String(nextHref));
 if (nextHref) {

@@ -3,6 +3,7 @@ import '../styles/site.css';
 import '../styles/para.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
+import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
 const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
@@ -47,19 +48,21 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('pm'); } catch {}
     try { const h = JSON.parse(localStorage.getItem('mfcstcm_hl_v1')); if (h && h.hl && Object.keys(h.hl).length) document.documentElement.setAttribute('data-highlighted', ''); } catch {}
   </script>
+  <slot name="head" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to the text</a>
   <header class:list={['bar', { home }]}>
     {!home && (
       <nav aria-label="You are here">
-        <a href="/" aria-label={name}><span class="long">{name}</span><span class="short">Library</span></a>
-        {crumbs.map((c) => <><span aria-hidden="true">/</span><a href={c.href}>{c.title}</a></>)}
+        <a href="/" title={name}>Home</a>
+        {crumbs.map((c) => <><span aria-hidden="true">/</span><a href={c.href} title={c.full}>{c.title}</a></>)}
       </nav>
     )}
     <div class="tools">
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
+      {!home && <a data-random href="/random/" aria-label="Random section" title="Random section (r)"><Die /></a>}
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       <a data-stars href="/starred/">★ <span data-star-total></span></a>

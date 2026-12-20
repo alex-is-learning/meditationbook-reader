@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { inOrder, isFiller } from '../lib/book.js';
+const routes = inOrder.filter((s) => !isFiller(s)).map((s) => s.route);
+---
+<Base title="Random section">
+  <script slot="head" is:inline define:vars={{ routes }}>
+    // replace(), so that Back goes to the page the reader came from and not to this one.
+    let from = '';
+    try { from = new URL(document.referrer).pathname; } catch {}
+    const pool = routes.filter((r) => r !== from);
+    location.replace(pool[Math.floor(Math.random() * pool.length)]);
+  </script>
+  <div class="list" data-random-page>
+    <h1>Random section</h1>
+    <p class="lede"><a href="/contents/">Full table of contents</a></p>
+  </div>
+</Base>

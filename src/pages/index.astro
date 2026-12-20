@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import donate from '../config/donate.json';
+import Die from '../components/Die.astro';
 import { book, readable, duration, kindOf as kind, longDate, shortDate, question, timeOf } from '../lib/book.js';
 const { stats, upstream, guidedTour } = book;
 const shelves = ['core', 'reference'].map((shelf) => {
@@ -111,7 +112,7 @@ const linesOf = (list) => {
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
-      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a></p>
+      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a><a class="roll" href="/random/"><Die />Random section</a></p>
       <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (

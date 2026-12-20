@@ -1,7 +1,7 @@
 ---
 import Base from '../../../../layouts/Base.astro';
 import { pdfOfSection, clickName, pdfHref } from '../../../../lib/pdfs.js';
-import { book, inOrder, bySection, volumeOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
+import { book, inOrder, bySection, volumeOf, crumbOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
 import { glossaryMarker } from '../../../../lib/glossary.js';
 export const getStaticPaths = () => inOrder.map((s) => ({ params: { volume: String(s.volume), section: s.id }, props: { s } }));
 const { s } = Astro.props;
@@ -10,7 +10,7 @@ const v = volumeOf(s.volume);
 const i = inOrder.indexOf(s);
 const [prev, next] = [inOrder[i - 1], inOrder[i + 1]];
 const parent = s.parentId && bySection.get(s.parentId);
-const crumbs = [{ href: `/v/${v.number}/`, title: `${v.number || ''} ${v.title}`.trim() }];
+const crumbs = [crumbOf(v)];
 if (parent) crumbs.push({ href: parent.route, title: parent.title });
 const directory = s.subItems.length > 100;
 const kind = kindOf(s);
