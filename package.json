@@ -9,7 +9,7 @@
     "fetch": "node scripts/fetch-upstream.mjs",
     "compile": "node scripts/compile-book.mjs",
     "dev": "npm run fetch && npm run compile && astro dev",
-    "build": "npm run fetch && npm run compile && npm run pdf && astro build && pagefind --site dist",
+    "build": "npm run fetch && npm run compile && npm run pdf && astro build && node scripts/make-hl-keys.mjs && pagefind --site dist",
     "pdf": "node scripts/make-pdfs.mjs && node scripts/make-zip.mjs",
     "check:text": "node scripts/checks/text.mjs",
     "check:links": "node scripts/checks/links.mjs",
@@ -18,7 +18,7 @@
     "check:pages": "node scripts/checks/pages.mjs",
     "check:altered": "node scripts/checks/altered.mjs",
     "check:sync": "node scripts/checks/sync.mjs",
-    "check:highlights": "node scripts/checks/popular.mjs && node scripts/checks/hl-page.mjs && node scripts/checks/hl-list.mjs && node scripts/checks/hl-sync.mjs && node scripts/checks/hl-count.mjs",
+    "check:highlights": "node scripts/checks/popular.mjs && node scripts/checks/hl-keys.mjs && node scripts/checks/hl-page.mjs && node scripts/checks/hl-list.mjs && node scripts/checks/hl-sync.mjs && node scripts/checks/hl-count.mjs",
     "check:pdf": "node scripts/checks/pdf.mjs",
     "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:pdf"
   },

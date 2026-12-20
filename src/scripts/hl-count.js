@@ -19,10 +19,9 @@ async function count() {
     try {
       status = (await fetch('/api/popular/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: section, k }) })).status;
     } catch { return; }
-    // 400, 413 and 507 will not change on a second try, so the highlight is handled. Another status (429, 5xx) is tried again at a later page view.
-    if (![200, 400, 413, 507].includes(status)) return;
+    // 400 and 413 will not change on a second try, so the highlight is handled. Another status (429, 503, 5xx) is tried again at a later page view.
+    if (![200, 400, 413].includes(status)) return;
     hlSet(e.id, { k: 1 });
-    if (status === 507) return;
   }
 }
 

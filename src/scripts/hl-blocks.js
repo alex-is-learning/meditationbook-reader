@@ -21,7 +21,8 @@ export function ownText(el) {
   for (const x of copy.querySelectorAll('ul, ol, [data-hl-ui]')) x.remove();
   return squash(copy.textContent);
 }
-export const blockKey = (el) => hash(ownText(el)).toString(36).padStart(8, '0');
+export const keyOfText = (text) => hash(text).toString(36).padStart(8, '0');
+export const blockKey = (el) => keyOfText(ownText(el));
 
 // The block of a text node: the nearest block element inside Mark's text, or the [data-book] element itself.
 export function blockOf(node) {
