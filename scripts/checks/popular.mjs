@@ -82,7 +82,7 @@ ok('a count stops at 1,000,000', stored().s1[many[0]] === 1_000_000);
 
 // No map: the loader failed
 store.map.clear();
-for (const map of [null, undefined]) {
+for (const map of [null, {}]) {
   const post = await call({ s: 'sec-a', k: ['abcdef12'] }, 'POST', map);
   const get = await call(null, 'GET', map);
   ok('no map gives 503 for a POST and a GET, and stores nothing', post.status === 503 && post.body.error === 'keys' && get.status === 503 && store.map.size === 0);
