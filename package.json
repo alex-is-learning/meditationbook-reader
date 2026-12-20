@@ -20,6 +20,7 @@
     "check:sync": "node scripts/checks/sync.mjs",
     "check:highlights": "node scripts/checks/popular.mjs && node scripts/checks/hl-keys.mjs && node scripts/checks/hl-page.mjs && node scripts/checks/hl-list.mjs && node scripts/checks/hl-sync.mjs && node scripts/checks/hl-count.mjs",
     "check:glossary": "node scripts/checks/glossary.mjs",
+    "check:para": "node scripts/checks/para.mjs",
     "check:pdf": "node scripts/checks/pdf.mjs",
     "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:pdf"
   },
