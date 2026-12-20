@@ -3,7 +3,7 @@ import '../styles/site.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
 import donate from '../config/donate.json';
-const { title, canonical = book.upstream.canonicalUrl, home = false, crumbs = [] } = Astro.props;
+const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
@@ -28,8 +28,8 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The nine volumes of the book as coloured bars, drawn to scale">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="robots" content="noindex">
-  <link rel="canonical" href={canonical}>
+  {!listed && <meta name="robots" content="noindex">}
+  <link rel="canonical" href={listed ? site + Astro.url.pathname : canonical}>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/et-book-roman-line-figures.woff" as="font" type="font/woff" crossorigin>
   <meta name="theme-color" content="#fffff8" media="(prefers-color-scheme: light)">
