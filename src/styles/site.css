@@ -167,7 +167,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .prose a { color: var(--link); text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); } .prose a:hover { text-decoration-color: currentColor; } .prose a.dead, .prose a:not([href]) { color: inherit; text-decoration: none; }
 /* A link to a section has an underline in the colour of that section. Only a link to another site keeps the link colour. */
 .prose a:is([href^="/"], [href^="#"]) { color: inherit; text-decoration-color: var(--mute); } .prose a:is([href^="/"], [href^="#"]):hover { color: var(--link); text-decoration-color: currentColor; }
-:is(.prose, .refs) a[data-to], :is(.prose, .refs) a[data-to]:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--full); }
+:is(.prose, .refs, .glossary-mark) a[data-to], :is(.prose, .refs, .glossary-mark) a[data-to]:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--full); }
 .prose :is(a, span):target, :is(h1, h2, h3, h4, h5, h6):is(:target, :has(:target)) { background: color-mix(in srgb, var(--draft) 16%, transparent); }
 .prose code, .prose pre { font-size: .85em; } .prose pre { overflow: auto; } .prose hr { border: 0; border-top: 1px solid var(--rule); margin: 2em 0; }
 .prose .centre { text-align: center; } .prose .ednote { font: .82em/1.4 var(--sans); color: var(--mute); }
@@ -181,6 +181,21 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .filter span, .left { white-space: nowrap; }
 .filter { position: sticky; top: 44px; background: var(--bg); padding: 12px 0; margin: 18px 0 0; z-index: 2; display: flex; gap: 16px; align-items: center; font: 14px var(--sans); color: var(--mute); border-bottom: 1px solid var(--ink); }
 input[type=search], input[type=text], textarea { background: var(--lift); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 12px; width: 100%; font: 16px/1.4 var(--sans); } .filter input { max-width: 340px; }
+.glossary-mark { margin: 22px 0 8px; padding: 16px 0 18px; border-block: 1px solid var(--rule); }
+.glossary-mark h2 { font-size: 1.25rem; font-style: italic; margin: 0 0 6px; }
+.glossary-intro { margin: 0 0 10px; color: var(--mute); font-size: 1rem; }
+.glossary-mark ul { list-style: none; display: grid; gap: 6px; font-size: 1rem; line-height: 1.45; }
+.glossary-mark li span { color: var(--mute); }
+.glossary-filter { flex-direction: column; align-items: stretch; gap: 8px; }
+.glossary-search { display: flex; gap: 16px; align-items: center; }
+.glossary-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -10px; }
+.glossary-cats button { background: none; border: 1px solid transparent; border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); color: var(--mute); }
+.glossary-cats button:hover { color: var(--link); }
+.glossary .sub h2 { font-size: 1.08rem; line-height: 1.35; margin: 0; overflow-wrap: anywhere; } .glossary .sub h2 a { text-decoration: none; }
+.glossary-meta { margin: 3px 0 0; font: 13px/1.35 var(--sans); color: var(--mute); }
+.glossary-see { font-size: .92em; color: var(--mute); margin-top: -.35em; }
+.glossary .sub[id] { scroll-margin-top: 136px; }
+.glossary .sub:target { background: color-mix(in srgb, var(--draft) 12%, transparent); }
 .end { max-width: 720px; margin: 24px auto 0; padding: 0 28px 48px; display: grid; gap: 18px; }
 .mark[aria-pressed=true] { border-color: var(--ink) !important; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -230,11 +245,11 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .row { grid-template-columns: 24px minmax(0, 1fr) 3.4rem 24px; padding: 9px 0 9px calc(var(--d, 0) * .5rem); } .row .len { display: none; } .gloss { display: block; margin: 0; } .group > :is(h2, h3, h4, h5, h6) { padding-left: calc(var(--d, 0) * .5rem); } .tick { width: 22px; height: 22px; } .tick[aria-pressed=true]::after { left: 6px; top: 2.5px; }
   .filters { margin-left: -8px; } .filters button { padding: 7px 8px; } .filters label { padding: 4px 8px; }
   .directory .sub { grid-template-columns: minmax(0, 1fr); } .prose { font-size: calc(1.1rem * var(--r)); }
-  .filter { top: 46px; }
+  .filter { top: 46px; } .glossary-filter { position: static; } .glossary-cats { margin-left: -8px; } .glossary-cats button { padding: 7px 8px; } .glossary .sub[id] { scroll-margin-top: 64px; }
 }
 @media (pointer: coarse) {
   kbd { display: none; }
-  .tools button, .filters button, .lens button, dialog button { min-height: 40px; } .filters label { min-height: 40px; } #progress .close { min-width: 40px; }
+  .tools button, .filters button, .lens button, .glossary-cats button, dialog button { min-height: 40px; } .filters label { min-height: 40px; } #progress .close { min-width: 40px; }
   .bar nav a, #card a.go { padding-block: 10px; } .jumps a { padding-block: 7px; }
 }
-@media print { .bar, .end, #card, .filters, .jumps { display: none; } }
+@media print { .bar, .end, #card, .filters, .jumps, .glossary-filter { display: none; } }

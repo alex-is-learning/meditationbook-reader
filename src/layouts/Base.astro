@@ -3,7 +3,7 @@ import '../styles/site.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
 import donate from '../config/donate.json';
-const { title, canonical = book.upstream.canonicalUrl, home = false, crumbs = [] } = Astro.props;
+const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
@@ -28,8 +28,8 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The nine volumes of the book as coloured bars, drawn to scale">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="robots" content="noindex">
-  <link rel="canonical" href={canonical}>
+  {!listed && <meta name="robots" content="noindex">}
+  <link rel="canonical" href={listed ? site + Astro.url.pathname : canonical}>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/et-book-roman-line-figures.woff" as="font" type="font/woff" crossorigin>
   <meta name="theme-color" content="#fffff8" media="(prefers-color-scheme: light)">
@@ -72,7 +72,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <p>This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a data-canonical href={canonical}>meditationbook.page</a> and may be newer than this.
     Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
     All rights in the text belong to “meditationstuff” and collaborators.</p>
-    {home ? <p class="more"><a data-about href="/about/">About this site</a>. <span data-credit>Site built by <a href="https://www.alexanderlarge.com/">Alexander Large</a> (but you know, by Claude really). GitHub code <a href="https://github.com/alex-is-learning/meditationbook-reader">here</a>. Suggest features <a data-suggest href={suggest}>here</a>.</span></p> : <p class="more"><a data-about href="/about/">About this site</a>. Suggest features <a data-suggest href={suggest}>here</a>.</p>}
+    {home ? <p class="more"><a data-about href="/about/">About this site</a>. <a data-glossary href="/glossary/">Glossary</a>. <span data-credit>Site built by <a href="https://www.alexanderlarge.com/">Alexander Large</a> (but you know, by Claude really). GitHub code <a href="https://github.com/alex-is-learning/meditationbook-reader">here</a>. Suggest features <a data-suggest href={suggest}>here</a>.</span></p> : <p class="more"><a data-about href="/about/">About this site</a>. <a data-glossary href="/glossary/">Glossary</a>. Suggest features <a data-suggest href={suggest}>here</a>.</p>}
   </footer>
 
   <dialog id="search" aria-label="Search the book">

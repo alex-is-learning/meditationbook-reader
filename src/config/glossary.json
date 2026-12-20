@@ -1,0 +1,1012 @@
+{
+  "categories": [
+    { "id": "latin", "label": "Latin & shorthand" },
+    { "id": "math", "label": "Math & systems" },
+    { "id": "philosophy", "label": "Philosophy & logic" },
+    { "id": "body", "label": "Body & neuro" },
+    { "id": "contemplative", "label": "Contemplative" }
+  ],
+  "markSections": [
+    {
+      "id": "definitions",
+      "note": "Mark’s own definitions of terms he uses in a specific way: revert, knowing, understanding, good, will, acting/doing."
+    },
+    {
+      "id": "undefined-and-explications",
+      "note": "His primitives and sketches for awareness, experience, sensation, representation, proposition, and model."
+    },
+    {
+      "id": "nonmonotonicity",
+      "note": "His short note on why things can seem to get worse before they uncoil."
+    },
+    {
+      "id": "on-meaning-goodness-badness-aboutness-intentionalit",
+      "note": "His notes on meaning, aboutness, intentionality, and secondary properties."
+    },
+    {
+      "id": "systematicity-ontologies-phenomenological-and-other",
+      "note": "How he uses systematicity and phenomenological ontologies."
+    },
+    {
+      "id": "introduction-getting-over-the-hump-text-interpretat",
+      "note": "Why the book is written so densely and how to approach parsing it."
+    },
+    {
+      "id": "appendix-1-preliminary-auxiliary-practices-names-on",
+      "note": "The full list of names for the preliminary and auxiliary practices."
+    }
+  ],
+  "terms": [
+    {
+      "id": "a-posteriori",
+      "term": "a posteriori",
+      "cat": "latin",
+      "def": "Known through experience, observation, or trial and error, rather than pure reasoning. Compare a priori."
+    },
+    {
+      "id": "a-priori",
+      "term": "a priori",
+      "cat": "latin",
+      "def": "Known or assumed before checking experience, from reasoning or definitions alone. Compare a posteriori."
+    },
+    {
+      "id": "aboutness",
+      "term": "aboutness",
+      "cat": "philosophy",
+      "def": "The quality of a thought, feeling, or word being directed at or referring to something—like a fear being about heights. Philosophers call this intentionality.",
+      "see": ["on-meaning-goodness-badness-aboutness-intentionalit"]
+    },
+    {
+      "id": "ad-hoc",
+      "term": "ad hoc",
+      "cat": "latin",
+      "def": "Put together on the spot for one specific purpose, rather than designed as part of a systematic general rule."
+    },
+    {
+      "id": "affordance",
+      "term": "affordance",
+      "also": ["affordances"],
+      "cat": "philosophy",
+      "def": "What an object, situation, or environment invites or makes possible for you to do—a handle affords pulling, a quiet room affords resting."
+    },
+    {
+      "id": "antecedent-consequent",
+      "term": "antecedent / consequent",
+      "also": ["antecedents", "consequents"],
+      "cat": "philosophy",
+      "def": "In an \"if X, then Y\" statement, X is the antecedent (the condition) and Y is the consequent (what follows from it)."
+    },
+    {
+      "id": "aperiodic",
+      "term": "aperiodic",
+      "also": ["acyclic"],
+      "cat": "math",
+      "def": "Not repeating on a regular cycle or fixed schedule."
+    },
+    {
+      "id": "apodictic",
+      "term": "apodictic",
+      "cat": "philosophy",
+      "def": "Claimed as completely certain or logically necessary—beyond any possible doubt. Stronger than assertoric."
+    },
+    {
+      "id": "arational",
+      "term": "arational",
+      "cat": "philosophy",
+      "def": "Outside the domain of reason—not irrational (breaking logic), just operating without needing explicit reasoning, like riding a bike or tasting salt.",
+      "see": ["arational-coherence"]
+    },
+    {
+      "id": "arhat",
+      "term": "arhat / arhatship",
+      "also": ["arahant"],
+      "cat": "contemplative",
+      "def": "In Theravada Buddhism, someone who has reached the final stage of awakening and ended the cycle of suffering."
+    },
+    {
+      "id": "assertoric",
+      "term": "assertoric",
+      "cat": "philosophy",
+      "def": "Stating that something actually is the case (a flat claim of fact), as opposed to merely possible or logically necessary.",
+      "see": ["definitions"]
+    },
+    {
+      "id": "asymptote",
+      "term": "asymptote / asymptotic",
+      "also": ["asymptotically", "asymptotes"],
+      "cat": "math",
+      "def": "A line or limit that a curve gets closer and closer to forever without ever quite touching. Saying something improves asymptotically means it keeps approaching a limit (often with diminishing returns or no sharp finish line)."
+    },
+    {
+      "id": "attractor",
+      "term": "attractor",
+      "also": ["attractor basin"],
+      "cat": "math",
+      "def": "A state or pattern that a system naturally settles back into after being nudged—like a marble rolling to the bottom of a bowl."
+    },
+    {
+      "id": "autogenic",
+      "term": "autogenic",
+      "cat": "body",
+      "def": "Self-generated from within the body or mind. Also refers to autogenic training, a relaxation method using calm bodily cues like warmth and heaviness."
+    },
+    {
+      "id": "autonomic",
+      "term": "autonomic",
+      "also": ["sympathetic", "parasympathetic", "dysautonomia"],
+      "cat": "body",
+      "def": "Relating to the autonomic nervous system, which runs involuntary body functions like heart rate, breathing, and digestion. Sympathetic gears you up (fight or flight); parasympathetic winds you down (rest and digest); dysautonomia is when that regulation goes haywire.",
+      "see": ["autonomic-vulnerability-autonomic-nudity"]
+    },
+    {
+      "id": "bayesian",
+      "term": "Bayesian",
+      "cat": "math",
+      "def": "Updating how confident you are in a belief step by step as new evidence comes in, starting from your prior expectations."
+    },
+    {
+      "id": "bootstrap",
+      "term": "bootstrap / bootstrapping",
+      "cat": "math",
+      "def": "Building a stronger capability out of whatever tiny, rough version you already have—using the early version to improve itself."
+    },
+    {
+      "id": "breadth-first-depth-first",
+      "term": "breadth-first / depth-first",
+      "cat": "math",
+      "def": "Two ways to explore a space (borrowed from computer science). Breadth-first samples widely across many areas before going deep; depth-first follows one thread all the way down before trying others.",
+      "see": ["part-2-continuity-between-mundane-and-supramundane-"]
+    },
+    {
+      "id": "buteyko",
+      "term": "Buteyko",
+      "cat": "body",
+      "def": "A breathing method focused on lighter, slower nasal breathing and raising tolerance for carbon dioxide, originally developed for asthma."
+    },
+    {
+      "id": "cf",
+      "term": "cf.",
+      "cat": "latin",
+      "def": "Short for Latin confer, meaning \"compare\" or \"see also.\" Usually points you to a related idea or section worth putting side by side with what you just read."
+    },
+    {
+      "id": "coextensive",
+      "term": "coextensive",
+      "cat": "philosophy",
+      "def": "Covering the exact same territory or set of things—two descriptions that pick out the same underlying stuff even if they sound different."
+    },
+    {
+      "id": "combinatorial",
+      "term": "combinatorial",
+      "cat": "math",
+      "def": "Involving the ways pieces can be combined or arranged. Combinatorial explosion happens when adding a few more parts makes the number of possible combinations blow up."
+    },
+    {
+      "id": "consequentialism",
+      "term": "consequentialism",
+      "also": ["consequentialist"],
+      "cat": "philosophy",
+      "def": "Judging whether an action or rule is good purely by the outcomes it produces, rather than by duties or intentions alone."
+    },
+    {
+      "id": "contingent",
+      "term": "contingent / contingency",
+      "also": ["contingently", "contingencies"],
+      "cat": "philosophy",
+      "def": "True or happening because of how things turned out, not because it had to be that way—it depends on circumstances and could have been otherwise."
+    },
+    {
+      "id": "contra",
+      "term": "contra",
+      "cat": "latin",
+      "def": "Against, or in contrast to. \"X, contra Y\" means X disagrees with or pushes back on Y."
+    },
+    {
+      "id": "cosmology",
+      "term": "cosmology / cosmological",
+      "cat": "philosophy",
+      "def": "A big-picture model of what the universe is like and how it works—in meditation writing, often the wider worldview or metaphysical story wrapped around a practice."
+    },
+    {
+      "id": "counterfactual",
+      "term": "counterfactual",
+      "also": ["counterfactuals", "counterfactually", "counterfactuality"],
+      "cat": "philosophy",
+      "def": "A \"what if\" scenario that didn't actually happen—imagining what would have happened if you'd acted differently or if conditions were changed."
+    },
+    {
+      "id": "de-novo",
+      "term": "de novo",
+      "cat": "latin",
+      "def": "From scratch, all over again, without relying on what came before."
+    },
+    {
+      "id": "de-re-de-dicto",
+      "term": "de re / de dicto",
+      "cat": "latin",
+      "def": "A classic philosophy distinction between talking about a thing itself (de re, \"of the thing\") versus talking about a description or statement about it (de dicto, \"of what is said\")."
+    },
+    {
+      "id": "deconvolve",
+      "term": "deconvolve",
+      "also": ["deconvolved"],
+      "cat": "math",
+      "def": "Untangle a messy blended signal back into the separate signals that got smeared together—like un-blurring a photo or separating two feelings that always arrive at once."
+    },
+    {
+      "id": "diachronic",
+      "term": "diachronic",
+      "cat": "philosophy",
+      "def": "Looking at how something unfolds or changes across time, rather than at a single frozen snapshot. Compare synchronic."
+    },
+    {
+      "id": "dysregulation",
+      "term": "dysregulation",
+      "also": ["disregulation", "disregulated"],
+      "cat": "body",
+      "def": "When a system that normally keeps itself in a healthy range—like mood, arousal, or nervous-system tone—loses its balance and swings too high or too low."
+    },
+    {
+      "id": "dzogchen",
+      "term": "Dzogchen",
+      "cat": "contemplative",
+      "def": "A Tibetan Buddhist contemplative tradition centered on directly recognizing the natural, already-present clarity of awareness rather than constructing a state through heavy effort."
+    },
+    {
+      "id": "eg",
+      "term": "e.g.",
+      "cat": "latin",
+      "def": "Short for Latin exempli gratia, meaning \"for example.\" Compare i.e. (\"that is\")."
+    },
+    {
+      "id": "ego-syntonic",
+      "term": "ego-syntonic",
+      "also": ["ego-dystonic"],
+      "cat": "philosophy",
+      "def": "Fitting comfortably with your self-image and values, so it feels like \"just me\" rather than an alien problem. The opposite, ego-dystonic, feels unwanted or out of line with who you want to be."
+    },
+    {
+      "id": "egregore",
+      "term": "egregore",
+      "also": ["egregores"],
+      "cat": "philosophy",
+      "def": "A shared group vibe, culture, or collective mental entity that takes on a life of its own and shapes how everyone inside the group thinks and acts."
+    },
+    {
+      "id": "enactivism",
+      "term": "enactivism",
+      "cat": "philosophy",
+      "def": "A view in cognitive science that mind and perception aren't passive pictures inside a skull, but arise through a living body actively interacting with its environment."
+    },
+    {
+      "id": "endogenous-exogenous",
+      "term": "endogenous / exogenous",
+      "cat": "body",
+      "def": "Coming from inside the system (endogenous) versus coming from outside it (exogenous)—like a hormone your body makes itself versus a pill you swallow."
+    },
+    {
+      "id": "entropic",
+      "term": "entropic",
+      "also": ["entropy"],
+      "cat": "math",
+      "def": "Tending toward disorder, noise, spreading out, or wearing down over time."
+    },
+    {
+      "id": "epicycles",
+      "term": "epicycles",
+      "also": ["epicycle"],
+      "cat": "math",
+      "def": "Fiddly extra patches bolted onto a shaky model to make it keep fitting the data—named after the circles-on-circles astronomers added to save the Earth-centered model of the planets."
+    },
+    {
+      "id": "epistemic",
+      "term": "epistemic / epistemology",
+      "also": ["epistemics", "epistemically", "epistemological"],
+      "cat": "philosophy",
+      "def": "Relating to knowledge, evidence, and how you know what's true—or how much confidence a claim deserves.",
+      "see": ["epistemic-status-disclaimer"]
+    },
+    {
+      "id": "equanimity",
+      "term": "equanimity",
+      "also": ["equanimous"],
+      "cat": "contemplative",
+      "def": "Steadiness and non-reactivity toward whatever shows up—not numbness or indifference, just being able to meet pleasant and unpleasant experience without fighting or clinging.",
+      "see": ["equanimity-no-such-thing-and-lock-and-key-stuff"]
+    },
+    {
+      "id": "equivocation",
+      "term": "equivocation",
+      "also": ["equivocating", "nonequivocation"],
+      "cat": "philosophy",
+      "def": "Slipping between two different meanings of the same word mid-argument without noticing (or while pretending they're the same thing)."
+    },
+    {
+      "id": "eschatology",
+      "term": "eschatology",
+      "also": ["eschatological"],
+      "cat": "philosophy",
+      "def": "Ideas about the ultimate end of history, final destinies, or how the whole grand story wraps up."
+    },
+    {
+      "id": "et-al",
+      "term": "et al.",
+      "cat": "latin",
+      "def": "Short for Latin et alii, meaning \"and others\"—used in academic citations when a paper or book has several authors."
+    },
+    {
+      "id": "exoteric-esoteric",
+      "term": "exoteric / esoteric",
+      "cat": "philosophy",
+      "def": "Exoteric means outward-facing and meant for everyone; esoteric means inner, specialist, or only making sense once you're deep inside a tradition.",
+      "see": ["an-exoteric-doctrine-v0-2", "an-esoteric-doctrine-going-full-buddhist-is-this-fu"]
+    },
+    {
+      "id": "first-second-nth-order",
+      "term": "first-order / second-order / nth-order",
+      "cat": "math",
+      "def": "Levels of nesting or knock-on effects. First-order is the direct thing itself (feeling anxious); second-order is a reaction to that (feeling anxious about being anxious); nth-order means repeating that step arbitrarily many times."
+    },
+    {
+      "id": "fractal",
+      "term": "fractal",
+      "also": ["fractally"],
+      "cat": "math",
+      "def": "A pattern that repeats its same rough structure at smaller and larger scales—zoom in and you keep finding smaller versions of the same shape."
+    },
+    {
+      "id": "fwiw",
+      "term": "fwiw",
+      "cat": "latin",
+      "def": "Internet shorthand for \"for what it's worth.\""
+    },
+    {
+      "id": "gradient",
+      "term": "gradient",
+      "also": ["gradients"],
+      "cat": "math",
+      "def": "The direction and steepness of a slope—more loosely, any smooth cue telling you which way is \"warmer\" or \"better\" from where you currently stand."
+    },
+    {
+      "id": "heuristic",
+      "term": "heuristic",
+      "also": ["heuristics", "heuristically"],
+      "cat": "math",
+      "def": "A practical rule of thumb that usually works well enough, even though it isn't guaranteed to be right in every case."
+    },
+    {
+      "id": "high-dimensional",
+      "term": "high-dimensional / low-dimensional",
+      "also": ["multidimensional", "multidimensionally"],
+      "cat": "math",
+      "def": "Having many independent knobs or variables that can vary at once (high-dimensional) versus only a few (low-dimensional). Real human experience is very high-dimensional; simple slogans are low-dimensional."
+    },
+    {
+      "id": "homeostasis",
+      "term": "homeostasis",
+      "cat": "body",
+      "def": "A living system's tendency to regulate itself back toward a stable baseline—like sweating when you're hot or shivering when you're cold."
+    },
+    {
+      "id": "homunculus",
+      "term": "homunculus",
+      "also": ["homunculi"],
+      "cat": "philosophy",
+      "def": "Literally \"little person.\" Used in philosophy of mind for the trap of explaining the mind by imagining a tiny controller sitting inside your head watching a screen and pulling levers.",
+      "see": ["a-dialogue-on-wayfinding-homunculi-parts-goodness-a"]
+    },
+    {
+      "id": "hypoarousal",
+      "term": "hypoarousal",
+      "cat": "body",
+      "def": "An abnormally dialed-down nervous-system state—feeling numb, foggy, flat, frozen, or shut down, the mirror image of panicky hyperarousal.",
+      "see": ["hypoarousal-and-medical-fear"]
+    },
+    {
+      "id": "idiosyncratic",
+      "term": "idiosyncratic",
+      "also": ["idiosyncratically"],
+      "cat": "philosophy",
+      "def": "Quirky or particular to one person, situation, or tradition—not something you should expect to generalize cleanly to everyone else."
+    },
+    {
+      "id": "ie",
+      "term": "i.e.",
+      "cat": "latin",
+      "def": "Short for Latin id est, meaning \"that is\" or \"in other words.\" Introduces a restatement, not an example (that's e.g.)."
+    },
+    {
+      "id": "implicature",
+      "term": "implicature",
+      "cat": "philosophy",
+      "def": "What a speaker hints at or gets across between the lines without literally saying it—like saying \"he has nice handwriting\" as a lukewarm job reference."
+    },
+    {
+      "id": "incompressible",
+      "term": "incompressible",
+      "cat": "math",
+      "def": "Unable to be summarized into a shorter rule without losing real information—you have to engage with the full detail."
+    },
+    {
+      "id": "indicative-subjunctive",
+      "term": "indicative / subjunctive",
+      "also": ["affirmative"],
+      "cat": "philosophy",
+      "def": "Grammatical moods: indicative states plain facts (\"it is raining\"); subjunctive talks about wishes, hypotheticals, or possibilities (\"if it were raining\")."
+    },
+    {
+      "id": "individuation",
+      "term": "individuation",
+      "cat": "philosophy",
+      "def": "The process of distinguishing separate things or becoming a distinct individual self with clear boundaries."
+    },
+    {
+      "id": "ineffable",
+      "term": "ineffable",
+      "cat": "philosophy",
+      "def": "Too subtle, vast, or direct to be captured cleanly in words."
+    },
+    {
+      "id": "intensional",
+      "term": "intensional / hyperintensional",
+      "also": ["intension", "extensional"],
+      "cat": "philosophy",
+      "def": "In logic and semantics, focusing on how something is framed or meant (its concept or sense), not just the bare set of objects it points to (extensional). Hyperintensional means even logically equivalent statements aren't interchangeable—knowing \"2+2=4\" isn't the same as knowing a hard math theorem."
+    },
+    {
+      "id": "intentionality",
+      "term": "intentionality",
+      "cat": "philosophy",
+      "def": "Not \"doing something on purpose,\" but the philosophical property of mental states being about or directed toward something—beliefs, desires, and perceptions all point at an object.",
+      "see": ["on-meaning-goodness-badness-aboutness-intentionalit"]
+    },
+    {
+      "id": "interleave",
+      "term": "interleave",
+      "also": ["interleaved", "interleaving"],
+      "cat": "math",
+      "def": "Weave two or more activities together in alternating turns—like shuffling two decks of cards—rather than finishing one completely before starting the next."
+    },
+    {
+      "id": "interoception",
+      "term": "interoception",
+      "also": ["interoceptive"],
+      "cat": "body",
+      "def": "Your internal sense of what's going on inside your body—heartbeat, hunger, gut tension, breath, temperature, and subtle emotional feelings.",
+      "see": ["theory-driven-theory-harmonizing-equilibriating-int"]
+    },
+    {
+      "id": "intertemporal",
+      "term": "intertemporal",
+      "also": ["intertemporally"],
+      "cat": "math",
+      "def": "Involving trade-offs or connections across different points in time—like what your present self does versus what helps your future self."
+    },
+    {
+      "id": "jhana",
+      "term": "jhana",
+      "also": ["jhanas", "jhanic", "dhyana"],
+      "cat": "contemplative",
+      "def": "Deep states of meditative absorption described in Buddhism, characterized by strong stillness, joy, ease, and unified attention."
+    },
+    {
+      "id": "kludge",
+      "term": "kludge",
+      "cat": "math",
+      "def": "A clunky, duct-tape workaround that gets the job done for now, even though it isn't clean or principled."
+    },
+    {
+      "id": "kriyas",
+      "term": "kriyas",
+      "also": ["kriya"],
+      "cat": "contemplative",
+      "def": "Spontaneous, involuntary bodily movements—twitches, shaking, swaying, posture shifts—that sometimes show up during deep meditation or release of tension.",
+      "see": ["involuntary-movement-semi-involuntary-movement-kriy"]
+    },
+    {
+      "id": "lability",
+      "term": "lability",
+      "also": ["labile"],
+      "cat": "body",
+      "def": "How easily and quickly a state—especially mood or blood pressure—flips or swings in response to small nudges."
+    },
+    {
+      "id": "larp",
+      "term": "LARP",
+      "cat": "latin",
+      "def": "Short for \"live-action role-playing.\" Used figuratively for acting out a persona or spiritual pose rather than experiencing it for real."
+    },
+    {
+      "id": "liminal",
+      "term": "liminal / liminally",
+      "cat": "philosophy",
+      "def": "Right at the threshold—barely perceptible, half-conscious, or sitting in the doorway between two states."
+    },
+    {
+      "id": "manifold",
+      "term": "manifold",
+      "also": ["manifolds"],
+      "cat": "math",
+      "def": "A smooth mathematical surface or space that looks flat up close even if it curves overall (like Earth's surface). Used loosely for the continuous space of possible states or ways attention can move.",
+      "see": ["-mental-action-and-the-attentional-manifold"]
+    },
+    {
+      "id": "mctb",
+      "term": "MCTB",
+      "cat": "contemplative",
+      "def": "Mastering the Core Teachings of the Buddha—a widely read, pragmatic meditation manual by Daniel Ingram."
+    },
+    {
+      "id": "mediately",
+      "term": "mediately",
+      "cat": "philosophy",
+      "def": "Indirectly, through an intermediary or chain of steps—the literal opposite of immediately (without anything in between)."
+    },
+    {
+      "id": "metaphysics",
+      "term": "metaphysics / metaphysical",
+      "also": ["metaphysically"],
+      "cat": "philosophy",
+      "def": "Questions about the fundamental nature of reality—what ultimately exists, what causation is, and how mind and world relate."
+    },
+    {
+      "id": "metarationality",
+      "term": "metarationality",
+      "cat": "philosophy",
+      "def": "Knowing when formal, rule-based rationality helps and when you need to step outside a fixed system and work with open-ended, messy reality (a term popularized by David Chapman)."
+    },
+    {
+      "id": "modulo",
+      "term": "modulo",
+      "cat": "math",
+      "def": "Borrowed from math, where it means \"ignoring multiples of.\" In prose, \"X modulo Y\" means \"X, setting aside Y\" or \"X, up to minor adjustments for Y\"—for example, \"it's the same practice, modulo wording.\""
+    },
+    {
+      "id": "multifinal",
+      "term": "multifinal",
+      "cat": "math",
+      "def": "Serving several goals at once, or leading to many different useful outcomes from a single move."
+    },
+    {
+      "id": "mundane-supramundane",
+      "term": "mundane / supramundane",
+      "cat": "contemplative",
+      "def": "In Buddhist terminology, mundane means ordinary worldly experience and skills; supramundane means insights or states that transcend ordinary conditioned experience.",
+      "see": ["part-2-continuity-between-mundane-and-supramundane-"]
+    },
+    {
+      "id": "nebulous",
+      "term": "nebulous / nebulosity",
+      "also": ["nebulously"],
+      "cat": "philosophy",
+      "def": "Cloudy, fuzzy-edged, and resistant to neat boxes or sharp categories—not necessarily bad, just how most real-world phenomena actually are."
+    },
+    {
+      "id": "nibbana",
+      "term": "nibbana / nirvana",
+      "cat": "contemplative",
+      "def": "Literally \"extinguishing\" or \"blowing out\" (like a flame)—the Pali (nibbana) and Sanskrit (nirvana) word for the Buddhist goal of complete liberation from suffering."
+    },
+    {
+      "id": "nidra",
+      "term": "nidra",
+      "also": ["yoga nidra"],
+      "cat": "contemplative",
+      "def": "Sanskrit for \"sleep\"; usually refers to yoga nidra, a guided practice of resting in deep relaxation right on the border between waking and sleep."
+    },
+    {
+      "id": "nirodha",
+      "term": "nirodha",
+      "cat": "contemplative",
+      "def": "Pali/Sanskrit for \"cessation\"—a brief or deep stopping of sensory experience and mental fabrication described in Buddhist practice."
+    },
+    {
+      "id": "nondual",
+      "term": "nondual / nonduality",
+      "also": ["non-dual"],
+      "cat": "contemplative",
+      "def": "Experiencing reality without the usual felt split between \"me in here\" (the observer) and \"the world out there\" (the observed)."
+    },
+    {
+      "id": "nonmonotonic",
+      "term": "nonmonotonic / nonmonotonicity",
+      "also": ["non-monotonic", "nonmonotonically", "nonmonotonicities"],
+      "cat": "math",
+      "def": "Not moving steadily in one direction. A monotonic climb only goes up; nonmonotonic progress zigs and zags, and can get noticeably worse before getting better.",
+      "see": ["nonmonotonicity"]
+    },
+    {
+      "id": "normative",
+      "term": "normative",
+      "cat": "philosophy",
+      "def": "About what ought to happen, what's good, or what standards you should follow—as opposed to descriptive (just stating what does happen)."
+    },
+    {
+      "id": "noumena",
+      "term": "noumena",
+      "also": ["noumenon"],
+      "cat": "philosophy",
+      "def": "Kant's term for reality \"in itself,\" behind or independent of how it appears to our senses (phenomena)."
+    },
+    {
+      "id": "np-complete",
+      "term": "NP-complete",
+      "cat": "math",
+      "def": "A class of computer-science problems that are easy to check once you have an answer, but brutally slow to solve by brute force as they grow—often used as shorthand for \"way too hard to optimize head-on.\""
+    },
+    {
+      "id": "object-level-meta-level",
+      "term": "object-level / meta-level",
+      "cat": "math",
+      "def": "Object-level is doing the thing directly (paying attention to your breath); meta-level is stepping back to look at how you're doing it (thinking about how your practice is going)."
+    },
+    {
+      "id": "obliquity",
+      "term": "obliquity",
+      "cat": "philosophy",
+      "def": "The idea that complex goals—like happiness, relaxation, or insight—are often reached best indirectly, rather than by chasing them head-on."
+    },
+    {
+      "id": "obtain",
+      "term": "obtain",
+      "also": ["obtains", "obtaining"],
+      "cat": "philosophy",
+      "def": "In philosophy, \"X obtains\" doesn't mean \"someone got X\"—it means \"X holds true\" or \"X is actually the case.\""
+    },
+    {
+      "id": "occluded",
+      "term": "occluded",
+      "also": ["occlude"],
+      "cat": "philosophy",
+      "def": "Blocked from view or covered up by something else sitting in front of it."
+    },
+    {
+      "id": "ofc",
+      "term": "ofc",
+      "cat": "latin",
+      "def": "Internet shorthand for \"of course.\""
+    },
+    {
+      "id": "ontology",
+      "term": "ontology / ontological",
+      "also": ["ontologies", "ontologically"],
+      "cat": "philosophy",
+      "def": "A catalog of what kinds of things exist and how they're carved up. Your ontology is the set of basic building blocks and categories you use to make sense of the world.",
+      "see": ["systematicity-ontologies-phenomenological-and-other"]
+    },
+    {
+      "id": "orthogonal",
+      "term": "orthogonal",
+      "cat": "math",
+      "def": "At right angles—meaning two dimensions or questions are completely independent, so changing one doesn't automatically tell you anything about the other."
+    },
+    {
+      "id": "ostensive",
+      "term": "ostensive",
+      "cat": "philosophy",
+      "def": "Defining something by pointing directly at examples of it (\"that color right there is teal\") rather than explaining it in abstract words."
+    },
+    {
+      "id": "overdetermined",
+      "term": "overdetermined",
+      "cat": "math",
+      "def": "Having more than enough separate causes to make something happen—even if you removed one cause, the others would still produce the same result."
+    },
+    {
+      "id": "parsimony",
+      "term": "parsimony",
+      "cat": "math",
+      "def": "Keeping an explanation as simple as possible without inventing extra moving parts you don't need (Occam's razor)."
+    },
+    {
+      "id": "per-se",
+      "term": "per se",
+      "cat": "latin",
+      "def": "By itself, or strictly speaking—\"not bad per se\" means not bad on its own, even if it causes trouble in a particular context."
+    },
+    {
+      "id": "peristalsis",
+      "term": "peristalsis",
+      "cat": "body",
+      "def": "The automatic, wave-like muscle contractions that move food along your digestive tract."
+    },
+    {
+      "id": "perturbation",
+      "term": "perturbation",
+      "also": ["perturbations"],
+      "cat": "math",
+      "def": "A small nudge, bump, or disturbance to a system—useful for seeing whether it springs back or tips into a new pattern."
+    },
+    {
+      "id": "phenomenology",
+      "term": "phenomenology / phenomenological",
+      "also": ["phenomenologically"],
+      "cat": "philosophy",
+      "def": "What experience actually feels like from the inside, in the first person—as distinct from outside theories about brain cells or physical causes."
+    },
+    {
+      "id": "phlogiston",
+      "term": "phlogiston",
+      "cat": "philosophy",
+      "def": "A famous wrong substance 18th-century chemists invented to explain fire before oxygen was discovered. Used as shorthand for a made-up concept that sounds technical but isn't really there."
+    },
+    {
+      "id": "potentiation",
+      "term": "potentiation / depotentiation",
+      "cat": "body",
+      "def": "In neuroscience, strengthening a connection or response so it fires more easily (potentiation), or weakening and unwinding it (depotentiation)."
+    },
+    {
+      "id": "prereflective",
+      "term": "prereflective",
+      "also": ["pre-reflective", "prereflectively"],
+      "cat": "philosophy",
+      "def": "Happening before you consciously step back, notice, and think about it—immediate, automatic lived experience."
+    },
+    {
+      "id": "proposition",
+      "term": "proposition",
+      "also": ["propositions", "propositional"],
+      "cat": "philosophy",
+      "def": "A claim or statement that can be true or false (\"the stove is hot\"), as opposed to wordless feeling or know-how.",
+      "see": ["undefined-and-explications"]
+    },
+    {
+      "id": "proprioception",
+      "term": "proprioception",
+      "also": ["proprioceptive"],
+      "cat": "body",
+      "def": "Your body's built-in sense of where your limbs and muscles are in space, even with your eyes closed."
+    },
+    {
+      "id": "provenance",
+      "term": "provenance",
+      "cat": "philosophy",
+      "def": "Where something came from and the history of how it got here—like tracking where a belief or impulse originally started."
+    },
+    {
+      "id": "provisional",
+      "term": "provisional / provisionality",
+      "also": ["provisionally"],
+      "cat": "philosophy",
+      "def": "Held lightly as a working draft for now, fully open to being revised or dropped later."
+    },
+    {
+      "id": "qigong",
+      "term": "qigong",
+      "cat": "contemplative",
+      "def": "Chinese mind-body practices combining gentle movement, posture, breath, and attention."
+    },
+    {
+      "id": "qua",
+      "term": "qua",
+      "cat": "latin",
+      "def": "Meaning \"as\" or \"in its role as.\" Talking about \"pain qua signal\" means looking at pain specifically in its role as a signal, setting aside everything else about it."
+    },
+    {
+      "id": "qualia",
+      "term": "qualia",
+      "cat": "philosophy",
+      "def": "The raw, felt qualities of conscious experience—the redness of red, the sharpness of a twinge, the warmth of sunlight."
+    },
+    {
+      "id": "reconsolidation",
+      "term": "reconsolidation",
+      "cat": "body",
+      "def": "The process where recalling an old memory temporarily makes it editable again, so it can be re-saved with new emotional associations."
+    },
+    {
+      "id": "recursive",
+      "term": "recursive",
+      "also": ["recursively"],
+      "cat": "math",
+      "def": "Looping back and applying the same process to its own output—like noticing yourself noticing yourself."
+    },
+    {
+      "id": "refactor",
+      "term": "refactor / refactoring",
+      "also": ["refactored", "refactors"],
+      "cat": "math",
+      "def": "Borrowed from software engineering: reorganizing the messy internal structure of a system so it runs cleaner and breaks less, while keeping what actually matters working."
+    },
+    {
+      "id": "reify",
+      "term": "reify / reification",
+      "also": ["reifying", "reified", "over-reify", "over-reifying"],
+      "cat": "philosophy",
+      "def": "Treating an abstract concept, label, or shifting pattern as if it were a solid, permanent, concrete \"thing\"—mistaking the map for a physical brick.",
+      "see": ["preconceiving-direct-reifying-draft", "inappropriate-reification-stub"]
+    },
+    {
+      "id": "renormalization",
+      "term": "renormalization",
+      "cat": "math",
+      "def": "A physics idea about how a system's description changes when you zoom out to a larger scale—lots of fine-grained micro-details average out, leaving simpler effective rules."
+    },
+    {
+      "id": "salience",
+      "term": "salience",
+      "also": ["salient", "saliently"],
+      "cat": "philosophy",
+      "def": "How strongly something stands out and grabs your attention—what feels vivid, urgent, or impossible to ignore right now."
+    },
+    {
+      "id": "samskaras",
+      "term": "samskaras",
+      "also": ["sankhara"],
+      "cat": "contemplative",
+      "def": "In Buddhist and yogic traditions, ingrained mental and bodily grooves, habits, or emotional imprints left behind by past experience."
+    },
+    {
+      "id": "scale-free",
+      "term": "scale-free",
+      "cat": "math",
+      "def": "Having no single characteristic size—a pattern or network that looks similar whether you look at tiny pieces or huge clusters."
+    },
+    {
+      "id": "schema",
+      "term": "schema",
+      "also": ["multischematic", "interschematizable"],
+      "cat": "philosophy",
+      "def": "A mental framework or template for organizing how you see something. Multischematic means holding more than one framework at once without marrying any of them."
+    },
+    {
+      "id": "semantics",
+      "term": "semantics",
+      "cat": "philosophy",
+      "def": "What words, symbols, or mental representations actually mean—as opposed to surface phrasing (syntax)."
+    },
+    {
+      "id": "sempiternal",
+      "term": "sempiternal / sempiternity",
+      "also": ["sempiternality", "sempiternally"],
+      "cat": "philosophy",
+      "def": "Lasting forever inside time (endless duration), as opposed to timelessly outside of time.",
+      "see": ["some-big-useful-concepts"]
+    },
+    {
+      "id": "sensorimotor",
+      "term": "sensorimotor",
+      "cat": "body",
+      "def": "The tight loop between sensing (what you feel and perceive) and moving (how your muscles act in response)."
+    },
+    {
+      "id": "sequelae",
+      "term": "sequelae",
+      "also": ["sequela"],
+      "cat": "body",
+      "def": "Medical term for lingering after-effects or secondary conditions that follow an earlier event, illness, or intense experience."
+    },
+    {
+      "id": "somatic",
+      "term": "somatic / somatization",
+      "also": ["desomatization", "de-somatization"],
+      "cat": "body",
+      "def": "Relating to the felt body. Somatization is when stress, beliefs, or emotions get held physically in muscles, tension, or bodily symptoms; desomatization is unwinding that.",
+      "see": ["neutral-postures-somatization-desomatization"]
+    },
+    {
+      "id": "steelman",
+      "term": "steelman / strawman",
+      "also": ["steelmanned"],
+      "cat": "philosophy",
+      "def": "Strawmanning means attacking a weak, cartoon version of someone's argument. Steelmanning is the opposite: building the strongest, most charitable version of an idea before testing it."
+    },
+    {
+      "id": "streamentry",
+      "term": "streamentry",
+      "also": ["stream-entry"],
+      "cat": "contemplative",
+      "def": "In Theravada Buddhism, the first major threshold of awakening—a lasting shift in how you see the self and how practice unfolds."
+    },
+    {
+      "id": "structure-preserving",
+      "term": "structure-preserving",
+      "cat": "math",
+      "def": "Translating or transforming something into a new form while keeping the important relationships between its parts intact."
+    },
+    {
+      "id": "substrate",
+      "term": "substrate",
+      "cat": "philosophy",
+      "def": "The underlying base layer that something runs on or grows out of—like the brain hardware under software, or the body under thought."
+    },
+    {
+      "id": "sutta",
+      "term": "sutta",
+      "cat": "contemplative",
+      "def": "A discourse or scripture in the Pali Canon, the oldest collection of Buddhist texts (the Sanskrit equivalent is sutra)."
+    },
+    {
+      "id": "synchronic",
+      "term": "synchronic",
+      "also": ["synchrony"],
+      "cat": "philosophy",
+      "def": "Looking at how parts fit together at a single moment in time, as a cross-section. Compare diachronic."
+    },
+    {
+      "id": "telos",
+      "term": "telos / teleological",
+      "cat": "philosophy",
+      "def": "An end goal, purpose, or what something is \"for.\" A teleological explanation explains something by what it's aiming at, rather than just what pushed it from behind."
+    },
+    {
+      "id": "tmi",
+      "term": "TMI",
+      "cat": "contemplative",
+      "def": "The Mind Illuminated—a popular, stage-by-stage breath-meditation manual by Culadasa (John Yates)."
+    },
+    {
+      "id": "transitive",
+      "term": "transitive",
+      "cat": "math",
+      "def": "Chaining cleanly across steps: if A relates to B, and B relates to C, then A relates to C (like \"taller than\")."
+    },
+    {
+      "id": "turiya",
+      "term": "turiya",
+      "cat": "contemplative",
+      "def": "In Advaita Vedanta, \"the fourth\"—pure background awareness said to underlie the three ordinary states of waking, dreaming, and deep sleep."
+    },
+    {
+      "id": "valence",
+      "term": "valence",
+      "also": ["unvalenced"],
+      "cat": "philosophy",
+      "def": "Whether an experience feels pleasant (positive valence), unpleasant (negative valence), or neutral (unvalenced)."
+    },
+    {
+      "id": "veridical",
+      "term": "veridical",
+      "also": ["veridically"],
+      "cat": "philosophy",
+      "def": "Truthful or matching reality—a perception that actually reflects what's there, rather than an illusion or distortion."
+    },
+    {
+      "id": "vis-a-vis",
+      "term": "vis-à-vis",
+      "also": ["vis-a-vis"],
+      "cat": "latin",
+      "def": "In relation to, or compared with (from French, literally \"face to face\")."
+    },
+    {
+      "id": "volitional",
+      "term": "volitional",
+      "also": ["volitionality"],
+      "cat": "philosophy",
+      "def": "Done by choice or act of will, rather than happening automatically on its own.",
+      "see": ["definitions"]
+    },
+    {
+      "id": "voxel",
+      "term": "voxel",
+      "also": ["voxels"],
+      "cat": "math",
+      "def": "A 3D pixel—a tiny cube in a three-dimensional grid, used as an analogy for fine-grained sensation inside the volume of the body."
+    },
+    {
+      "id": "wrt",
+      "term": "wrt",
+      "cat": "latin",
+      "def": "Shorthand for \"with respect to\"—as in \"true wrt daily life.\""
+    },
+    {
+      "id": "wu-wei",
+      "term": "wu wei",
+      "cat": "contemplative",
+      "def": "A Daoist phrase often translated as \"effortless action\" or \"non-forcing\"—acting smoothly in tune with the moment instead of pushing against the grain."
+    },
+    {
+      "id": "zero-sum-positive-sum",
+      "term": "zero-sum / positive-sum",
+      "cat": "math",
+      "def": "In a zero-sum game, one side's gain is the other's equal loss (like slicing a fixed pie). In a positive-sum game, everyone can come out ahead together."
+    },
+    {
+      "id": "zhan-zhuang",
+      "term": "zhan zhuang",
+      "cat": "contemplative",
+      "def": "\"Standing like a post\"—a Chinese standing meditation and qigong practice where you hold simple postures for minutes at a time to build stillness, alignment, and release."
+    }
+  ]
+}

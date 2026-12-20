@@ -318,8 +318,11 @@ const sectionPage = await open(`/v/9/${sample?.section}/`, { context: ctx });
 const sectionLink = await sectionPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
 ok('an appendix section page has a link to its own PDF in the first line', !!sample && sectionLink?.href === `/pdf/${sample.file}` && sectionLink.text === `PDF, ${sample.pages} pages` && sectionLink.click === 'pdf-9-2', JSON.stringify(sectionLink));
 await sectionPage.close();
+const secPdfList = existsSync('src/generated/section-pdfs.json') ? JSON.parse(readFileSync('src/generated/section-pdfs.json', 'utf8')) : [];
+const p3Entry = secPdfList.find((e) => e.section === 'p3');
 const otherSection = await open('/v/4/p3/', { context: ctx });
-ok('a section page outside volume 9 has no PDF link', !(await otherSection.$('.lede a[download]')));
+const otherLink = await otherSection.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
+ok('a section page outside volume 9 has a link to its own A4 PDF in the first line', !!p3Entry && otherLink?.href === `/pdf/${p3Entry.file}` && otherLink.text === `PDF, ${p3Entry.pages} ${p3Entry.pages === 1 ? 'page' : 'pages'}` && otherLink.click === 'pdf-s-p3' && existsSync(join(DIST, 'pdf', p3Entry.file)), JSON.stringify(otherLink));
 await otherSection.close();
 
 // ---------- the PDF of the guided tour ----------
@@ -757,12 +760,36 @@ ok('a link with no valid id shows the own list as usual', j2.h1 === 'Starred' &&
 ok('no page error came from a shared link', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
 // ---------- stars (end) ----------
 
+// ---------- glossary (begin) ----------
+const gl = await open('/glossary/');
+const glStats = await gl.evaluate(() => ({
+  total: document.querySelectorAll('.glossary-list .sub').length,
+  markLinks: document.querySelectorAll('.glossary-mark a').length,
+  cats: document.querySelectorAll('[data-glossary-cat]').length,
+  fitsWide: document.documentElement.scrollWidth <= innerWidth,
+}));
+ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 6 && glStats.fitsWide, JSON.stringify(glStats));
+await gl.click('[data-glossary-cat="math"]');
+const mathCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
+ok('the glossary topic filter narrows to that topic', mathCount > 10 && mathCount < glStats.total, `${mathCount} of ${glStats.total}`);
+await gl.click('[data-glossary-cat="all"]');
+await gl.type('[data-glossary-filter]', 'nonmonotonic');
+await new Promise((r) => setTimeout(r, 90));
+const searchCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
+ok('the glossary search box filters terms as you type', searchCount >= 1 && searchCount <= 5, `${searchCount} left`);
+const glNar = await open('/glossary/', { w: 390, h: 844, touch: true });
+ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+// ---------- glossary (end) ----------
+
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
 ok('every page has the Suggest features link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
 const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge|Alex(’|'|&#39;|&#x27;)s (version|typesetting)|-alex\b/.test(h)).map(([f]) => f);
 ok("the owner's name is on the home page and the About page, and nowhere else (the /pdf/ page and its files have no name)", named.sort().join() === 'about/index.html,index.html', named.slice(0, 4).join(', '));
+const findable = htmls.filter(([, h]) => !h.includes('<meta name="robots" content="noindex">')).map(([f]) => f);
+const ownAddress = htmls.filter(([, h]) => h.includes('<link rel="canonical" href="https://meditationbookdotpage.beauty/')).map(([f]) => f);
+ok('search engines can list the home page and the About page, and no other page', findable.sort().join() === 'about/index.html,index.html' && ownAddress.sort().join() === findable.join(), `${findable.slice(0, 4).join(', ')} | ${ownAddress.slice(0, 4).join(', ')}`);
 const aboutless = htmls.filter(([, h]) => !/<a data-about href="\/about\/">About this site<\/a>/.test(h)).map(([f]) => f);
 ok('every page links to the About page, and the page starts with the owner\'s own words', !aboutless.length && /<h1>About this site<\/h1>.*<p>Hello! Alexander here\.<\/p>/s.test(readFileSync(join(DIST, 'about/index.html'), 'utf8')), aboutless.slice(0, 3).join(', '));
 ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));

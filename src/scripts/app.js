@@ -207,6 +207,7 @@ function choose(button) {
     if (lens === 'tour') $('.lens-note').insertAdjacentHTML('beforeend', '. <a href="/tour/">See the list</a>');
   }
   filterRows();
+  filterGlossary();
 }
 // The page shows the lens of this tab: after a load, and after Back brings a kept page.
 function lensNow() {
@@ -268,6 +269,42 @@ if (box) {
   let timer;
   box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 80); });
   addEventListener('hashchange', () => { if (box.value) { box.value = ''; apply(); document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } });
+}
+
+// ---------- glossary ----------
+
+const gPage = $('[data-glossary-page]');
+let filterGlossary = () => {};
+if (gPage) {
+  const gBox = $('[data-glossary-filter]', gPage);
+  const gCount = $('[data-glossary-count]', gPage);
+  const gEmpty = $('.glossary-empty', gPage);
+  const gItems = $$('.glossary-list .sub', gPage).map((el) => ({ el, cat: el.dataset.cat, text: el.dataset.search ?? el.textContent.toLowerCase() }));
+  filterGlossary = () => {
+    const terms = gBox.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const cat = $('[data-glossary-cat][aria-checked=true]', gPage)?.dataset.glossaryCat ?? 'all';
+    let n = 0;
+    for (const item of gItems) {
+      const on = (cat === 'all' || item.cat === cat) && terms.every((t) => item.text.includes(t));
+      item.el.hidden = !on;
+      n += on;
+    }
+    const active = terms.length > 0 || cat !== 'all';
+    gCount.textContent = active ? `${n} of ${gItems.length}` : '';
+    gEmpty.hidden = n > 0;
+  };
+  let gTimer;
+  gBox.addEventListener('input', () => { clearTimeout(gTimer); gTimer = setTimeout(filterGlossary, 60); });
+  addEventListener('hashchange', () => {
+    const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (target?.hidden) {
+      gBox.value = '';
+      const allBtn = $('[data-glossary-cat="all"]', gPage);
+      if (allBtn) choose(allBtn);
+      else filterGlossary();
+      target.scrollIntoView();
+    }
+  });
 }
 
 // ---------- preview card ----------
