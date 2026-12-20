@@ -157,6 +157,7 @@ const seed = (p, n, quote) => p.evaluate((n, quote) => {
   }
   localStorage.setItem('mfcstcm_hl_v1', JSON.stringify(s));
 }, n, quote);
+const codeOf = async (p) => { await p.waitForFunction(() => document.querySelector('[data-sync-shown]').textContent !== '', { timeout: 20000 }).catch(() => {}); return p.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', '')); };
 const fresh = async () => { const p = await open('', { context: await browser.createBrowserContext() }); await p.goto(one.url()); return p; };
 
 kept.map.clear();
@@ -165,7 +166,7 @@ await seed(big1, 400, 'y'.repeat(1990));
 const c0 = carried();
 await big1.click('[data-sync-open]');
 await big1.click('[data-sync-make]');
-const bigCode = await big1.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const bigCode = await codeOf(big1);
 ok('400 big highlights all reach the site', await until(() => kept.map.size === 1 && storedHl() === 400, 60000), String(kept.map.size ? storedHl() : 0));
 const batches = carried() - c0;
 await wait(5000);
@@ -189,7 +190,7 @@ const many = await fresh();
 await seed(many, 1001, 'small quote');
 await many.click('[data-sync-open]');
 await many.click('[data-sync-make]');
-const manyCode = await many.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const manyCode = await codeOf(many);
 const LINE = 'That’s more highlights than the site can sync. The limit is 1,000.';
 ok('with 1,001 highlights the sync box says the limit', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === LINE), 20000));
 await wait(1500);
@@ -216,7 +217,7 @@ const lostA = await fresh();
 await seed(lostA, 3, 'lost write test');
 await lostA.click('[data-sync-open]');
 await lostA.click('[data-sync-make]');
-const lostCode = await lostA.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
+const lostCode = await codeOf(lostA);
 ok('three highlights reach the site', await until(() => kept.map.size === 1 && storedHl() === 3));
 await wait(1500);
 const [[lostKey, lostText]] = [...kept.map];
