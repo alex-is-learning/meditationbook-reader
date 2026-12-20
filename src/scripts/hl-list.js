@@ -1,5 +1,7 @@
 import { MAX_NOTE, hlAll, hlGet, hlRemove, hlSet, onHl } from './hl-store.js';
 import { locate, textOf } from './hl-text.js';
+import { KEY, findBlock, ownText } from './hl-blocks.js';
+import { shareUrl } from './hl-share.js';
 
 const WORDS = {
   none: 'Nothing highlighted yet. Select some words in a section and pick a colour.',
@@ -7,6 +9,10 @@ const WORDS = {
   edit: 'Edit note',
   done: 'Done',
   open: 'Open in the book',
+  link: 'Copy link',
+  linked: 'Copied',
+  nothingPopular: 'Nothing here yet.',
+  times: (n) => `Highlighted ${n} times`,
   del: 'Delete',
   changed: 'Text changed',
   lost: 'Not in the book any more',
@@ -64,7 +70,7 @@ function item(e, s) {
   if (e.n) li.append(el('p', { class: 'hl-note', text: e.n }));
   li.append(el('span', { class: 'hl-tag', 'data-hl-tag': true, hidden: true, text: WORDS.changed }));
   const tools = el('div', { class: 'hl-tools' }, colours(e), el('button', { type: 'button', 'data-act': 'edit', text: WORDS.edit }));
-  if (s) tools.append(el('a', { href: `${s.route}#hl=${e.id}`, 'data-act': 'open', text: WORDS.open }));
+  if (s) tools.append(el('a', { href: `${s.route}#hl=${e.id}`, 'data-act': 'open', text: WORDS.open }), el('button', { type: 'button', 'data-act': 'link', text: WORDS.link }));
   tools.append(el('button', { type: 'button', 'data-act': 'del', text: WORDS.del }));
   li.append(tools);
   return li;
@@ -91,27 +97,28 @@ function render() {
 }
 
 // The page of each section is fetched once, 4 at a time. A highlight whose words are not in it any more keeps its words and gets a tag.
-const texts = new Map(), queue = [];
+const pages = new Map(), queue = [];
 let running = 0;
 function pump() {
   while (running < 4 && queue.length) { running++; queue.shift()().finally(() => { running--; pump(); }); }
 }
-function textFor(route) {
-  if (!texts.has(route)) {
-    texts.set(route, new Promise((resolve) => {
+// The built page of a route, as its <article>, or null. Each page is fetched once.
+function pageFor(route) {
+  if (!pages.has(route)) {
+    pages.set(route, new Promise((resolve) => {
       queue.push(async () => {
         try {
           const r = await fetch(route);
           if (!r.ok) throw new Error(String(r.status));
-          const article = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('article.page');
-          resolve(article ? textOf(article).text : null);
+          resolve(new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('article.page'));
         } catch { resolve(null); }
       });
       pump();
     }));
   }
-  return texts.get(route);
+  return pages.get(route);
 }
+const textFor = (route) => pageFor(route).then((a) => (a ? textOf(a).text : null));
 function tagChanged(bySec) {
   for (const s of sections) {
     const items = bySec.get(s.id);
@@ -185,7 +192,7 @@ function markdown() {
     if (e.s !== sec) { out.push('', `### ${s ? s.title : e.s}`); sec = e.s; }
     out.push('', `> ${e.q}`);
     if (e.n) out.push('', e.n);
-    if (s) out.push('', location.origin + s.route);
+    if (s) out.push('', shareUrl(s.route, e));
   }
   return `${out.join('\n')}\n`;
 }
@@ -265,8 +272,45 @@ list.addEventListener('click', (ev) => {
   } else if (act === 'edit') {
     if (editing?.li === li) closeEdit();
     else if (!(closed?.li === li && Date.now() - closed.at < 300)) openEdit(li);
-  } else if (act === 'del') remove(li);
+  } else if (act === 'link') copyLink(li, ev.target.closest('button'));
+  else if (act === 'del') remove(li);
 });
+
+async function copyLink(li, button) {
+  const e = hlGet(li.dataset.hlItem), s = e && bySection.get(e.s);
+  if (!s) return;
+  try { await navigator.clipboard.writeText(shareUrl(s.route, e)); } catch { say(WORDS.copyFailed); return; }
+  button.textContent = WORDS.linked;
+  clearTimeout(button.timer);
+  button.timer = setTimeout(() => { button.textContent = WORDS.link; }, 2000);
+}
+
+// ---------- most highlighted ----------
+// The words come from the site's own pages. The answer of the counter gives a section and a key, and nothing of it is written into the page.
+async function popular() {
+  const box = $('[data-hl-popular]'), top = $('[data-hl-top]'), none = $('[data-hl-top-none]');
+  let rows = [];
+  try {
+    const r = await fetch('/api/popular/');
+    const data = r.ok ? await r.json() : null;
+    if (Array.isArray(data?.top)) rows = data.top;
+  } catch {}
+  rows = rows.filter((r) => Array.isArray(r) && bySection.has(r[0]) && typeof r[1] === 'string' && KEY.test(r[1]) && Number.isInteger(r[2]));
+  const found = await Promise.all(rows.map(async ([id, key, count]) => {
+    const article = await pageFor(bySection.get(id).route);
+    const block = article && findBlock(article, key);
+    const words = block && ownText(block);
+    return words ? { s: bySection.get(id), words, count } : null;
+  }));
+  const good = found.filter(Boolean).slice(0, 20);
+  none.textContent = WORDS.nothingPopular;
+  none.hidden = good.length > 0;
+  top.replaceChildren(...good.map(({ s, words, count }) => el('li', {},
+    el('a', { href: shareUrl(s.route, { q: words.slice(0, 2000), p: '', x: '', c: 1 }), text: words.length > 400 ? `${words.slice(0, 400)}…` : words }),
+    el('span', { class: 'hl-meta', text: `${WORDS.times(count)} · ${s.title}` }))));
+  box.hidden = false;
+}
+popular();
 
 onHl(() => { if (mine) return; if (editing) { stale = true; return; } render(); });
 render();

@@ -1,8 +1,12 @@
 // The list page of highlights, /highlights/, and the header link to it. Chrome check: node scripts/checks/hl-list.mjs
 // The words of the highlights are read from two built section pages, so that they are real. No sentence of the book is in this file.
+import { readFileSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
+import { readShare, shareHash } from '../../src/scripts/hl-share.js';
 
-const { base, browser, open, ok, wait, finish } = await chrome();
+let top = [], popularMode = 'ok';
+const api = { '/api/popular/': () => (popularMode === '500' ? new Response('no', { status: 500 }) : new Response(JSON.stringify({ top }))) };
+const { base, browser, open, ok, wait, errors, finish } = await chrome({ api });
 const HL = 'mfcstcm_hl_v1', STAR = 'mfcstcm_star_v1';
 const fresh = () => browser.createBrowserContext();
 const store = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"hl":{},"gone":{}}'), HL);
@@ -65,7 +69,7 @@ const tags = await p.$$eval('[data-hl-item]', (a) => Object.fromEntries(a.map((x
 ok('only the highlight with words that are not in the book has the tag "Text changed"', tags[ID.f] && !tags[ID.a1] && !tags[ID.a2] && !tags[ID.b1] && !tags[ID.o], JSON.stringify(tags));
 ok('the fake one keeps its words', await p.$eval(`[data-hl-item="${ID.f}"] blockquote`, (b) => b.textContent.startsWith('a run of words')));
 const looks = await p.$eval(`[data-hl-item="${ID.a2}"]`, (li) => ({ note: li.querySelector('.hl-note')?.textContent, bar: getComputedStyle(li.querySelector('blockquote')).borderLeftWidth, colours: li.querySelectorAll('.hl-c').length, pressed: [...li.querySelectorAll('.hl-c')].map((b) => b.getAttribute('aria-pressed')).join(), acts: [...li.querySelectorAll('.hl-tools [data-act]')].map((x) => x.textContent), open: li.querySelector('[data-act=open]').getAttribute('href') }));
-ok('an item has its words with a bar, its note, three colours with the right one pressed, Edit note, Open in the book and Delete', looks.note === 'A note that I wrote' && looks.bar === '6px' && looks.colours === 3 && looks.pressed === 'false,false,true' && looks.acts.join() === 'Edit note,Open in the book,Delete' && looks.open === `/v/4/p3/#hl=${ID.a2}`, JSON.stringify(looks));
+ok('an item has its words with a bar, its note, three colours with the right one pressed, Edit note, Open in the book, Copy link and Delete', looks.note === 'A note that I wrote' && looks.bar === '6px' && looks.colours === 3 && looks.pressed === 'false,false,true' && looks.acts.join() === 'Edit note,Open in the book,Copy link,Delete' && looks.open === `/v/4/p3/#hl=${ID.a2}`, JSON.stringify(looks));
 ok('the highlight of a missing section has no Open link', await p.$eval(`[data-hl-item="${ID.o}"]`, (li) => !li.querySelector('[data-act=open]')));
 
 // ---------- keys ----------
@@ -119,6 +123,7 @@ const origin = new URL(base).origin;
 ok('Copy as Markdown: a title, a heading for the volume and the section, each quote with ">", the note and the address', all.startsWith('# Highlights: Meditation from Cold Start to Complete Mastery\n')
   && all.includes(`## ${sections[at('p3')][3]}. ${sections[at('p3')][4]}`) && all.includes(`### ${sections[at('p3')][1]}`) && wantMd(Object.keys(ID).map((k) => ID[k])).every((q) => all.includes(`> ${q}`))
   && all.includes('\nA note that I wrote\n') && all.includes(`${origin}/v/4/p3/`) && all.includes(`${origin}/v/4/p4/`), all.slice(0, 200));
+ok('the Markdown holds the share address of each section page, with the quote in it', all.includes(`${origin}/v/4/p3/${shareHash({ q: a1, p: '', x: '', c: 1 })}`) && all.includes(`${origin}/v/4/p4/${shareHash({ q: b1, p: '', x: '', c: 2 })}`));
 await p.click(radio(3));
 await p.click('[data-hl-copy]');
 const one = await p.evaluate(() => window.copied);
@@ -128,6 +133,17 @@ await wait(500);
 const saved = await p.evaluate(() => window.saved);
 ok('Save as a file gives meditationbook-highlights.md with the same text', saved?.name === 'meditationbook-highlights.md' && saved.text === one);
 await p.click(radio(0));
+
+// ---------- copy link ----------
+await p.click(`[data-hl-item="${ID.a2}"] [data-act=link]`);
+await wait(100);
+const link = await p.evaluate(() => window.copied);
+const got = link && new URL(link);
+ok('Copy link copies the address of the section with a share part that readShare accepts', !!got && got.pathname === '/v/4/p3/' && readShare(got.hash)?.q === a2 && readShare(got.hash)?.c === 3, link);
+ok('the link holds no word of the note', !/wrote|note that/i.test(link) && !/wrote|note that/i.test(JSON.stringify(readShare(got.hash))) && !/wrote|note that/i.test(Buffer.from(got.hash.slice(6), 'base64url').toString()));
+ok('the button says Copied, then Copy link after 2 seconds', await p.$eval(`[data-hl-item="${ID.a2}"] [data-act=link]`, (b) => b.textContent === 'Copied'));
+await wait(2300);
+ok('the button is back to Copy link', await p.$eval(`[data-hl-item="${ID.a2}"] [data-act=link]`, (b) => b.textContent === 'Copy link'));
 
 // ---------- edit and delete ----------
 await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
@@ -163,6 +179,39 @@ await wait(400);
 ok('a change made in another tab repaints the list', !(await shown(p)).includes(ID.a2) && (await shown(p)).length === 3, (await shown(p)).join());
 await other.close();
 await p.close();
+
+// ---------- most highlighted ----------
+// The keys of two real paragraphs come from the code of the site itself: hl-text.js and hl-blocks.js with their import and export words taken out.
+const code = ['hl-text.js', 'hl-blocks.js'].map((f) => readFileSync(new URL(`../../src/scripts/${f}`, import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/\bexport /g, '')).join('\n');
+const real = async (path) => {
+  const q = await open(path, { context: await fresh() });
+  await q.addScriptTag({ content: `window.bk = (() => { ${code}\n return { blockKey, ownText }; })();` });
+  const r = await q.evaluate(() => { const el = [...document.querySelectorAll('article.page [data-book] li')].find((x) => window.bk.ownText(x).length >= 120); return { key: window.bk.blockKey(el), words: window.bk.ownText(el) }; });
+  await q.close();
+  return r;
+};
+const r3 = await real('/v/4/p3/'), r4 = await real('/v/4/p4/');
+const cut = (w) => (w.length > 400 ? `${w.slice(0, 400)}…` : w);
+top = [['p3', 'zzzzzzzz', 9, 'MARKERWORD'], ['p3', r3.key, 5, 'MARKERWORD'], ['nosuchsection', r3.key, 4], ['p4', r4.key, 3]];
+const pop = await open('/highlights/', { context: await fresh() });
+await wait(1500);
+const rows = await pop.$$eval('[data-hl-top] li', (a) => a.map((li) => ({ words: li.querySelector('a').textContent, href: li.querySelector('a').href, meta: li.querySelector('.hl-meta').textContent })));
+ok('Most highlighted shows the two real rows with the words of their paragraphs, largest count first, and leaves the two false rows out', rows.length === 2 && rows[0].words === cut(r3.words) && rows[1].words === cut(r4.words), JSON.stringify(rows.map((r) => r.words.slice(0, 30))));
+ok('a row says how many times, and names the section', /^Highlighted 5 times · /.test(rows[0].meta) && /^Highlighted 3 times · /.test(rows[1].meta), rows.map((r) => r.meta).join(' | '));
+const want = (r) => readShare(new URL(r.href).hash);
+ok('a row links to its section with an address that readShare accepts, with the words of the paragraph', new URL(rows[0].href).pathname === '/v/4/p3/' && new URL(rows[1].href).pathname === '/v/4/p4/' && (want(rows[0])?.q ?? want(rows[0])?.a) !== undefined && want(rows[0]).c === 1);
+ok('no text from the endpoint is in the page', !(await pop.evaluate(() => document.documentElement.outerHTML.includes('MARKERWORD'))));
+ok('the heading and the sentence of how the count works are there', await pop.$eval('[data-hl-popular]', (s) => s.querySelector('h2').textContent === 'Most highlighted' && s.querySelector('.hl-how').textContent.length > 60) && await pop.$eval('[data-hl-top-none]', (n) => n.hidden));
+await pop.keyboard.press('j');
+ok('the keys do not go to the most highlighted part', (await on(pop)).length === 0);
+await pop.close();
+popularMode = '500';
+const bad = await open('/highlights/', { context: await fresh() });
+await wait(1000);
+ok('an endpoint that answers 500 gives one quiet line and no rows', await bad.evaluate(() => !document.querySelector('[data-hl-top-none]').hidden && document.querySelector('[data-hl-top-none]').textContent === 'Nothing here yet.' && document.querySelectorAll('[data-hl-top] li').length === 0));
+errors.splice(0, errors.length, ...errors.filter((e) => !/status of 500/.test(e)));
+await bad.close();
+popularMode = 'ok';
 
 // ---------- the header link ----------
 const withBoth = async (path, w, h = 749, touch = false) => {
@@ -200,7 +249,7 @@ await onlyHl.close();
 // ---------- a narrow screen ----------
 for (const path of ['/highlights/', '/', '/v/4/p3/']) {
   const q = await withBoth(path, 390, 844, true);
-  await wait(path === '/highlights/' ? 800 : 100);
+  await wait(path === '/highlights/' ? 1500 : 100);
   const g = await q.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, tools: [...document.querySelectorAll('.tools button, .tools a')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth) }));
   ok(`no sideways scroll at 390 px on ${path} with highlights`, g.over <= 0 && g.tools, JSON.stringify(g));
   await q.close();
