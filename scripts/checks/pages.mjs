@@ -343,11 +343,11 @@ const one = await open('/v/4/', { context: await browser.createBrowserContext() 
 await (await front(one)).click('[data-id="p3"] .tick');
 const saveLabel = (p) => p.$eval('[data-sync-open]', (b) => b.textContent);
 const labelBefore = await saveLabel(one);
+const tickBefore = await one.evaluate(() => getComputedStyle(document.querySelector('[data-tick]')).display);
 await one.click('[data-open=progress]');
 await one.click('[data-sync-make]');
 const made = await inStep(one);
 const saveState = (p) => p.evaluate(() => { const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { button: shown('.tools [data-sync-open]'), tick: shown('[data-tick]'), count: document.querySelector('.tools [data-open=progress]').textContent, label: document.querySelector('[data-sync-open]').textContent }; });
-const tickBefore = await one.evaluate(() => getComputedStyle(document.querySelector('[data-tick]')).display);
 const afterMake = await saveState(one);
 ok('the header says "Save your progress" and has no tick. After the reader makes a code, the button is gone and the count has the tick', labelBefore === 'Save your progress' && tickBefore === 'none' && made && !afterMake.button && afterMake.tick && /^\d+ of \d+ read✓$/.test(afterMake.count), `${labelBefore} ${tickBefore} / ${JSON.stringify(afterMake)}`);
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
