@@ -80,10 +80,11 @@ export async function hlIn(code, answer, same, out) {
   const merged = mergeHl(remote, mine);
   if (JSON.stringify(merged) !== JSON.stringify({ hl: local.hl, gone: local.gone })) hlWrite(merged, true);
 
-  const ids = { ...ctx.sentT, ...known };
-  const kept = {};
+  // What the site holds from earlier requests stays in the list. An id leaves it when its highlight is gone.
   // An entry that does not unseal stays on the site, and the next hlHave names it, so that the site does not send it again.
-  for (const id of Object.keys(ids)) if (ids[id] && (merged.hl[id] || (known[id] && !remote.hl[id] && !merged.gone[id] && !local.gone[id]))) kept[id] = ids[id];
+  const ids = { ...sentOf(code), ...ctx.sentT, ...known };
+  const kept = {};
+  for (const id of Object.keys(ids)) if (ids[id] && (merged.hl[id] || (!merged.gone[id] && !local.gone[id]))) kept[id] = ids[id];
   setSent(code, kept);
   return { more: ctx.more || answer.hlMore === true };
 }

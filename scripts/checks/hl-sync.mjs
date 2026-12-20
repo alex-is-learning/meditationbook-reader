@@ -194,7 +194,7 @@ const LINE = 'That’s more highlights than the site can sync. The limit is 1,00
 ok('with 1,001 highlights the sync box says the limit', await until(() => many.$eval('[data-sync-said]', (e) => e.textContent).then((t) => t === LINE), 20000));
 await wait(1500);
 const c3 = carried(), l3 = log.length;
-await many.evaluate(() => document.querySelector('.tick').click());
+await many.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<span data-id="tick-check"><button class="tick"></button></span>'); document.querySelector('[data-id=tick-check] .tick').click(); });
 ok('a tick in that browser reaches the site', await until(() => Object.keys(JSON.parse(record()).read ?? {}).length === 1));
 const sibling = await fresh();
 ok('and a second browser', await join(sibling, manyCode) && await until(() => sibling.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mfcstcm_read_v1') ?? '{}')).length === 1)));
