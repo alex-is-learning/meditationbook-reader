@@ -177,13 +177,13 @@ $('[data-resume]')?.addEventListener('click', () => { try { sessionStorage.setIt
 const here = $('[data-mark]')?.dataset.mark;
 if (here) {
   const stored = place();
-  const frac = () => { const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0; };
+  const frac = () => { if (window.mfPara?.on) return window.mfPara.at; const max = document.documentElement.scrollHeight - innerHeight; return max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0; };
   const put = (at) => { try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {} };
   let arrived = false;
   try { arrived = sessionStorage.getItem(RESUME) === '1'; sessionStorage.removeItem(RESUME); } catch {}
   put(stored?.id === here ? stored.at : 0);
   if (arrived && stored?.id === here && stored.at > 0 && !location.hash) {
-    document.fonts.ready.then(() => scrollTo(0, stored.at * (document.documentElement.scrollHeight - innerHeight)));
+    document.fonts.ready.then(() => { if (window.mfPara?.on) window.mfPara.seek(stored.at); else scrollTo(0, stored.at * (document.documentElement.scrollHeight - innerHeight)); });
   }
   let wait = null;
   addEventListener('scroll', () => { wait ??= setTimeout(() => { wait = null; put(frac()); }, 400); }, { passive: true });
