@@ -809,7 +809,9 @@ ok('the random page holds each section that is not a stub, and no other address'
 const dice = (p) => p.$eval('.tools [data-random]', (a) => ({ shown: a.getClientRects().length > 0, href: a.getAttribute('href'), name: a.getAttribute('aria-label') }));
 const rnd = await open('/v/4/p3/', { context: await fresh() });
 const d = await dice(rnd);
-ok('the header has the die on a section page and on the home page', d.shown && d.href === '/random/' && d.name === 'Random section' && (await dice(home)).shown, JSON.stringify(d));
+const roll = (p) => p.$eval('.also a[href="/random/"]', (a) => ({ shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg') }));
+const homeRoll = await roll(home);
+ok('each page but the home page has the die in the header, and the home page has it in the list under the tour', d.shown && d.href === '/random/' && d.name === 'Random section' && !(await home.$('.tools [data-random]')) && homeRoll.shown && homeRoll.die && homeRoll.text === 'Random section', JSON.stringify([d, homeRoll]));
 const landed = [];
 for (let i = 0; i < 6; i++) {
   await rnd.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
@@ -827,14 +829,15 @@ ok('r does nothing while the reader types in search', await stays(rnd, async () 
 await rnd.keyboard.press('Escape');
 const rndNar = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
 const rndHome = await open('/', { w: 390, h: 844, touch: true, context: await fresh() });
-ok('at 390 px the die is on the home page only', !(await dice(rndNar)).shown && (await dice(rndHome)).shown);
+const oneRow = await rndHome.$$eval('.tools > *', (t) => new Set(t.filter((x) => x.getClientRects().length).map((x) => Math.round(x.getBoundingClientRect().top))).size);
+ok('at 390 px the header of a section page has no die, the home page has the link in its list, and the home header is one row', !(await dice(rndNar)).shown && (await roll(rndHome)).shown && oneRow === 1, `${oneRow} rows`);
 // A reader with stars and highlights has the widest header.
 for (const w of [1409, 1180, 1100, 1061]) {
   const p = await open(null, { w, context: await fresh() });
   await seedStars(p, ['p3']);
   await p.evaluateOnNewDocument(() => { localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} })); });
   await p.goto(`${base}/`, { waitUntil: 'load' });
-  const full = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { links: shown('[data-stars]') && shown('[data-hls]') && shown('[data-random]'), free: [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top), last: Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom)) }; });
+  const full = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { links: shown('[data-stars]') && shown('[data-hls]'), free: [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top), last: Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom)) }; });
   ok(`with a star and a highlight, the tools do not cover the home title at ${w} px${w === 1409 ? ', and the nine volumes are in view at 1409 x 749' : ''}`, full.links && full.free && (w !== 1409 || full.last <= 749), JSON.stringify(full));
   await p.close();
 }

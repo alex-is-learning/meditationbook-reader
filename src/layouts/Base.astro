@@ -2,6 +2,7 @@
 import '../styles/site.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
+import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
 const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
@@ -59,7 +60,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <div class="tools">
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
-      <a data-random href="/random/" aria-label="Random section" title="Random section (r)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" /><circle cx="5.2" cy="5.2" r="1.15" /><circle cx="10.8" cy="5.2" r="1.15" /><circle cx="8" cy="8" r="1.15" /><circle cx="5.2" cy="10.8" r="1.15" /><circle cx="10.8" cy="10.8" r="1.15" /></svg></a>
+      {!home && <a data-random href="/random/" aria-label="Random section" title="Random section (r)"><Die /></a>}
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       <a data-stars href="/starred/">★ <span data-star-total></span></a>
