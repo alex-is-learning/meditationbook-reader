@@ -1,4 +1,4 @@
-// Makes public/pdf/meditationbook-pdfs.zip and public/pdf/alex/meditationbook-pdfs-alex.zip for the "Download all" links: every PDF of each folder, with the appendix parts in a folder.
+// Makes public/pdf/meditationbook-pdfs.zip and public/pdf/wide-margins/meditationbook-pdfs-wide-margins.zip for the "Download all" links: every PDF of each folder, with the appendix parts in a folder.
 // Run it after the last PDF is made. With no PDFs it does nothing.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,4 +35,4 @@ function makeZip(dir, name) {
 }
 
 makeZip('public/pdf', 'meditationbook-pdfs');
-makeZip('public/pdf/alex', 'meditationbook-pdfs-alex');
+makeZip('public/pdf/wide-margins', 'meditationbook-pdfs-wide-margins');
