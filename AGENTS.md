@@ -48,6 +48,8 @@ Run the build and the checks on a GitHub machine or on a Linux server, not on th
 
 On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
 
+The home page list starts with row 0, “quick start guide” (`/start/`, all of Mark's text before his table of contents: his book list, and the reviews by other people). It is not a volume: it has no `data-vol`, no bar and no tick. “Reviews and takes by other people” (the owner's approved words, 20 Dec 2026) links to that list from the home page and from volume 1.
+
 Home page bars: one full line is two hours of reading (`LINE` in `src/pages/index.astro`), so a long volume takes more lines. A section that crosses a line end has two pieces with one `data-id`, and the second piece has `data-part`. Count sections with `:not([data-part])`.
 
 ## Colours
