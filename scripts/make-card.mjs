@@ -8,6 +8,10 @@ import puppeteer from 'puppeteer-core';
 
 const DIST = 'dist';
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+if (process.platform === 'darwin' && process.env.LOCAL_CHROME_OK !== '1') {
+  console.error('This script starts Chrome. Run it on a GitHub machine (gh workflow run checks.yml) or a Linux server, not on a Mac (AGENTS.md, "Commands"). LOCAL_CHROME_OK=1 runs it here.');
+  process.exit(1);
+}
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff' };
 const server = createServer((req, res) => {
   let f = join(DIST, decodeURIComponent(new URL(req.url, 'http://x').pathname));

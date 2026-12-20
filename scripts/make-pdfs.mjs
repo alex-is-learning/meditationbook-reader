@@ -19,7 +19,11 @@ const NAME = 'Meditation from Cold Start to Complete Mastery';
 rmSync(LIST, { force: true });
 rmSync(PDF_DIR, { recursive: true, force: true });
 rmSync(SLICE_DIR, { recursive: true, force: true });
-if (process.env.SKIP_PDF === '1') { console.log('SKIP_PDF=1: no PDFs made.'); process.exit(0); }
+// The PDF step starts Chrome, and the owner does not want that load on a Mac. On macOS the step is skipped unless LOCAL_CHROME_OK=1.
+const onMac = process.platform === 'darwin' && process.env.LOCAL_CHROME_OK !== '1';
+if (onMac) console.log('macOS: no PDFs made. Run the full build on a GitHub machine or a Linux server (AGENTS.md, "Commands"). LOCAL_CHROME_OK=1 makes them here.');
+else if (process.env.SKIP_PDF === '1') console.log('SKIP_PDF=1: no PDFs made.');
+if (onMac || process.env.SKIP_PDF === '1') process.exit(0);
 
 const t0 = Date.now();
 const fail = (m) => { console.error(`PDF build failed: ${m}`); process.exit(1); };

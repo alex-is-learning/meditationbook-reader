@@ -40,11 +40,11 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `node --env-file=.env.local scripts/checks/sync-live.mjs` | the live site: stores a test set, reads it from a second "device", reads the stored file, deletes it. Needs `vercel env pull` once, and the Vercel login |
 | `gh workflow run checks.yml` | every check above on a GitHub machine, with Chrome. Use it in place of a run on the owner's computer: the Chrome checks load it. Then `gh run view <id> --log` and read the line `RESULT: success` or `RESULT: failure`. The run itself always ends green, so no failure email goes out |
 | `node scripts/checks/self-test.mjs` | breaks a fake site in 20 ways and makes sure that the checks see it |
-| `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page or the line under the title changes. Needs Chrome on the computer |
+| `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page or the line under the title changes. Needs Chrome: on a Linux server set `CHROME`, on a Mac set `LOCAL_CHROME_OK=1` (one screenshot) |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
-Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. `SKIP_PDF=1 npm run build` starts no Chrome and is light.
+Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
 
 On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
 
