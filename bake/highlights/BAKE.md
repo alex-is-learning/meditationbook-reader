@@ -23,10 +23,10 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 |---|---|---|---|---|
 | Shared code: text matching, store, check helper, spec | lead | `src/scripts/hl-text.js`, `hl-store.js`, `scripts/checks/chrome.mjs`, `bake/highlights/SPEC.md` | used by each lane | done |
 | A: the section page | Sonnet, branch `hl-a` | see SPEC | `hl-page.mjs` | slice 1 merged (bar, marks, box with colours and Delete), slice 2 started (note, `h` key, `#hl=`, share link) |
-| B: sync and encryption | Sonnet, branch `hl-b` | see SPEC | `check:sync`, `hl-sync.mjs` | started |
-| C: the list page | Sonnet, branch `hl-c` | see SPEC | `hl-list.mjs` | started |
-| D: share link | after A and C | | Chrome check | waits |
-| E: most highlighted | after B and C | `api/popular.js`, `lib/popular.js` | node check, Chrome journey | waits |
+| B: sync and encryption | Sonnet, branch `hl-b` | see SPEC | `check:sync`, `hl-sync.mjs` | merged, then back to the worker with the reviewer's faults |
+| C: the list page | Sonnet, branch `hl-c` | see SPEC | `hl-list.mjs` | merged. Second task started: Copy link, share address in the export, the Most highlighted part |
+| D: share link | worker A (section page, done and merged), worker C (list) | `src/scripts/hl-share.js` (lead) | `hl-page.mjs`, `hl-list.mjs` | section page done |
+| E: most highlighted | a fourth Sonnet worker, branch `hl-e` (endpoint and count), worker C (the list) | `api/popular.js`, `lib/popular.js`, `src/scripts/hl-count.js`, `src/scripts/hl-blocks.js` (lead) | `popular.mjs`, `hl-count.mjs`, `hl-list.mjs` | started |
 | Review, full gate on GitHub, preview, sentences to the owner | lead, fresh reviewers | | | waits |
 
 ## Decisions
@@ -35,6 +35,10 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 | Where a highlight holds | Its words (`q`) with 32 characters on each side, found again at each page view. A long passage with one changed word is found by its first and last 40 characters | `locate()` in `src/scripts/hl-text.js` |
 | White space | Each run counts as one space, so new line breaks in Mark's source do not lose a highlight | `textOf()` |
 | Marks in the page | `<mark>` elements added at run time. The built HTML is unchanged, so the text checks are unchanged | `hl-page.js` |
+| The three colours | Blue `#cfe3ff`, violet `#e4d6ff`, pink `#ffd3e6` (dark: `#27456b`, `#46357a`, `#6b2d4b`). Four palettes were drawn beside draft and stub links, light and dark. Rejected: two with yellow (in the hue of the draft amber, and olive in dark mode, so the amber underline is hard to see on it) and one with cyan (near the tour green) | `--hl1` to `--hl3` in `src/styles/hl-page.css` |
+| What the site can read | The stored copy is encrypted with a key from the code. Each request carries the code, so the site's own sentence says only that the stored copy cannot be read without the code | the sync box in `Base.astro` |
+| A fault in the highlights part of a request | It never stops ticks and stars: the answer is 200 with `hlError` (after the reviewer's finding) | `lib/sync.js` |
+| Edit on one device, delete on another | The newest wins, as for ticks. A device with a slow clock can bring back a deleted highlight | `mergeHl()` |
 | A separate record and separate worktrees | Another run was live in the repo with its guard on the main `BAKE.md` | Fold this file into `BAKE.md` |
 
 ## Correction ladder
@@ -46,3 +50,5 @@ Gate at the end: the owner reads the new sentences of the site before they go li
 - 08:28 UTC: the lead tested the text matching in Chrome on all 296 section pages (index, quote, find again, wrap, unwrap). Two faults corrected: a passage with repeated last words got the first end, and a span could start on a join between two blocks. The slowest index took 31 ms (225,824 characters).
 - 08:40 UTC: lane A slice 1 passed its check on the server after 5 minutes of work and is merged. The preview of the branch `highlights` serves it. The owner has the address.
 - Astra (the first pass for site sentences) is not available today: Codex refuses the model for this account. The lead writes the drafts in a relaxed voice and the owner reads them.
+- 08:55 UTC: lane B (sync) passed its checks and is merged. Lane A slice 2 (note, `h` key, `#hl=`, share link in and out) passed and is merged. Lane C (list page) passed and is merged, with one conflict in the script tag of `Base.astro`.
+- 09:05 UTC: fresh Opus review of the sync, with experiments against `handle()`. The encryption holds and older pages get the old answer. Two must-fix faults: a highlights batch that the server refuses stopped ticks and stars for good (40 entries of 16,000 characters gave 413 on each try), and the sentence in the sync box said that the site cannot read the highlights, but each request carries the code. Also: a 14 MB answer for a new device is over the host's limit. All went back to worker B with the checks that the reviewer found missing.
