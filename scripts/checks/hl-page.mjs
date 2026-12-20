@@ -1,5 +1,5 @@
 // Highlights on a section page, in Chrome. The words to select are read from the built page, never from the repo.
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
 
 const { base, browser, open, ok, wait, finish, DIST } = await chrome();
@@ -319,6 +319,62 @@ await receive('long link', longCopy.url, strip(longWords), 2, longQ);
 }
 await n.evaluate(() => localStorage.clear());
 await n.close();
+
+// A highlight over a glossary word: it is drawn, it is there after a reload, the card of the word still shows, and a click on the word opens the box.
+{
+  const withGl = readdirSync(DIST, { recursive: true }).filter((f) => /^v[\\/][^\\/]+[\\/][^\\/]+[\\/]index\.html$/.test(f)).filter((f) => readFileSync(`${DIST}/${f}`, 'utf8').includes('class="gl')).map((f) => '/' + f.slice(0, -10));
+  let spot = null, g = null;
+  for (const r of withGl.slice(0, 40)) {
+    g = await open(r, { context: await browser.createBrowserContext() });
+    await g.evaluate(HELPERS);
+    spot = await g.evaluate(() => {
+      const ps = [...document.querySelectorAll('article.page .prose p')];
+      for (let i = 0; i < ps.length; i++) {
+        const s = [...ps[i].querySelectorAll('.gl')].find((e) => !e.closest('a, mark') && e.textContent.length >= 3);
+        if (!s) continue;
+        const rg = document.createRange();
+        rg.setStart(ps[i], 0); rg.setEnd(s, 0);
+        const a = rg.toString().length, len = s.textContent.length;
+        if (a >= 10 && ps[i].textContent.length >= a + len + 8) return { i, a: a - 8, b: a + len + 6, id: s.dataset.gl };
+      }
+      return null;
+    });
+    if (spot) break;
+    await g.close();
+  }
+  ok('found a paragraph with a glossary word that has words before and after it', !!spot, spot ? JSON.stringify(spot) : 'none');
+  if (spot) {
+    const words = await g.evaluate((i, a, j, b) => window.__select(i, a, j, b), spot.i, spot.a, spot.i, spot.b);
+    await barUp(g);
+    await g.click('#hl-bar [data-c="2"]');
+    await wait(200);
+    const id = Object.keys(await store(g))[0];
+    ok('a highlight that starts before a glossary word and ends after it is drawn with the same words', !!id && (await marksOf(g, id)) === strip(words), `${words.length} characters`);
+    await g.reload({ waitUntil: 'load' });
+    await wait(200);
+    ok('after a reload the highlight over the glossary word is drawn again', !!id && (await marksOf(g, id)) === strip(words));
+    const centre = async () => {
+      const pt = await g.evaluate((id) => {
+        const s = [...document.querySelectorAll('.gl')].find((e) => e.closest('mark.hl') || e.querySelector('mark.hl'));
+        s.scrollIntoView({ block: 'center' });
+        const r = s.getClientRects()[0];
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, id);
+      await wait(150);
+      return pt;
+    };
+    const pt = await centre();
+    await g.mouse.move(2, 2);
+    await g.mouse.move(pt.x, pt.y);
+    const up = await g.waitForSelector('#card:not([hidden])', { timeout: 2000 }).then(() => true, () => false);
+    ok('the card of the word still shows over the highlight', up && await g.evaluate(() => !!document.querySelector('#card .gl-links') && document.querySelector('#card b').textContent.length > 0));
+    await g.mouse.click(pt.x, pt.y);
+    await wait(200);
+    ok('a click on the highlighted word still opens the highlight box', await g.evaluate(() => document.querySelector('#hl-pop').open));
+    await g.evaluate(() => localStorage.clear());
+    await g.close();
+  }
+}
 
 // A phone: the bar sits below the words, and the page does not scroll sideways.
 {
