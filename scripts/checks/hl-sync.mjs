@@ -45,11 +45,11 @@ const remove = (p, id) => p.evaluate((id) => {
 }, id);
 const sentWith = (id) => log.filter((r) => r.ids.includes(id)).length;
 const record = () => { const [[, text]] = [...kept.map]; return text; };
-const join = async (p, code) => { await p.click('[data-sync-open]'); await p.type('[data-sync-code]', code); await p.click('[data-sync-use]'); return synced(p); };
+const join = async (p, code) => { await p.click('[data-open=progress]'); await p.type('[data-sync-code]', code); await p.click('[data-sync-use]'); return synced(p); };
 const base = { s: 'some-section', q: QUOTE, p: '', x: '', o: 0, c: 2, n: NOTE };
 
 const one = await open('/');
-await one.click('[data-sync-open]');
+await one.click('[data-open=progress]');
 await one.click('[data-sync-make]');
 ok('browser 1 makes a sync code', await synced(one));
 const code = await one.$eval('[data-sync-shown]', (e) => e.textContent.replaceAll('-', ''));
@@ -140,7 +140,7 @@ ok('and it has no highlights, and the site keeps the ones that it has', !(await 
 
 const sentKey = () => one.evaluate(() => localStorage.getItem('mfcstcm_hlsent_v1'));
 ok('browser 1 keeps what the site confirmed, for its code', (await sentKey())?.includes('"ids"'));
-await one.click('[data-sync-open]');
+await one.click('[data-open=progress]');
 await one.click('[data-sync-stop]');
 ok('"Stop sync" leaves the highlights in the browser, and empties the confirmed list', (await hlOf(one)).hl[ID2]?.q === 'second quote' && (await sentKey()) === null);
 
@@ -164,7 +164,7 @@ kept.map.clear();
 const big1 = await fresh();
 await seed(big1, 400, 'y'.repeat(1990));
 const c0 = carried();
-await big1.click('[data-sync-open]');
+await big1.click('[data-open=progress]');
 await big1.click('[data-sync-make]');
 const bigCode = await codeOf(big1);
 ok('400 big highlights all reach the site', await until(() => kept.map.size === 1 && storedHl() === 400, 60000), String(kept.map.size ? storedHl() : 0));
@@ -188,7 +188,7 @@ ok('browser 2 sends none of them back, in the 5 seconds after its last page', ca
 kept.map.clear();
 const many = await fresh();
 await seed(many, 1001, 'small quote');
-await many.click('[data-sync-open]');
+await many.click('[data-open=progress]');
 await many.click('[data-sync-make]');
 const manyCode = await codeOf(many);
 const LINE = 'That’s more highlights than the site can sync. The limit is 1,000.';
@@ -215,7 +215,7 @@ ok('two deletes bring it under 1,000: the highlights sync and the line goes', aw
 kept.map.clear();
 const lostA = await fresh();
 await seed(lostA, 3, 'lost write test');
-await lostA.click('[data-sync-open]');
+await lostA.click('[data-open=progress]');
 await lostA.click('[data-sync-make]');
 const lostCode = await codeOf(lostA);
 ok('three highlights reach the site', await until(() => kept.map.size === 1 && storedHl() === 3));

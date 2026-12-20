@@ -343,10 +343,13 @@ const one = await open('/v/4/', { context: await browser.createBrowserContext() 
 await (await front(one)).click('[data-id="p3"] .tick');
 const saveLabel = (p) => p.$eval('[data-sync-open]', (b) => b.textContent);
 const labelBefore = await saveLabel(one);
-await one.click('[data-sync-open]');
+await one.click('[data-open=progress]');
 await one.click('[data-sync-make]');
 const made = await inStep(one);
-ok('the header says "Save your progress", and "Progress saved" after the reader makes a code', labelBefore === 'Save your progress' && made && await saveLabel(one) === 'Progress saved', `${labelBefore} / ${await saveLabel(one)}`);
+const saveState = (p) => p.evaluate(() => { const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { button: shown('.tools [data-sync-open]'), tick: shown('[data-tick]'), count: document.querySelector('.tools [data-open=progress]').textContent, label: document.querySelector('[data-sync-open]').textContent }; });
+const tickBefore = await one.evaluate(() => getComputedStyle(document.querySelector('[data-tick]')).display);
+const afterMake = await saveState(one);
+ok('the header says "Save your progress" and has no tick. After the reader makes a code, the button is gone and the count has the tick', labelBefore === 'Save your progress' && tickBefore === 'none' && made && !afterMake.button && afterMake.tick && /^\d+ of \d+ read✓$/.test(afterMake.count), `${labelBefore} ${tickBefore} / ${JSON.stringify(afterMake)}`);
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
 ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
 const [[syncFile, syncRecord]] = [...kept.map];
@@ -402,7 +405,22 @@ ok('"Delete the copy on the site" empties the store, and the ticks stay in the b
 await (await front(two)).reload({ waitUntil: 'load' });
 await two.waitForFunction(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code, { timeout: 5000 }).catch(() => {});
 ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 && await pressed(two, 'p4') && await two.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
-ok('the header then says "Save your progress" again in both browsers', await saveLabel(one) === 'Save your progress' && await saveLabel(two) === 'Save your progress');
+const afterStop = [await saveState(one), await saveState(two)];
+ok('the header then says "Save your progress" again in both browsers, and the tick is gone', afterStop.every((s) => s.label === 'Save your progress' && s.button && !s.tick), JSON.stringify(afterStop));
+// A browser with a code shows the tick before the first sync answers. A sync that fails must not show it: the button comes back and says so.
+const failedSync = await open(null, { context: await fresh() });
+await failedSync.evaluateOnNewDocument(() => { if (!localStorage.getItem('mfcstcm_sync_v1')) localStorage.setItem('mfcstcm_sync_v1', JSON.stringify({ code: 'ABCDEFGHJKMNPQRS', unread: {} })); });
+await failedSync.setRequestInterception(true);
+let heldSync = null;
+failedSync.on('request', (r) => { if (r.url().includes('/api/sync')) heldSync ??= r; else r.continue(); });
+await failedSync.goto(`${base}/v/4/`, { waitUntil: 'domcontentloaded' });
+for (let i = 0; i < 80 && !heldSync; i++) await wait(100);
+const whileWaiting = await saveState(failedSync);
+await heldSync?.abort();
+await failedSync.waitForFunction(() => document.querySelector('[data-sync-open]').textContent === 'Not saved yet', { timeout: 8000 }).catch(() => {});
+const afterFail = await saveState(failedSync);
+ok('a browser with a code shows the tick while the first sync is on its way, and after a sync that fails it shows "Not saved yet" and no tick', !!heldSync && whileWaiting.tick && !whileWaiting.button && afterFail.label === 'Not saved yet' && afterFail.button && !afterFail.tick, `${JSON.stringify(whileWaiting)} ${JSON.stringify(afterFail)}`);
+ok('the script in the head of each page sets the tick before the first paint', /mfcstcm_sync_v1'\)\)\.code\) document\.documentElement\.setAttribute\('data-saved'/.test(readFileSync(join(DIST, 'index.html'), 'utf8').split('</head>')[0]));
 const narrow = await open('/', { w: 320, h: 640, touch: true, context: await browser.createBrowserContext() });
 const fits = await narrow.evaluate(() => { const b = document.querySelector('[data-sync-open]').getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, shown: b.width > 0 && b.left >= 0 && b.right <= innerWidth }; });
 ok('"Save your progress" shows on the home page of a 320 px phone with no sideways scroll', fits.over <= 0 && fits.shown, `over ${fits.over}`);
@@ -668,7 +686,7 @@ for (const path of ['/starred/', '/v/4/p3/', '/v/4/']) {
 
 const mk = await open('/v/4/', { context: await fresh() });
 await (await front(mk)).click('[data-id="p3"] .tick');
-await mk.click('[data-sync-open]');
+await mk.click('[data-open=progress]');
 await mk.click('[data-sync-make]');
 await inStep(mk);
 const oldCode = await mk.evaluate(() => JSON.parse(localStorage.mfcstcm_sync_v1).code);

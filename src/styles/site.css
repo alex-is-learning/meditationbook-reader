@@ -56,6 +56,7 @@ button { cursor: pointer; }
 .tools button:hover, .tools a:hover, dialog button:hover { border-color: var(--mute); }
 kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; margin-left: 8px; }
 .bar.home { position: absolute; right: 0; border: 0; background: none; padding: 22px 40px; }
+[data-tick] { display: none; margin-left: .35em; } :root[data-saved] [data-tick] { display: inline; } :root[data-saved] .tools [data-sync-open] { display: none; }
 [data-stars] { display: none; } :root[data-starred] .tools [data-stars] { display: block; }
 @media (min-width: 1061px) { :root[data-starred] .title h1 { padding-right: 540px; } }
 [data-hls] { display: none; } :root[data-highlighted] .tools [data-hls] { display: block; } .hl-sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--hl1, #cfe3ff); box-shadow: inset 0 0 0 1px var(--mute); }
