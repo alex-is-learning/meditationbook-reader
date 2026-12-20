@@ -405,6 +405,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     open('search');
   }
+  // /highlights/ has its own r: a random highlight.
+  if (e.key === 'r' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !$('dialog[open]') && location.pathname !== '/highlights/') location.href = '/random/';
   const step = { ArrowRight: '.end .next', ArrowLeft: '.end .prev' }[e.key];
   if (step && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented && !$('dialog[open]') && !e.target.closest?.('[role=radiogroup]')) {
     const go = $(step);

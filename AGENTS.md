@@ -50,11 +50,21 @@ The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`.
 
 Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. On a server, use a folder that no other session or person builds in: the PDF step deletes `public/pdf/` at its start, so two builds in one folder break each other, and the checks then read a mixed result. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
 
-On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
+On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (505 px, and more for a reader with stars or highlights). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
 
 The home page list starts with row 0, “quick start guide” (`/start/`, all of Mark's text before his table of contents: his book list, and the reviews by other people). It is not a volume: it has no `data-vol`, no bar and no tick. “Reviews and takes by other people” (the owner's approved words, 20 Dec 2026) links to that list from the home page and from volume 1.
 
 Home page bars: one full line is two hours of reading (`LINE` in `src/pages/index.astro`), so a long volume takes more lines. A section that crosses a line end has two pieces with one `data-id`, and the second piece has `data-part`. Count sections with `:not([data-part])`.
+
+## Header path and random section
+
+The owner asked for both on 20 Dec 2026, because the header was full.
+
+- The path at the left of the header starts with “Home”, not with the name of the book. A volume shows as its number and one word (`short` in `src/config/volumes.json`), and the whole title is the hover text. Each word is a word of Mark's own title, so no volume gets a new name. `crumbOf()` in `src/lib/book.js` shows the whole title again if Mark changes a title and the word is gone from it. `check:pages` tests each word against the title on the home page.
+- The die in the header (`data-random`, a drawn shape, so no font can lack it) opens `/random/` (`src/pages/random.astro`). That page holds the address of each section that is not a stub or a placeholder, and a script in its `<head>` sends the browser to one of them, never to the page that the reader came from. Each section has the same chance. It uses `location.replace`, so Back goes to the page before the die. The page is a real address so that a reader can open it in a new tab or keep it as a bookmark. With no JavaScript it shows a link to the contents.
+- The `r` key does the same on each page but `/highlights/`, where `r` already opens a random highlight.
+- Below 700 px only the home page shows the die, as with “Save your progress”.
+- `check:pages` skips `/random/` in its page-by-page loop, because the page sends the browser on at once. The block `header: Home, one word for each volume, the random section` tests it.
 
 ## Colours
 

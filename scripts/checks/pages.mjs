@@ -53,12 +53,12 @@ const routes = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('
 for (const [w, h, touch] of [[390, 844, true], [1409, 749, false]]) {
   const wide = [];
   const p = await open(null, { w, h, touch });
-  for (const r of routes) {
+  for (const r of routes.filter((x) => x !== '/random/')) {
     await p.goto(base + r, { waitUntil: 'domcontentloaded' });
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (over > 0) wide.push(`${r} +${over}`);
   }
-  ok(`no sideways scroll at ${w} px on ${routes.length} pages`, !wide.length, wide.slice(0, 5).join(', '));
+  ok(`no sideways scroll at ${w} px on ${routes.length - 1} pages`, !wide.length, wide.slice(0, 5).join(', '));
   await p.close();
 }
 
@@ -780,6 +780,65 @@ ok('the glossary search box filters terms as you type', searchCount >= 1 && sear
 const glNar = await open('/glossary/', { w: 390, h: 844, touch: true });
 ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 // ---------- glossary (end) ----------
+
+// ---------- header: Home, one word for each volume, the random section (begin) ----------
+const isSection = (r) => /^\/v\/\d+\/[^/]+\/$/.test(r);
+const volTitles = await home.$$eval('.map a[aria-label]', (a) => a.map((x) => x.getAttribute('aria-label').match(/^Volume (\d+): (.*)$/s).slice(1)));
+const crumbPage = await open(null, { context: await fresh() });
+const crumbFaults = [];
+for (const [n, title] of volTitles) {
+  await crumbPage.goto(base + routes.find((r) => r.startsWith(`/v/${n}/`) && isSection(r)), { waitUntil: 'domcontentloaded' });
+  const c = await crumbPage.$$eval('.bar nav a', (a) => a.map((x) => ({ text: x.textContent, href: x.getAttribute('href'), full: x.getAttribute('title') })));
+  const word = c[1]?.text.match(/^\d+ (\p{L}+)$/u)?.[1];
+  if (c[0]?.text !== 'Home' || c[0].href !== '/' || !word || !title.split(/[^\p{L}]+/u).includes(word) || c[1].full !== `${n} ${title}` || c[1].href !== `/v/${n}/`) crumbFaults.push(`${n}: ${JSON.stringify(c.slice(0, 2))}`);
+}
+ok('the header starts with Home, and each volume has one word of its own title there, with the whole title on hover', volTitles.length === 9 && !crumbFaults.length, crumbFaults.slice(0, 3).join(' | '));
+const longest = volTitles.reduce((a, b) => (b[1].length > a[1].length ? b : a))[0];
+const withParent = [];
+for (const r of routes.filter((x) => x.startsWith(`/v/${longest}/`) && isSection(x))) {
+  await crumbPage.goto(base + r, { waitUntil: 'domcontentloaded' });
+  if (await crumbPage.$$eval('.bar nav a', (a) => a.length) === 3) { withParent.push(r); break; }
+}
+const cut = await crumbPage.$$eval('.bar nav a', (a) => a.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
+ok('at 1409 px no part of the header path is cut short in the volume with the longest title', withParent.length === 1 && !cut.length, `${withParent[0]} ${cut.join(' | ')}`);
+
+const pool = JSON.parse(readFileSync(join(DIST, 'random/index.html'), 'utf8').match(/const routes = (\[[^\]]*\]);/)[1]);
+const sections = routes.filter(isSection);
+const fillers = new Set(sections.filter((r) => readFileSync(join(DIST, r, 'index.html'), 'utf8').includes('class="k filler"')));
+ok('the random page holds each section that is not a stub, and no other address', fillers.size > 0 && pool.length === sections.length - fillers.size && pool.every((r) => sections.includes(r) && !fillers.has(r)), `${pool.length} of ${sections.length}, ${fillers.size} stubs`);
+const dice = (p) => p.$eval('.tools [data-random]', (a) => ({ shown: a.getClientRects().length > 0, href: a.getAttribute('href'), name: a.getAttribute('aria-label') }));
+const rnd = await open('/v/4/p3/', { context: await fresh() });
+const d = await dice(rnd);
+ok('the header has the die on a section page and on the home page', d.shown && d.href === '/random/' && d.name === 'Random section' && (await dice(home)).shown, JSON.stringify(d));
+const landed = [];
+for (let i = 0; i < 6; i++) {
+  await rnd.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
+  await Promise.all([rnd.waitForNavigation({ waitUntil: 'load' }), i % 2 ? rnd.keyboard.press('r') : rnd.click('.tools [data-random]')]);
+  if (!isSection(new URL(rnd.url()).pathname)) await rnd.waitForNavigation({ waitUntil: 'load' });
+  landed.push(new URL(rnd.url()).pathname);
+}
+ok('the die and the r key open a section that is not a stub and not the page the reader was on', landed.every((r) => pool.includes(r) && r !== '/v/4/p3/') && new Set(landed).size > 1, landed.join(' '));
+await Promise.all([rnd.waitForNavigation({ waitUntil: 'load' }), rnd.goBack()]);
+ok('Back after a random section goes to the page before it', new URL(rnd.url()).pathname === '/v/4/p3/', rnd.url().replace(base, ''));
+ok('r with Shift, Alt or Control does nothing', await stays(rnd, async () => { for (const k of ['Shift', 'Alt', 'Control']) { await rnd.keyboard.down(k); await rnd.keyboard.press('r'); await rnd.keyboard.up(k); } }));
+await rnd.keyboard.press('/');
+await rnd.waitForSelector('#search[open]');
+ok('r does nothing while the reader types in search', await stays(rnd, async () => { await rnd.keyboard.type('rr'); }));
+await rnd.keyboard.press('Escape');
+const rndNar = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
+const rndHome = await open('/', { w: 390, h: 844, touch: true, context: await fresh() });
+ok('at 390 px the die is on the home page only', !(await dice(rndNar)).shown && (await dice(rndHome)).shown);
+// A reader with stars and highlights has the widest header.
+for (const w of [1409, 1180, 1100, 1061]) {
+  const p = await open(null, { w, context: await fresh() });
+  await seedStars(p, ['p3']);
+  await p.evaluateOnNewDocument(() => { localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} })); });
+  await p.goto(`${base}/`, { waitUntil: 'load' });
+  const full = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { links: shown('[data-stars]') && shown('[data-hls]') && shown('[data-random]'), free: [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top), last: Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom)) }; });
+  ok(`with a star and a highlight, the tools do not cover the home title at ${w} px${w === 1409 ? ', and the nine volumes are in view at 1409 x 749' : ''}`, full.links && full.free && (w !== 1409 || full.last <= 749), JSON.stringify(full));
+  await p.close();
+}
+// ---------- header: Home, one word for each volume, the random section (end) ----------
 
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));

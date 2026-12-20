@@ -1,11 +1,11 @@
 [
-  { "number": 1, "shelf": "core", "anchorId": "preliminary-and-introductory-things" },
-  { "number": 2, "shelf": "core", "anchorId": "opinionated-telic-soteriological-things" },
-  { "number": 3, "shelf": "core", "anchorId": "practice-preliminaries" },
-  { "number": 4, "shelf": "core", "anchorId": "practice" },
-  { "number": 5, "shelf": "reference", "anchorId": "lists-and-more" },
-  { "number": 6, "shelf": "reference", "anchorId": "neuroscience-speculative-snapshots" },
-  { "number": 7, "shelf": "reference", "anchorId": "teaching-and-learning-and-creating-and-relating-med" },
-  { "number": 8, "shelf": "reference", "anchorId": "bibliography-incomplete" },
-  { "number": 9, "shelf": "reference", "anchorId": "appendix-*", "title": "appendixes" }
+  { "number": 1, "short": "introductory", "shelf": "core", "anchorId": "preliminary-and-introductory-things" },
+  { "number": 2, "short": "opinionated", "shelf": "core", "anchorId": "opinionated-telic-soteriological-things" },
+  { "number": 3, "short": "preliminaries", "shelf": "core", "anchorId": "practice-preliminaries" },
+  { "number": 4, "short": "practice", "shelf": "core", "anchorId": "practice" },
+  { "number": 5, "short": "lists", "shelf": "reference", "anchorId": "lists-and-more" },
+  { "number": 6, "short": "neuroscience", "shelf": "reference", "anchorId": "neuroscience-speculative-snapshots" },
+  { "number": 7, "short": "teaching", "shelf": "reference", "anchorId": "teaching-and-learning-and-creating-and-relating-med" },
+  { "number": 8, "short": "bibliography", "shelf": "reference", "anchorId": "bibliography-incomplete" },
+  { "number": 9, "short": "appendixes", "shelf": "reference", "anchorId": "appendix-*", "title": "appendixes" }
 ]

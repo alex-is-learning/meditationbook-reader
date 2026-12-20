@@ -45,19 +45,21 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
     try { const h = JSON.parse(localStorage.getItem('mfcstcm_hl_v1')); if (h && h.hl && Object.keys(h.hl).length) document.documentElement.setAttribute('data-highlighted', ''); } catch {}
   </script>
+  <slot name="head" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to the text</a>
   <header class:list={['bar', { home }]}>
     {!home && (
       <nav aria-label="You are here">
-        <a href="/" aria-label={name}><span class="long">{name}</span><span class="short">Library</span></a>
-        {crumbs.map((c) => <><span aria-hidden="true">/</span><a href={c.href}>{c.title}</a></>)}
+        <a href="/" title={name}>Home</a>
+        {crumbs.map((c) => <><span aria-hidden="true">/</span><a href={c.href} title={c.full}>{c.title}</a></>)}
       </nav>
     )}
     <div class="tools">
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
+      <a data-random href="/random/" aria-label="Random section" title="Random section (r)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" /><circle cx="5.2" cy="5.2" r="1.15" /><circle cx="10.8" cy="5.2" r="1.15" /><circle cx="8" cy="8" r="1.15" /><circle cx="5.2" cy="10.8" r="1.15" /><circle cx="10.8" cy="10.8" r="1.15" /></svg></a>
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       <a data-stars href="/starred/">★ <span data-star-total></span></a>

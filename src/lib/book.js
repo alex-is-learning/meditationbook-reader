@@ -16,6 +16,15 @@ export const bySection = new Map(book.volumes.flatMap((v) => {
 export const inOrder = book.volumes.flatMap((v) => readable(v.items));
 export const volumeOf = (n) => book.volumes.find((v) => v.number === n);
 
+const shorts = new Map(JSON.parse(readFileSync('src/config/volumes.json', 'utf8')).map((v) => [v.number, v.short]));
+// The header shows one word of a volume's title. If Mark changes the title and the word is gone from it, the whole title shows again.
+export function crumbOf(v) {
+  const full = `${v.number || ''} ${v.title}`.trim();
+  const short = shorts.get(v.number);
+  const own = short && v.title.split(/[^\p{L}]+/u).includes(short);
+  return { href: `/v/${v.number}/`, title: own ? `${v.number} ${short}` : full, full: own ? full : undefined };
+}
+
 // The state of a section is its colour on every page: on the author's tour, a draft, a stub, or the rest.
 export const kindOf = (s) => (isFiller(s) ? 'filler' : s.status === 'draft' ? 'draft' : 'done');
 export const onTour = (s) => s.guidedTourGroups.length > 0;
