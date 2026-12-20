@@ -7,7 +7,16 @@ const catLabel = new Map(glossary.categories.map((c) => [c.id, c.label]));
 const markLinks = glossary.markSections
   .map((m) => ({ s: bySection.get(m.id), note: m.note }))
   .filter((x) => x.s);
-const terms = [...glossary.terms].sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }));
+const termOf = new Map(glossary.terms.map((t) => [t.id, t]));
+const groups = [
+  { title: 'Worth knowing first', terms: glossary.first.map((id) => termOf.get(id)) },
+  {
+    title: 'Everything else, A to Z',
+    terms: glossary.terms
+      .filter((t) => !glossary.first.includes(t.id))
+      .sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' })),
+  },
+];
 const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean);
 ---
 <Base title="Glossary" crumbs={[{ href: '/glossary/', title: 'Glossary' }]}>
@@ -34,7 +43,7 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
 
     <div class="filter glossary-filter">
       <div class="glossary-search">
-        <input type="search" data-glossary-filter placeholder={`Filter ${terms.length} terms`} aria-label="Filter the glossary">
+        <input type="search" data-glossary-filter placeholder={`Filter ${glossary.terms.length} terms`} aria-label="Filter the glossary">
         <span role="status" data-glossary-count></span>
       </div>
       <div class="glossary-cats" role="radiogroup" aria-label="Filter by topic">
@@ -46,32 +55,37 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
     </div>
 
     <div class="glossary-list">
-      {terms.map((t) => {
-        const sees = seeOf(t);
-        const searchText = [t.term, ...(t.also ?? []), catLabel.get(t.cat) ?? '', t.def].join(' ').toLowerCase();
-        return (
-          <section class="sub" id={t.id} data-cat={t.cat} data-search={searchText}>
-            <div>
-              <h2><a href={`#${t.id}`}>{t.term}</a></h2>
-              <p class="glossary-meta">
-                <span>{catLabel.get(t.cat)}</span>
-                {t.also?.length ? <> · <i>{t.also.join(', ')}</i></> : null}
-              </p>
-            </div>
-            <div class="prose">
-              <p>{t.def}</p>
-              {sees.length > 0 && (
-                <p class="glossary-see">
-                  In the book:{' '}
-                  {sees.map((s, i) => (
-                    <>{i > 0 && ', '}<a href={s.route} {...to(s)}>{s.title}</a></>
-                  ))}
-                </p>
-              )}
-            </div>
-          </section>
-        );
-      })}
+      {groups.map((g) => (
+        <div class="glossary-group">
+          <h2>{g.title}</h2>
+          {g.terms.map((t) => {
+            const sees = seeOf(t);
+            const searchText = [t.term, ...(t.also ?? []), catLabel.get(t.cat) ?? '', t.def].join(' ').toLowerCase();
+            return (
+              <section class="sub" id={t.id} data-cat={t.cat} data-search={searchText}>
+                <div>
+                  <h2><a href={`#${t.id}`}>{t.term}</a></h2>
+                  <p class="glossary-meta">
+                    <span>{catLabel.get(t.cat)}</span>
+                    {t.also?.length ? <> · <i>{t.also.join(', ')}</i></> : null}
+                  </p>
+                </div>
+                <div class="prose">
+                  <p>{t.def}</p>
+                  {sees.length > 0 && (
+                    <p class="glossary-see">
+                      In the book:{' '}
+                      {sees.map((s, i) => (
+                        <>{i > 0 && ', '}<a href={s.route} {...to(s)}>{s.title}</a></>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ))}
     </div>
 
     <p class="lede glossary-empty" hidden>Nothing matches that.</p>

@@ -6,6 +6,13 @@
     { "id": "body", "label": "Body & neuro" },
     { "id": "contemplative", "label": "Contemplative" }
   ],
+  "first": [
+    "cf", "reify", "phenomenology", "nebulous", "nonmonotonic",
+    "contingent", "ontology", "provisional", "refactor", "metaphysics",
+    "epistemic", "liminal", "high-dimensional", "counterfactual", "interleave",
+    "cosmology", "heuristic", "nondual", "asymptote", "autonomic",
+    "modulo", "salience", "equanimity", "fractal", "bootstrap"
+  ],
   "markSections": [
     {
       "id": "definitions",

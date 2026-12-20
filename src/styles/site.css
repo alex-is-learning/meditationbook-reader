@@ -196,6 +196,7 @@ input[type=search], input[type=text], textarea { background: var(--lift); border
 .glossary-see { font-size: .92em; color: var(--mute); margin-top: -.35em; }
 .glossary .sub[id] { scroll-margin-top: 136px; }
 .glossary .sub:target { background: color-mix(in srgb, var(--draft) 12%, transparent); }
+.glossary-group > h2 { font-size: 1.25rem; font-style: italic; margin: 26px 0 4px; } .glossary-group:not(:has(.sub:not([hidden]))) { display: none; }
 .end { max-width: 720px; margin: 24px auto 0; padding: 0 28px 48px; display: grid; gap: 18px; }
 .mark[aria-pressed=true] { border-color: var(--ink) !important; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; }
