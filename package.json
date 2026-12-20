@@ -9,7 +9,8 @@
     "fetch": "node scripts/fetch-upstream.mjs",
     "compile": "node scripts/compile-book.mjs",
     "dev": "npm run fetch && npm run compile && astro dev",
-    "build": "npm run fetch && npm run compile && astro build && pagefind --site dist",
+    "build": "npm run fetch && npm run compile && npm run pdf && astro build && pagefind --site dist",
+    "pdf": "node scripts/make-pdfs.mjs",
     "check:text": "node scripts/checks/text.mjs",
     "check:links": "node scripts/checks/links.mjs",
     "check:notice": "node scripts/checks/notice.mjs",
@@ -17,7 +18,8 @@
     "check:pages": "node scripts/checks/pages.mjs",
     "check:altered": "node scripts/checks/altered.mjs",
     "check:sync": "node scripts/checks/sync.mjs",
-    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered"
+    "check:pdf": "node scripts/checks/pdf.mjs",
+    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:pdf"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
@@ -28,6 +30,7 @@
     "pagefind": "^1.6.0"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
     "parse5": "^8.1.1",
     "puppeteer-core": "^26.3.0"
   }

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import * as cheerio from 'cheerio';
+import { TAGS, keepAngleWords } from './lib/tags.mjs';
 
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const OUT = process.env.OUT_DIR ?? 'src/generated';
@@ -17,18 +18,12 @@ const git = (...a) => execFileSync('git', ['-C', UP, ...a], { encoding: 'utf8' }
 
 // ---------- Markdown to clean HTML ----------
 
-const TAGS = new Set('a span br center em strong b i u s sub sup small p div blockquote ul ol li hr code pre table thead tbody tr th td h1 h2 h3 h4 h5 h6'.split(' '));
-
 // The commonmark preset stops at 20 levels and drops deeper text without a warning. The bibliographies nest deeper.
 const md = new MarkdownIt('commonmark', { html: true, linkify: true, maxNesting: 10000 }).enable(['linkify', 'table']);
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
 md.linkify.add('www.', { validate: (text, pos) => text.slice(pos).match(/^[\w-]+(?:\.[\w-]+)+(?:\/[^\s<>()]*)?/)?.[0].length ?? 0, normalize: (m) => { m.url = `http://${m.url}`; } });
 md.validateLink = () => true;
 md.normalizeLinkText = (t) => t;
-
-// Mark writes phrases such as <this other person>. A browser reads them as unknown tags and hides the words.
-const keepAngleWords = (s) =>
-  s.replace(/(\\*)<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, slashes, _s, tag) => (slashes.length % 2 || TAGS.has(tag.toLowerCase()) ? m : m.replace('<', '&lt;')));
 
 const BOILERPLATE = [
   /^\s*\[<a href="#[^"]*">Go up to this (?:section's|appendix') line in the (?:Full|Appendix) Table of Contents<\/a>\]\[<a href="#qq">Go to the Partial Guided Tour \(in the Quick Start Guide\)<\/a>\]\s*$/,
