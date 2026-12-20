@@ -770,12 +770,19 @@ const glStats = await gl.evaluate(() => ({
 }));
 ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 6 && glStats.fitsWide, JSON.stringify(glStats));
 const glOrder = await gl.evaluate(() => {
-  const [first, rest] = [...document.querySelectorAll('.glossary-group')].map((g) => [...g.querySelectorAll('.sub h2')].map((h) => h.textContent.trim()));
-  const sorted = [...rest].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  const [first, rest] = [...document.querySelectorAll('.glossary-group')].map((g) => [...g.querySelectorAll('.sub')].map((x) => ({ term: x.querySelector('h2').textContent.trim(), sections: Number(x.dataset.sections), uses: Number(x.dataset.uses), shown: x.querySelector('.glossary-uses')?.textContent ?? '' })));
+  const names = rest.map((x) => x.term);
   const ids = [...document.querySelectorAll('.glossary-list .sub')].map((x) => x.id);
-  return { first: first.length, lead: first[0], inFirst: ['modulo', 'nonmonotonic / nonmonotonicity'].every((t) => first.includes(t)), restSorted: rest.join('|') === sorted.join('|'), unique: new Set(ids).size === ids.length };
+  return {
+    first: first.length,
+    falls: first.every((x, i) => i === 0 || x.sections <= first[i - 1].sections),
+    counts: first.every((x) => x.sections > 0 && x.uses >= x.sections && x.shown.includes(`${x.sections} section`) && x.shown.includes(`${x.uses} use`)),
+    cut: Math.max(...rest.map((x) => x.sections)) <= first.at(-1).sections,
+    restSorted: names.join('|') === [...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })).join('|'),
+    unique: new Set(ids).size === ids.length,
+  };
 });
-ok('the glossary shows the most common terms first, then the rest from A to Z, each term once', glOrder.first === 25 && glOrder.lead === 'cf.' && glOrder.inFirst && glOrder.restSorted && glOrder.unique, JSON.stringify(glOrder));
+ok('the glossary shows the 25 terms in the most sections first, each with its counts, then the rest from A to Z, each term once', glOrder.first === 25 && glOrder.falls && glOrder.counts && glOrder.cut && glOrder.restSorted && glOrder.unique, JSON.stringify(glOrder));
 await gl.click('[data-glossary-cat="math"]');
 const mathCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
 ok('the glossary topic filter narrows to that topic', mathCount > 10 && mathCount < glStats.total, `${mathCount} of ${glStats.total}`);
@@ -784,8 +791,8 @@ await gl.type('[data-glossary-filter]', 'nonmonotonic');
 await new Promise((r) => setTimeout(r, 90));
 const searchCount = await gl.$$eval('.glossary-list .sub', (xs) => xs.filter((x) => !x.hidden).length);
 ok('the glossary search box filters terms as you type', searchCount >= 1 && searchCount <= 5, `${searchCount} left`);
-const glHeads = await gl.$$eval('.glossary-group', (gs) => gs.map((g) => getComputedStyle(g).display !== 'none'));
-ok('a glossary group with no match hides its heading', glHeads.join() === 'true,false', glHeads.join());
+const glHeads = await gl.$$eval('.glossary-group', (gs) => gs.map((g) => ({ shown: getComputedStyle(g).display !== 'none', match: [...g.querySelectorAll('.sub')].some((x) => !x.hidden) })));
+ok('a glossary group with no match hides its heading', glHeads.every((g) => g.shown === g.match) && glHeads.some((g) => !g.shown), JSON.stringify(glHeads));
 const glNar = await open('/glossary/', { w: 390, h: 844, touch: true });
 ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 // ---------- glossary (end) ----------

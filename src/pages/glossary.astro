@@ -1,22 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
 import glossary from '../config/glossary.json';
-import { bySection, to } from '../lib/book.js';
+import { bySection, inOrder, to } from '../lib/book.js';
 
 const catLabel = new Map(glossary.categories.map((c) => [c.id, c.label]));
 const markLinks = glossary.markSections
   .map((m) => ({ s: bySection.get(m.id), note: m.note }))
   .filter((x) => x.s);
-const termOf = new Map(glossary.terms.map((t) => [t.id, t]));
+const TOP = 25;
+const texts = inOrder.map((s) => (s.html ?? '').replace(/<[^>]+>/g, ' '));
+const literal = (f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const byName = (a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' });
+const terms = glossary.terms.map((t) => {
+  // Longest form first: "over-reify" counts once, and not a second time as "reify".
+  const forms = [...t.term.split(' / '), ...(t.also ?? [])].sort((a, b) => b.length - a.length).map(literal);
+  const word = new RegExp(`(?<![A-Za-z])(?:${forms.join('|')})(?![A-Za-z])`, 'gi');
+  const hits = texts.map((x) => x.match(word)?.length ?? 0).filter(Boolean);
+  return { ...t, sections: hits.length, uses: hits.reduce((a, b) => a + b, 0) };
+});
+const top = [...terms].sort((a, b) => b.sections - a.sections || b.uses - a.uses).slice(0, TOP);
 const groups = [
-  { title: 'Worth knowing first', terms: glossary.first.map((id) => termOf.get(id)) },
-  {
-    title: 'Everything else, A to Z',
-    terms: glossary.terms
-      .filter((t) => !glossary.first.includes(t.id))
-      .sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' })),
-  },
+  { title: 'Used in the most sections', terms: top },
+  { title: 'The rest, A to Z', terms: terms.filter((t) => !top.includes(t)).sort(byName) },
 ];
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean);
 ---
 <Base title="Glossary" crumbs={[{ href: '/glossary/', title: 'Glossary' }]}>
@@ -62,9 +69,10 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
             const sees = seeOf(t);
             const searchText = [t.term, ...(t.also ?? []), catLabel.get(t.cat) ?? '', t.def].join(' ').toLowerCase();
             return (
-              <section class="sub" id={t.id} data-cat={t.cat} data-search={searchText}>
+              <section class="sub" id={t.id} data-cat={t.cat} data-search={searchText} data-sections={t.sections} data-uses={t.uses}>
                 <div>
                   <h2><a href={`#${t.id}`}>{t.term}</a></h2>
+                  {t.sections > 0 && <p class="glossary-uses">{plural(t.sections, 'section')} · {plural(t.uses, 'use')}</p>}
                   <p class="glossary-meta">
                     <span>{catLabel.get(t.cat)}</span>
                     {t.also?.length ? <> · <i>{t.also.join(', ')}</i></> : null}
