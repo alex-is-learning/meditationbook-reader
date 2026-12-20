@@ -572,9 +572,12 @@ function showSync(state = '') {
   // With a code and no failed sync, the tick in the count says it, and CSS takes this button away (data-saved).
   const saved = !!code && (lastSyncState === 'ok' || !lastSyncState);
   document.documentElement.toggleAttribute('data-saved', saved);
+  // The site's own label, not a title: see [data-tip] in site.css.
+  if (saved) $('[data-count]').setAttribute('data-tip', 'Progress saved'); else $('[data-count]').removeAttribute('data-tip');
   $('[data-sync-open]').textContent = !code ? 'Save your progress' : saved ? 'Progress saved' : 'Not saved yet';
   return state;
 }
+showSync();
 
 let timer = null, lastSync = 0;
 function soon() { if (!link().code) return; clearTimeout(timer); timer = setTimeout(syncNow, 800); }

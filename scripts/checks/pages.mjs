@@ -347,9 +347,9 @@ const tickBefore = await one.evaluate(() => getComputedStyle(document.querySelec
 await one.click('[data-open=progress]');
 await one.click('[data-sync-make]');
 const made = await inStep(one);
-const saveState = (p) => p.evaluate(() => { const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { button: shown('.tools [data-sync-open]'), tick: shown('[data-tick]'), count: document.querySelector('.tools [data-open=progress]').textContent, label: document.querySelector('[data-sync-open]').textContent }; });
+const saveState = (p) => p.evaluate(() => { const shown = (s) => getComputedStyle(document.querySelector(s)).display !== 'none'; return { button: shown('.tools [data-sync-open]'), tick: shown('[data-tick]'), count: document.querySelector('.tools [data-open=progress]').textContent, label: document.querySelector('[data-sync-open]').textContent, tip: document.querySelector('[data-count]').getAttribute('data-tip'), title: !!document.querySelector('.tools [title]') }; });
 const afterMake = await saveState(one);
-ok('the header says "Save your progress" and has no tick. After the reader makes a code, the button is gone and the count has the tick', labelBefore === 'Save your progress' && tickBefore === 'none' && made && !afterMake.button && afterMake.tick && /^\d+ of \d+ read✓$/.test(afterMake.count), `${labelBefore} ${tickBefore} / ${JSON.stringify(afterMake)}`);
+ok('the header says "Save your progress" and has no tick. After the reader makes a code, the button is gone and the count has the tick', labelBefore === 'Save your progress' && tickBefore === 'none' && made && !afterMake.button && afterMake.tick && /^\d+ of \d+ read✓$/.test(afterMake.count) && afterMake.tip === 'Progress saved' && !afterMake.title, `${labelBefore} ${tickBefore} / ${JSON.stringify(afterMake)}`);
 const syncCode = await one.$eval('[data-sync-shown]', (e) => e.textContent);
 ok('a reader makes a sync code of 16 characters', made && /^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(syncCode));
 const [[syncFile, syncRecord]] = [...kept.map];
@@ -406,7 +406,7 @@ await (await front(two)).reload({ waitUntil: 'load' });
 await two.waitForFunction(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code, { timeout: 5000 }).catch(() => {});
 ok('the other browser then stops sync and keeps its ticks', kept.map.size === 0 && await pressed(two, 'p4') && await two.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
 const afterStop = [await saveState(one), await saveState(two)];
-ok('the header then says "Save your progress" again in both browsers, and the tick is gone', afterStop.every((s) => s.label === 'Save your progress' && s.button && !s.tick), JSON.stringify(afterStop));
+ok('the header then says "Save your progress" again in both browsers, and the tick is gone', afterStop.every((s) => s.label === 'Save your progress' && s.button && !s.tick && s.tip === null), JSON.stringify(afterStop));
 // A browser with a code shows the tick before the first sync answers. A sync that fails must not show it: the button comes back and says so.
 // Not open(): this test stops a request on purpose, and that must not count as a script error of the site.
 const failedSync = await (await browser.createBrowserContext()).newPage();
@@ -421,7 +421,7 @@ const whileWaiting = await saveState(failedSync);
 await heldSync?.abort();
 await failedSync.waitForFunction(() => document.querySelector('[data-sync-open]').textContent === 'Not saved yet', { timeout: 8000 }).catch(() => {});
 const afterFail = await saveState(failedSync);
-ok('a browser with a code shows the tick while the first sync is on its way, and after a sync that fails it shows "Not saved yet" and no tick', !!heldSync && whileWaiting.tick && !whileWaiting.button && afterFail.label === 'Not saved yet' && afterFail.button && !afterFail.tick, `${JSON.stringify(whileWaiting)} ${JSON.stringify(afterFail)}`);
+ok('a browser with a code shows the tick while the first sync is on its way, and after a sync that fails it shows "Not saved yet" and no tick', !!heldSync && whileWaiting.tick && !whileWaiting.button && afterFail.label === 'Not saved yet' && afterFail.button && !afterFail.tick && afterFail.tip === null, `${JSON.stringify(whileWaiting)} ${JSON.stringify(afterFail)}`);
 ok('the script in the head of each page sets the tick before the first paint', /mfcstcm_sync_v1'\)\)\.code\) document\.documentElement\.setAttribute\('data-saved'/.test(readFileSync(join(DIST, 'index.html'), 'utf8').split('</head>')[0]));
 const narrow = await open('/', { w: 320, h: 640, touch: true, context: await browser.createBrowserContext() });
 const fits = await narrow.evaluate(() => { const b = document.querySelector('[data-sync-open]').getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, shown: b.width > 0 && b.left >= 0 && b.right <= innerWidth }; });
@@ -1005,6 +1005,19 @@ for (const w of [1409, 1180, 1100, 1061]) {
     await g.evaluate(() => localStorage.setItem('mfcstcm_look_v1', JSON.stringify({ theme: 'light', size: 'm', font: 'serif', width: 'medium' })));
     await g.reload({ waitUntil: 'load' });
     ok('a look choice stored before this switch existed means On', (await line(g, first)).style === 'dotted' && await g.evaluate(() => document.documentElement.dataset.theme === 'light' && !document.documentElement.dataset.gloss));
+    // A browser shows a title attribute after 1 to 2 seconds, so the die has its own label.
+    const tp = await front(await open(route, { context: hx }));
+    const tipNow = () => tp.$eval('.tools [data-random]', (a) => { const s = getComputedStyle(a, '::after'); return { title: a.hasAttribute('title'), text: s.content, shown: s.visibility === 'visible' && s.opacity === '1' }; });
+    await away(tp);
+    const tipBefore = await tipNow();
+    const dieAt = await tp.$eval('.tools [data-random]', (a) => { const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await tp.mouse.move(dieAt.x, dieAt.y);
+    await wait(500);
+    const tipOn = await tipNow();
+    await away(tp);
+    const tipAfter = await tipNow();
+    ok('the die shows its label half a second after the mouse arrives, has no title attribute, and hides the label when the mouse leaves', !tipBefore.title && !tipBefore.shown && tipOn.shown && tipOn.text.includes('Random section (r)') && !tipAfter.shown, JSON.stringify([tipBefore, tipOn, tipAfter]));
+    await tp.close();
     await g.close();
     await mouse.close();
 

@@ -63,8 +63,8 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <div class="tools">
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
-      {!home && <a data-random href="/random/" aria-label="Random section" title="Random section (r)"><Die /></a>}
-      <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read<span data-tick role="img" aria-label="Progress saved" title="Progress saved">✓</span></button>
+      {!home && <a data-random href="/random/" aria-label="Random section" data-tip="Random section (r)"><Die /></a>}
+      <button type="button" data-open="progress" data-count><span data-read-total>0</span> of {book.stats.sectionCount} read<span data-tick role="img" aria-label="Progress saved">✓</span></button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       <a data-stars href="/starred/">★ <span data-star-total></span></a>
       <a data-hls href="/highlights/" aria-label="Highlights"><i class="hl-sq"></i> <span data-hl-total></span></a>
