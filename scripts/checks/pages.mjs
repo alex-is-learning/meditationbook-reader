@@ -906,8 +906,13 @@ await sc.waitForSelector('#search[open]');
 const closeAt = await sc.$eval('#search .close', (b) => { const r = b.getBoundingClientRect(), i = document.querySelector('#search input'), f = i.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), apart: r.left >= f.right, inBox: r.right <= document.querySelector('#search').getBoundingClientRect().right, focus: document.activeElement === i, name: b.getAttribute('aria-label') }; });
 await sc.click('#search .close');
 const scClosed = await sc.$eval('#search', (d) => !d.open);
+await sc.click('[data-open=search]');
+await sc.waitForSelector('#search[open]');
+await sc.focus('#search .close');
+await sc.keyboard.press('Space');
+const scKey = await sc.evaluate(() => ({ closed: !document.querySelector('#search').open, typed: document.querySelector('#search input').value }));
 const scWide = await home.$eval('#search form', (f) => getComputedStyle(f).display);
-ok('at 390 px the search box has a close button beside the field, the field keeps the focus, and the button closes the box; at 1409 px the box has no such button', closeAt.w >= 40 && closeAt.h >= 40 && closeAt.apart && closeAt.inBox && closeAt.focus && closeAt.name === 'Close' && scClosed && scWide === 'none', JSON.stringify([closeAt, scClosed, scWide]));
+ok('at 390 px the search box has a close button beside the field, the field keeps the focus, and a tap or the Space key on the button closes the box; at 1409 px the box has no such button', closeAt.w >= 40 && closeAt.h >= 40 && closeAt.apart && closeAt.inBox && closeAt.focus && closeAt.name === 'Close' && scClosed && scKey.closed && scKey.typed === '' && scWide === 'none', JSON.stringify([closeAt, scClosed, scKey, scWide]));
 await sc.close();
 const dotFaults = [];
 let dots = 0;
@@ -1063,7 +1068,7 @@ ok(`a dot stands between the Original link and the PDF link in the first line ($
         await lp.mouse.move(at.x, at.y);
         await wait(500);
         const t = await lp.$eval(sel, (a) => { const s = getComputedStyle(a, '::after'), r = a.getBoundingClientRect(); const wide = parseFloat(s.width) + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + 2, left = r.left + parseFloat(s.left); return { title: a.hasAttribute('title'), tip: a.getAttribute('data-tip') ?? '', own: a.textContent.trim(), text: s.content, shown: s.visibility === 'visible' && s.opacity === '1', left: Math.round(left), right: Math.round(left + wide), top: Math.round(r.bottom + parseFloat(s.top) - r.height), bar: Math.round(document.querySelector('.bar').getBoundingClientRect().bottom), page: document.documentElement.scrollWidth, win: innerWidth }; });
-        if (t.title || !t.shown || !t.tip || t.tip === t.own || !t.text.includes(want || t.tip) || t.left < 0 || t.right > t.win || t.page > t.win) faults.push(`${sel}: ${JSON.stringify(t)}`);
+        if (t.title || !t.shown || !t.tip || t.tip === t.own || !t.text.includes(want || t.tip) || !(t.left >= 0) || !(t.right <= t.win) || t.page > t.win) faults.push(`${sel}: ${JSON.stringify(t)}`);
       }
       await away(lp);
       ok(`at ${w} px the path words, the Starred link, the Highlights link and Aa each show a label after half a second, inside the window, with no title attribute and no sideways scroll`, !faults.length, faults.slice(0, 2).join(' | '));
