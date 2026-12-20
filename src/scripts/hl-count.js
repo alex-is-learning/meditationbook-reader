@@ -1,0 +1,25 @@
+// Tells the site once that a highlight exists, so that "most highlighted" can count it. The request holds a section id and paragraph keys, never words or a reader.
+import { textOf, locate } from './hl-text.js';
+import { keysOf } from './hl-blocks.js';
+import { hlOf, hlSet } from './hl-store.js';
+
+const section = document.querySelector('[data-mark]')?.dataset.mark;
+const WAIT = 10 * 60 * 1000;
+
+async function count() {
+  const old = hlOf(section).filter((e) => !e.k && Date.now() - Date.parse(e.at) > WAIT).slice(0, 3);
+  if (!old.length) return;
+  const index = textOf(document.querySelector('article.page'));
+  for (const e of old) {
+    const at = locate(index.text, e);
+    if (!at) continue;
+    const k = keysOf(index, at.start, at.end);
+    if (!k.length) continue;
+    try {
+      const r = await fetch('/api/popular/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: section, k }) });
+      if ((await r.json())?.ok === true) hlSet(e.id, { k: 1 });
+    } catch { return; }
+  }
+}
+
+if (document.querySelector('article.page') && section) setTimeout(() => count().catch(() => {}), 1500);
