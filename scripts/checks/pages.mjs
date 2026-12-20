@@ -781,6 +781,145 @@ const glNar = await open('/glossary/', { w: 390, h: 844, touch: true });
 ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 // ---------- glossary (end) ----------
 
+// glossary hover (begin)
+{
+  const errorsBefore = errors.length;
+  const cards = JSON.parse(readFileSync(join(DIST, 'glossary-cards.json'), 'utf8'));
+  let route = null, id = null;
+  for (const f of readdirSync(DIST, { recursive: true }).filter((f) => /^v[\\/][^\\/]+[\\/][^\\/]+[\\/]index\.html$/.test(f))) {
+    const h = readFileSync(join(DIST, f), 'utf8');
+    if (!h.includes('data-preview=')) continue;
+    const n = {};
+    for (const m of h.matchAll(/class="gl( gl-first)?" data-gl="([^"]+)"/g)) { n[m[2]] = (n[m[2]] ?? 0) + 1; if (m[1]) n[`first:${m[2]}`] = 1; }
+    const found = Object.keys(cards).find((k) => n[k] >= 2 && n[`first:${k}`]);
+    if (found) { route = '/' + f.slice(0, -10); id = found; break; }
+  }
+  ok('found a section page with a glossary word that has two marks, and a link with a preview', !!route, route ?? 'none');
+  const first = `.gl-first[data-gl="${id}"]`, later = `.gl[data-gl="${id}"]:not(.gl-first)`;
+  const point = async (p, sel, nth = 0) => {
+    const pt = await p.evaluate((sel, nth) => {
+      const el = document.querySelectorAll(sel)[nth];
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getClientRects()[0];
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel, nth);
+    await wait(150);
+    return pt;
+  };
+  const hoverOn = async (p, sel, nth = 0) => { const pt = await point(p, sel, nth); await p.mouse.move(pt.x, pt.y); return pt; };
+  const away = async (p) => { await p.mouse.move(2, 2); await wait(500); };
+  const line = (p, sel) => p.$eval(sel, (e) => { const s = getComputedStyle(e); return { line: s.textDecorationLine, style: s.textDecorationStyle, cursor: s.cursor }; });
+  const cardNow = (p) => p.evaluate(() => {
+    const c = document.querySelector('#card');
+    return { hidden: c.hidden, b: c.querySelector('b')?.textContent, p: c.querySelector('p')?.textContent, small: [...c.querySelectorAll('small')].map((s) => s.textContent), hrefs: [...c.querySelectorAll('a')].map((a) => a.getAttribute('href')), texts: [...c.querySelectorAll('a')].map((a) => a.textContent), gl: !!c.querySelector('.gl-links') };
+  });
+  const cardUp = (p) => p.waitForSelector('#card:not([hidden])', { timeout: 2000 }).then(() => true, () => false);
+  const noCard = async (p) => { await wait(600); return p.$eval('#card', (c) => c.hidden); };
+
+  if (route) {
+    const hx = await fresh();
+    const g = await open(route, { context: hx });
+    await front(g);
+    const have = await g.evaluate((first, later) => ({ first: document.querySelectorAll(first).length, later: document.querySelectorAll(later).length, inLink: document.querySelectorAll('a .gl, .gl a, h1 .gl, h2 .gl, h3 .gl, h4 .gl, code .gl, pre .gl').length, tabindex: document.querySelectorAll('.gl[tabindex]').length }), first, later);
+    ok('the page has one first mark and a later mark of the word, no mark inside a link, heading or code, and none can take focus', have.first === 1 && have.later >= 1 && have.inLink === 0 && have.tabindex === 0, JSON.stringify(have));
+    const bad = [];
+    for (const f of readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html'))) {
+      const h = readFileSync(join(DIST, f), 'utf8');
+      if (h.includes('class="gl') && /<(a|h[1-6]|code|pre)\b[^>]*>(?:(?!<\/\1>)[\s\S])*?class="gl[ "]/.test(h)) bad.push(f);
+    }
+    ok('in the built pages no glossary mark is inside a link, a heading, code or pre', !bad.length, bad.slice(0, 3).join(', '));
+
+    const before = { first: await line(g, first), later: await line(g, later) };
+    ok('the first mark has a dotted underline, and a later mark of the word has none', before.first.line.includes('underline') && before.first.style === 'dotted' && before.later.line === 'none', JSON.stringify(before));
+    const linkUnder = await g.$eval('.prose a[data-preview]', (a) => getComputedStyle(a).textDecorationStyle);
+    ok('a link keeps its solid underline, so the dotted mark is clearly weaker', linkUnder === 'solid', linkUnder);
+
+    await hoverOn(g, first);
+    ok('a mouse on the first mark shows the card', await cardUp(g));
+    const c1 = await cardNow(g);
+    ok('the card holds the headword, the definition of that word, "Unofficial definition", and a link "Glossary" to /glossary/#id', c1.b === cards[id].term && c1.p === cards[id].def && c1.small.includes('Unofficial definition') && c1.hrefs.some((h, i) => h.endsWith(`/glossary/#${id}`) && c1.texts[i] === 'Glossary'), JSON.stringify(c1).slice(0, 300));
+    const sees = cards[id].see ?? [];
+    ok('the card has one link for each "see" entry of the word', sees.every((s) => c1.hrefs.includes(s.href)), `${sees.length} entries`);
+    const hov = await line(g, first);
+    ok('a hovered mark has a dotted line and the help cursor', hov.style === 'dotted' && hov.cursor === 'help', JSON.stringify(hov));
+    const link = await g.evaluate(() => { const r = document.querySelector('#card a').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await g.mouse.move(link.x, link.y, { steps: 6 });
+    await wait(400);
+    ok('the card stays open while the mouse is on it, so its links can be clicked', !(await cardNow(g)).hidden);
+    await away(g);
+    ok('the card closes when the mouse leaves', await g.$eval('#card', (c) => c.hidden));
+
+    await hoverOn(g, later);
+    ok('a mouse on a later mark shows the card too, and the mark has the dotted line', (await cardUp(g)) && (await line(g, later)).style === 'dotted' && (await cardNow(g)).b === cards[id].term);
+    await away(g);
+    ok('a later mark has no line again once the mouse leaves', (await line(g, later)).line === 'none');
+
+    const pt = await point(g, first);
+    await g.mouse.move(2, 2);
+    await g.mouse.down();
+    await g.mouse.move(pt.x, pt.y, { steps: 4 });
+    ok('no card while a mouse button is down', await noCard(g));
+    await g.mouse.up();
+    await away(g);
+    const pt2 = await point(g, later);
+    await g.evaluate(() => getSelection().selectAllChildren(document.querySelector('.prose p')));
+    await g.mouse.move(2, 2);
+    await g.mouse.move(pt2.x, pt2.y, { steps: 4 });
+    ok('no card while the page has a text selection', await noCard(g));
+    await g.evaluate(() => getSelection().removeAllRanges());
+    await away(g);
+
+    await hoverOn(g, '.prose a[data-preview]');
+    ok('a link with a preview shows its own card, with no glossary line or link', await cardUp(g) && await g.evaluate(() => { const c = document.querySelector('#card'); return !c.querySelector('.gl-links') && ![...c.querySelectorAll('small')].some((s) => s.textContent === 'Unofficial definition') && c.querySelector('b').textContent.length > 2; }));
+    await away(g);
+
+    await g.click('[data-open="look"]');
+    ok('the Aa box has a row "Glossary hints" with On and Off, and On is set', await g.evaluate(() => { const r = document.querySelector('.look-row[data-look=gloss]'); return getComputedStyle(r).display !== 'none' && r.querySelector('span').textContent === 'Glossary hints' && [...r.querySelectorAll('[role=radio]')].map((b) => b.textContent).join() === 'On,Off' && r.querySelector('[aria-checked=true]').textContent === 'On'; }));
+    await g.click('.look-row[data-look=gloss] [data-v=off]');
+    await g.keyboard.press('Escape');
+    const off = { attr: await g.evaluate(() => document.documentElement.dataset.gloss), first: await line(g, first), stored: await g.evaluate(() => JSON.parse(localStorage.mfcstcm_look_v1)) };
+    ok('Off sets data-gloss="off", removes the line, and is stored with the other look choices', off.attr === 'off' && off.first.line === 'none' && off.stored.gloss === 'off' && off.stored.theme === 'auto', JSON.stringify(off));
+    await hoverOn(g, first);
+    ok('with the switch off a mouse on a mark shows no card and no help cursor', (await noCard(g)) && (await line(g, first)).cursor !== 'help');
+    await away(g);
+    await g.reload({ waitUntil: 'load' });
+    ok('after a reload the switch is still off', await g.evaluate(() => document.documentElement.dataset.gloss === 'off') && (await line(g, first)).line === 'none');
+    await g.click('[data-open="look"]');
+    ok('the box shows Off as set', await g.$eval('.look-row[data-look=gloss] [aria-checked=true]', (b) => b.textContent === 'Off'));
+    await g.click('.look-row[data-look=gloss] [data-v=on]');
+    await g.keyboard.press('Escape');
+    await hoverOn(g, first);
+    ok('On brings the line and the card back', (await cardUp(g)) && (await line(g, first)).style === 'dotted' && await g.evaluate(() => !document.documentElement.hasAttribute('data-gloss')));
+    await away(g);
+    await g.evaluate(() => localStorage.setItem('mfcstcm_look_v1', JSON.stringify({ theme: 'light', size: 'm', font: 'serif', width: 'medium' })));
+    await g.reload({ waitUntil: 'load' });
+    ok('a look choice stored before this switch existed means On', (await line(g, first)).style === 'dotted' && await g.evaluate(() => document.documentElement.dataset.theme === 'light' && !document.documentElement.dataset.gloss));
+    await g.close();
+
+    const t = await open(route, { touch: true, context: await fresh() });
+    const tv = await t.evaluate((first) => ({ line: getComputedStyle(document.querySelector(first)).textDecorationLine, row: getComputedStyle(document.querySelector('.look-row[data-look=gloss]')).display }), first);
+    ok('with touch and no hover there is no line and the "Glossary hints" row is hidden', tv.line === 'none' && tv.row === 'none', JSON.stringify(tv));
+    await t.close();
+  }
+
+  const gp = await open('/glossary/');
+  const ids = await gp.$$eval('.glossary-list .sub', (xs) => xs.map((x) => ({ id: x.id, cat: x.dataset.cat })));
+  const far = ids.at(-1);
+  await gp.goto(`${base}/glossary/#${far.id}`, { waitUntil: 'load' });
+  await wait(300);
+  const arrived = await gp.evaluate((id) => { const el = document.getElementById(id); const r = el.getBoundingClientRect(); return { hidden: el.hidden, inView: r.top >= 0 && r.bottom <= innerHeight, target: el.matches(':target'), bg: getComputedStyle(el).backgroundColor }; }, far.id);
+  ok('an arrival at /glossary/#id shows that term in the window, with the :target style', !arrived.hidden && arrived.inView && arrived.target && arrived.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(arrived));
+  const other = ids.find((x) => x.cat !== ids[0].cat);
+  await gp.goto(`${base}/glossary/`, { waitUntil: 'load' });
+  await gp.click(`[data-glossary-cat="${ids[0].cat}"]`);
+  await gp.evaluate((id) => { location.hash = `#${id}`; }, other.id);
+  await wait(300);
+  ok('a hash that names a term the topic filter hides clears the filter and shows the term', await gp.evaluate((id) => { const el = document.getElementById(id); const r = el.getBoundingClientRect(); return !el.hidden && r.top >= 0 && r.bottom <= innerHeight; }, other.id));
+  await gp.close();
+  ok('no script error came from the glossary hover', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
+}
+// glossary hover (end)
+
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
 const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
