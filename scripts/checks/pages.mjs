@@ -203,6 +203,15 @@ ok('a link to a page has a card: title, line, its own address, and a picture of 
 const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
 const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://www.alexanderlarge.com/,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
+ok('the home page has one foot: no rule above the credit line', await home.$eval('[data-credit]', (c) => getComputedStyle(c.parentElement).borderTopWidth === '0px'));
+const clearOfTitle = async (w) => {
+  const p = await open('/', { w, context: ctx });
+  const free = await p.evaluate(() => { const t = document.querySelector('.tools').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(document.querySelector('.title h1')); return [...r.getClientRects()].every((x) => x.right <= t.left || x.top >= t.bottom || x.bottom <= t.top); });
+  await p.close();
+  return free;
+};
+const shown = (p) => p.$eval('.tools [data-pdfs]', (a) => a.getAttribute('href') === '/pdf/' && getComputedStyle(a).display !== 'none');
+ok('the header has a PDFs link on the home page and on a volume page, and the tools do not cover the title at 1409, 1180, 1100 and 1061 px', await shown(home) && await shown(vol) && (await Promise.all([1409, 1180, 1100, 1061].map(clearOfTitle))).every(Boolean));
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);

@@ -59,7 +59,7 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 /* library */
 .front { max-width: 1340px; margin: 0 auto; padding: 20px 40px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 56px; }
 .title, .map { grid-column: 1 / -1; }
-.title h1 { font-size: 2rem; line-height: 1.15; padding-right: 300px; }
+.title h1 { font-size: 2rem; line-height: 1.15; padding-right: 460px; }
 .title p { margin: 4px 0 0; color: var(--mute); font-size: 1rem; }
 .map { display: flex; gap: 14px; margin: 18px 0 22px; }
 .map > div { flex: 1 1 0; min-width: 0; }
@@ -198,6 +198,7 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
 }
 @media (max-width: 760px) { .look-row[data-look=width] { display: none; } }
 @media (max-width: 900px) { .bar:not(.home) :is([data-sync-open], [data-pdfs]) { display: none; } }
+@media (max-width: 700px) { [data-pdfs] { display: none; } }
 @media (max-width: 700px) {
   body { font-size: 17px; }
   .bar.home .tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
