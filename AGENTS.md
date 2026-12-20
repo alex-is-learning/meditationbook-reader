@@ -12,6 +12,8 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 - The site is public since 19 Dec 2026 (Alex's decision). It keeps `noindex`, so search engines do not list it, until Alex says that they can.
 - The GitHub repo is public since 19 Dec 2026. Put nothing private in it: no payment or owner details, no paths on Alex's computer, no ticket ids, no secrets.
 - Alex's name is at the foot of the home page, and on an About page when the site has one. It is on no other page. His reason: the author did nearly all of the work. `check:pages` tests this.
+- The credit at the foot of the home page is Alex's own wording (20 Dec 2026): “Site built by Alexander Large (but you know, by Claude really). GitHub code here. Suggest features here.” His name links to his own site. Do not rewrite it. Each other page has only “Suggest features here.”
+- The line under the title links “meditationstuff” to Mark's X account, https://x.com/meditationstuff. Mark's own page links to that account.
 - Write the site's own sentences as a relaxed person talks to friends, with contractions. Do not write them in a controlled English or in the voice of an institution: Alex found the first version clunky and the second too formal. Alex reads each new sentence before it goes live.
 
 ## Address

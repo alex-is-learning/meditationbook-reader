@@ -202,7 +202,7 @@ ok('a link to a page has a card: title, line, its own address, and a picture of 
   && picture.readUInt32BE(16) === 1200 && picture.readUInt32BE(20) === 630, `${picture.readUInt32BE(16)} x ${picture.readUInt32BE(20)}, ${Math.round(picture.length / 1024)} KB`);
 const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
 const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
-ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://x.com/alexanderlarge_,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
+ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://www.alexanderlarge.com/,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
@@ -432,10 +432,11 @@ ok('a phone hides the key hints', await touchKeys.$eval('.next kbd', (k) => getC
 
 // ---------- the Suggest link, the owner's name, the counter ----------
 const htmls = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(join(DIST, f), 'utf8')]).filter(([, h]) => !/http-equiv="refresh"/i.test(h));
-const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/>Suggest something</.test(h)).map(([f]) => f);
-ok('every page has the Suggest something link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
-const named = htmls.filter(([, h]) => /Alex Large|alexanderlarge_/.test(h)).map(([f]) => f);
+const lacking = htmls.filter(([, h]) => !h.includes(`href="${SUGGEST}"`) || !/Suggest features <a [^>]*>here</.test(h)).map(([f]) => f);
+ok('every page has the Suggest features link', htmls.length > 300 && !lacking.length, `${htmls.length} pages, lacking: ${lacking.slice(0, 3).join(', ')}`);
+const named = htmls.filter(([, h]) => /Alex(ander)? Large|alexanderlarge/.test(h)).map(([f]) => f);
 ok("the owner's name is on the home page only", named.join() === 'index.html', named.slice(0, 3).join(', '));
+ok("the line under the title links the author's name to his X account", /<a data-author href="https:\/\/x\.com\/meditationstuff">meditationstuff<\/a>/.test(readFileSync(join(DIST, 'index.html'), 'utf8')));
 ok('the built pages hold no counter script', !htmls.some(([, h]) => /data-goatcounter=|gc\.zgo\.at/i.test(h)) && /process\.env\.GOATCOUNTER/.test(readFileSync('src/layouts/Base.astro', 'utf8')));
 
 ok('no script errors', !errors.length, errors.slice(0, 5).join(' | '));
