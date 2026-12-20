@@ -1,0 +1,216 @@
+// Makes ten PDFs from the author's own built page: the front matter and each of the nine volumes.
+// Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf and src/generated/pdfs.json (both git-ignored).
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import * as cheerio from 'cheerio';
+import puppeteer from 'puppeteer-core';
+import { keepAngleWords } from './lib/tags.mjs';
+import { codePointsOf } from './lib/cmap.mjs';
+import { longDate } from '../src/lib/book.js';
+
+const UP = process.env.UPSTREAM_DIR ?? '.upstream';
+const PDF_DIR = 'public/pdf';
+const SLICE_DIR = 'src/generated/pdf-slices';
+const FONT_DIR = 'scripts/pdf-fonts';
+const LIST = 'src/generated/pdfs.json';
+const NAME = 'Meditation from Cold Start to Complete Mastery';
+
+rmSync(LIST, { force: true });
+rmSync(PDF_DIR, { recursive: true, force: true });
+rmSync(SLICE_DIR, { recursive: true, force: true });
+if (process.env.SKIP_PDF === '1') { console.log('SKIP_PDF=1: no PDFs made.'); process.exit(0); }
+
+const t0 = Date.now();
+const fail = (m) => { console.error(`PDF build failed: ${m}`); process.exit(1); };
+const { upstream } = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
+const volumes = JSON.parse(readFileSync('src/config/volumes.json', 'utf8'));
+
+// ---------- Slice his page ----------
+
+const raw = readFileSync(join(UP, 'index.html'), 'utf8');
+const firstHeading = raw.indexOf('<h1');
+if (firstHeading < 0) fail('his page has no h1 heading.');
+// The notes above the first heading hold his own markup (script, button, form), so only the book itself gets the hidden-words rule.
+const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(firstHeading), { markdown: false }));
+const authorCss = $('head style').toArray().map((e) => $(e).html()).join('\n');
+$('body script, body noscript, body #darkmode, body .paypal-button').remove();
+$('body').contents().filter((_, n) => n.type === 'comment').remove();
+const nodes = $('body').contents().toArray();
+
+const topOf = new Map();
+nodes.forEach((n, i) => {
+  if (n.type !== 'tag') return;
+  $(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); });
+});
+
+const emptyBeacon = (n) => (n.type === 'text' ? !n.data.trim() : n.type === 'tag' && n.name === 'p' && !$(n).text().trim() && !$(n).find(':not(span)').length);
+const starts = [0];
+for (const v of volumes) {
+  const prefix = v.anchorId.endsWith('*') ? v.anchorId.slice(0, -1) : null;
+  const hit = [...topOf].find(([id, i]) => i > starts.at(-1) && (prefix === null ? id === v.anchorId : id.startsWith(prefix)));
+  if (!hit) fail(`volume ${v.number}: his page has no element with the id “${v.anchorId}” after the start of the previous volume. Update src/config/volumes.json.`);
+  let at = hit[1];
+  while (at - 1 > starts.at(-1) && emptyBeacon(nodes[at - 1])) at--;
+  starts.push(at);
+}
+starts.push(nodes.length);
+
+// ---------- Fonts ----------
+
+const FACES = [
+  ['Tinos', 400, 'normal', 'Tinos-Regular.ttf'], ['Tinos', 700, 'normal', 'Tinos-Bold.ttf'],
+  ['Tinos', 400, 'italic', 'Tinos-Italic.ttf'], ['Tinos', 700, 'italic', 'Tinos-BoldItalic.ttf'],
+  ['Noto Serif JP', 400, 'normal', 'NotoSerifJP-Regular-subset.ttf'], ['Noto Serif JP', 700, 'normal', 'NotoSerifJP-Bold-subset.ttf'],
+  ['Noto Emoji', '100 900', 'normal', 'NotoEmoji-Regular-subset.ttf'], ['Noto Music', '100 900', 'normal', 'NotoMusic-Regular-subset.ttf'],
+];
+const fontCss = FACES.map(([f, w, s, file]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:${s};src:url(/fonts/${file})}`).join('\n');
+const covered = new Set(readdirSync(FONT_DIR).filter((f) => f.endsWith('.ttf')).flatMap((f) => [...codePointsOf(join(FONT_DIR, f))]));
+const IGNORED = /[\p{White_Space}\p{Cc}\p{Cf}\u00ad\u034f\ufe00-\ufe0f]/u;
+
+const OUR_CSS = `
+${fontCss}
+:root, :root[data-theme] { --bg: #fff; --text: #121212; --opacity: 1; --link: #3a4fd3; --link-visited: #3a4fd3; color-scheme: light; }
+html { font-family: 'Tinos', 'Noto Serif JP', 'Noto Emoji', 'Noto Music', serif; }
+body { margin: 0; max-width: none; background: #fff; color: #121212; opacity: 1; }
+#darkmode, .paypal-button { display: none; }
+h1, h2, h3, h4 { break-after: avoid; }
+.pdf-front { break-after: page; padding-top: 40mm; }
+.pdf-front p { line-height: 1.3; margin: 0 0 .6em; }
+.pdf-front .name { font-size: 2em; font-weight: bold; line-height: 1.15; }
+.pdf-front .part { font-size: 1.3em; margin-bottom: 1.6em; }
+.pdf-front .notice { margin-top: 2em; padding: .8em 1em; border: 1.5pt solid #121212; font-size: .9em; }
+.pdf-front .notice a { font-weight: bold; text-decoration: underline; }
+`;
+
+// ---------- Build the ten files ----------
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const squash = (s) => s.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
+const slug = (t) => {
+  let s = '';
+  for (const w of t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ')) {
+    if ((s + ' ' + w).trim().length > 40) break;
+    s = (s + ' ' + w).trim();
+  }
+  return s.replace(/( (and|of|the|to))+$/, '').replace(/ /g, '-');
+};
+const commit = `${upstream.repoUrl}/commit/${upstream.commitSha}`;
+const parts = starts.slice(0, -1).map((a, k) => {
+  const range = nodes.slice(a, starts[k + 1]);
+  const ids = new Set([...topOf].filter(([, i]) => i >= a && i < starts[k + 1]).map(([id]) => id));
+  let rewritten = 0;
+  for (const n of range) {
+    if (n.type !== 'tag') continue;
+    $(n).find('a[href^="#"]').addBack('a[href^="#"]').each((_, e) => {
+      const frag = e.attribs.href.slice(1);
+      let id = frag;
+      try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
+      if (frag && !ids.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; rewritten++; }
+    });
+  }
+  const v = k === 0 ? null : volumes[k - 1];
+  return { k, v, range, rewritten, html: range.map((n) => $.html(n)).join('') };
+});
+// A volume's own title is the text of its heading (his capitals), unless volumes.json gives one.
+for (const p of parts) {
+  if (!p.v) { p.title = 'Front matter and contents'; p.pdfTitle = `${NAME}, front matter and contents`; p.line = 'Front matter and contents'; p.short = 'front matter'; p.file = 'meditationbook-0-front-matter.pdf'; p.number = 0; continue; }
+  const h = p.range.find((n) => n.type === 'tag' && n.name === 'h1');
+  p.number = p.v.number;
+  p.title = p.v.title ?? squash($(h).text()).replace(/\s*:$/, '');
+  p.pdfTitle = `${NAME}, volume ${p.number}: ${p.title}`;
+  p.line = `Volume ${p.number} of ${volumes.length}`;
+  p.short = `volume ${p.number}`;
+  p.file = `meditationbook-${p.number}-${slug(p.title)}.pdf`;
+}
+
+const doc = (p) => `<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>${esc(p.pdfTitle)}</title>
+<style>${authorCss}</style>
+<style>${OUR_CSS}</style>
+</head>
+<body>
+<div class="pdf-front">
+<p class="name">${NAME}</p>
+<p>by “meditationstuff” and collaborators</p>
+<p class="part">${p.line}</p>
+<p class="notice">This is an unofficial, non-commercial reading copy. The original is <a href="${upstream.canonicalUrl}">meditationbook.page</a>, and it can be newer than this PDF.
+Copied from <a href="${commit}">version ${upstream.commitShortSha}, ${longDate(upstream.commitDate)}</a>.
+All rights in the text belong to “meditationstuff” and collaborators.</p>
+</div>
+${p.html}
+</body>
+</html>
+`;
+
+mkdirSync(SLICE_DIR, { recursive: true });
+mkdirSync(PDF_DIR, { recursive: true });
+for (const p of parts) writeFileSync(join(SLICE_DIR, p.file.replace(/\.pdf$/, '.html')), doc(p));
+
+// ---------- Characters with no glyph ----------
+
+const missing = new Map();
+for (const p of parts) {
+  const text = cheerio.load(p.html).root().text();
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (!covered.has(cp) && !IGNORED.test(ch)) missing.set(cp, (missing.get(cp) ?? 0) + 1);
+  }
+}
+for (const [cp, n] of missing) console.warn(`WARNING: no glyph in the bundled PDF fonts for U+${cp.toString(16).toUpperCase().padStart(4, '0')} “${String.fromCodePoint(cp)}” (${n} times). It shows as an empty box. Add it to a subset in scripts/pdf-fonts/.`);
+
+// ---------- Chrome ----------
+
+async function launch() {
+  const base = { headless: 'shell', args: process.env.CI ? ['--no-sandbox'] : [] };
+  const local = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((f) => f && existsSync(f));
+  if (local && !process.env.VERCEL) return puppeteer.launch({ ...base, executablePath: local });
+  const { default: chromium } = await import('@sparticuz/chromium');
+  return puppeteer.launch({ args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }), executablePath: await chromium.executablePath(), headless: 'shell' });
+}
+
+const types = { '.html': 'text/html; charset=utf-8', '.ttf': 'font/ttf' };
+const server = createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://x');
+  const f = pathname.startsWith('/fonts/') ? join(FONT_DIR, decodeURIComponent(pathname.slice(7))) : join(SLICE_DIR, decodeURIComponent(pathname.slice(1)));
+  if (!/^[\w.-]+\.(html|ttf)$/.test(f.split('/').at(-1)) || !existsSync(f)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[extname(f)] });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+
+const browser = await launch();
+const list = [];
+try {
+  const page = await browser.newPage();
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  for (const p of parts) {
+    const t = Date.now();
+    await page.goto(`http://127.0.0.1:${server.address().port}/${p.file.replace(/\.pdf$/, '.html')}`, { waitUntil: 'load', timeout: 0 });
+    await page.evaluate(() => document.fonts.ready);
+    const out = join(PDF_DIR, p.file);
+    await page.pdf({
+      path: out, format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' }, outline: true, tagged: true, timeout: 0,
+      displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: `<div style="width:100%;padding:0 15mm;font:8px serif;color:#555;display:flex;justify-content:space-between"><span>Meditation from Cold Start · ${p.short}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+    });
+    const bytes = statSync(out).size;
+    const pages = pageCount(readFileSync(out));
+    list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes });
+    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+writeFileSync(LIST, JSON.stringify(list, null, 2) + '\n');
+console.log(`PDFs done in ${((Date.now() - t0) / 1000).toFixed(0)} s.`);
+
+// Skia writes a page tree of nodes with up to 8 children. The root is the node with the largest /Count.
+function pageCount(buf) {
+  const counts = [...buf.toString('latin1').matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
+  return counts.length ? Math.max(...counts) : 0;
+}
