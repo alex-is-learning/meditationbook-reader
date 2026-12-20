@@ -344,7 +344,6 @@ await n.close();
   }
   ok('found a paragraph with a glossary word that has words before and after it', !!spot, spot ? JSON.stringify(spot) : 'none');
   if (spot) {
-    await g.evaluate(() => { document.documentElement.dataset.gloss = ''; delete document.documentElement.dataset.gloss; });
     const words = await g.evaluate((i, a, j, b) => window.__select(i, a, j, b), spot.i, spot.a, spot.i, spot.b);
     await barUp(g);
     await g.click('#hl-bar [data-c="2"]');
