@@ -41,6 +41,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
       for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = { light: '#fffff8', dark: '#161613' }[l?.theme] ?? (m.getAttribute('media').includes('dark') ? '#161613' : '#fffff8');
     };
     try { mfLook(JSON.parse(localStorage.getItem('mfcstcm_look_v1'))); } catch {}
+    try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
   </script>
 </head>
 <body>
@@ -57,6 +58,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
+      <a data-stars href="/starred/">★ <span data-star-total></span></a>
       {pdfs.length > 0 && <a data-pdfs href="/pdf/">PDFs</a>}
       <button type="button" data-open="look" aria-label="Text and colours">Aa</button>
     </div>
@@ -88,7 +90,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
       <p>Type this code on another device, or open the link there. Both devices will then share the same ticks, and nothing you’ve already ticked gets lost.</p>
       <p class="sync-code" data-sync-shown></p>
       <p class="row-of-buttons"><button type="button" data-sync-copy>Copy the code</button><button type="button" data-sync-link>Copy a link</button></p>
-      <p>The site keeps your ticks under this code, with no name or email attached. Anyone who has the code can see and change them.</p>
+      <p>The site keeps your ticks and stars under this code, with no name or email attached. Anyone who has the code can see and change them.</p>
       <p>Either button below leaves your ticks in this browser.</p>
       <p class="row-of-buttons"><button type="button" data-sync-stop>Stop sync in this browser</button><button type="button" data-sync-forget>Delete the copy on the site</button></p>
     </div>

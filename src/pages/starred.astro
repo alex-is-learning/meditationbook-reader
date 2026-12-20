@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import Row from '../components/Row.astro';
+import { book, readable } from '../lib/book.js';
+const groups = book.volumes.map((v) => ({ v, list: readable(v.items) })).filter((g) => g.list.length);
+---
+<Base title="Starred" crumbs={[{ href: '/starred/', title: 'Starred' }]}>
+  <div class="list" data-starred-list>
+    <h1>Starred</h1>
+    <p class="none-yet" hidden>Nothing starred yet. Hit ☆ on a section and it’ll show up here.</p>
+    <ol class="rows">
+      {groups.map(({ v, list }) => (
+        <li class="group">
+          <h2>{v.number ? `${v.number}. ${v.title}` : v.title}</h2>
+          <ol>{list.map((s) => <Row s={s} />)}</ol>
+        </li>
+      ))}
+    </ol>
+  </div>
+</Base>
