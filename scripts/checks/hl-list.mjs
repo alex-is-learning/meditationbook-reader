@@ -213,6 +213,28 @@ errors.splice(0, errors.length, ...errors.filter((e) => !/status of 500/.test(e)
 await bad.close();
 popularMode = 'ok';
 
+// A long or wrong answer: at most 60 rows are read, at most 24 section pages are loaded, and a row of the wrong shape is left out.
+const allIds = (await (async () => { const q = await open('/highlights/', { context: await fresh() }); const s = await q.$eval('[data-hl-sections]', (e) => JSON.parse(e.textContent)); await q.close(); return s.map((x) => x[0]); })());
+const others = allIds.filter((id) => id !== 'p3' && id !== 'p4');
+const loads = async (answer) => {
+  top = answer;
+  const q = await open(null, { context: await fresh() });
+  let n = 0;
+  q.on('request', (r) => { if (/^\/v\/\d+\/[^/]+\/$/.test(new URL(r.url()).pathname)) n++; });
+  await q.goto(`${base}/highlights/`, { waitUntil: 'load' });
+  await wait(2500);
+  const shownRows = await q.$$eval('[data-hl-top] li', (a) => a.length);
+  const quiet = await q.$eval('[data-hl-top-none]', (e) => !e.hidden);
+  await q.close();
+  return { n, shownRows, quiet };
+};
+const long1 = await loads([...others.slice(0, 70).map((id, i) => [id, 'zzzzzzzz', 90 - i]), ['p3', r3.key, 8], ['p4', r4.key, 7], ...others.slice(70, 200).map((id) => [id, 'zzzzzzzz', 2])]);
+ok('200 rows with 70 false rows first: the real rows after row 60 are not read, the quiet line shows, and at most 24 section pages load', long1.shownRows === 0 && long1.quiet && long1.n <= 24, JSON.stringify(long1));
+const long2 = await loads([['p3', r3.key, 30], ['p4', r4.key, 20], ...others.slice(0, 58).map((id) => [id, 'zzzzzzzz', 5])]);
+ok('two real rows first, then 58 false rows in 58 sections: the two rows show and at most 24 section pages load', long2.shownRows === 2 && !long2.quiet && long2.n <= 24, JSON.stringify(long2));
+const shape = await loads([['p3', r3.key, 1], ['p3', r3.key, '5'], ['p3', r3.key.toUpperCase().padEnd(8, 'A'), 6], ['p4', r4.key, 4]]);
+ok('rows with a count of 1, a count that is text, or a key with a capital letter are left out', shape.shownRows === 1, JSON.stringify(shape));
+
 // ---------- the header link ----------
 const withBoth = async (path, w, h = 749, touch = false) => {
   const q = await open(null, { w, h, touch, context: await fresh() });

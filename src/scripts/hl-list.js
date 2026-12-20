@@ -295,14 +295,21 @@ async function popular() {
     const data = r.ok ? await r.json() : null;
     if (Array.isArray(data?.top)) rows = data.top;
   } catch {}
-  rows = rows.filter((r) => Array.isArray(r) && bySection.has(r[0]) && typeof r[1] === 'string' && KEY.test(r[1]) && Number.isInteger(r[2]));
-  const found = await Promise.all(rows.map(async ([id, key, count]) => {
-    const article = await pageFor(bySection.get(id).route);
-    const block = article && findBlock(article, key);
-    const words = block && ownText(block);
-    return words ? { s: bySection.get(id), words, count } : null;
-  }));
-  const good = found.filter(Boolean).slice(0, 20);
+  rows = rows.slice(0, 60).filter((r) => Array.isArray(r) && bySection.has(r[0]) && typeof r[1] === 'string' && KEY.test(r[1]) && Number.isInteger(r[2]) && r[2] >= 2);
+  // At most 24 pages are fetched for this part, so that a long answer cannot make a visitor load the book. The rows go in order, 4 at a time, and the work stops at 20 rows.
+  const good = [], fetched = new Set();
+  for (let i = 0; i < rows.length && good.length < 20; i += 4) {
+    const found = await Promise.all(rows.slice(i, i + 4).map(async ([id, key, count]) => {
+      const s = bySection.get(id);
+      if (!pages.has(s.route)) { if (fetched.size >= 24) return null; fetched.add(s.route); }
+      const article = await pageFor(s.route);
+      const block = article && findBlock(article, key);
+      const words = block && ownText(block);
+      return words ? { s, words, count } : null;
+    }));
+    good.push(...found.filter(Boolean));
+  }
+  good.length = Math.min(good.length, 20);
   none.textContent = WORDS.nothingPopular;
   none.hidden = good.length > 0;
   top.replaceChildren(...good.map(({ s, words, count }) => el('li', {},
