@@ -1,4 +1,6 @@
 import { CODE, merge, okId, showCode, tidyCode } from '../../lib/merge.js';
+import { onHl } from './hl-store.js';
+import { hlChanged, hlIn, hlOut, hlSentClear } from './hl-sync.js';
 
 const KEY = 'mfcstcm_read_v1';
 // The sync code of this browser, and the time of each un-tick, so that an un-tick reaches the other devices.
@@ -467,11 +469,14 @@ async function syncNow({ code = link().code, make = false } = {}) {
   if (!code) return '';
   clearTimeout(timer); timer = null;
   const sent = snapshot();
+  // Highlights are on top of the ticks: if they fail, the ticks still sync.
+  const lit = await hlOut(code).catch(() => ({}));
   let res;
-  try { res = await send({ code, make, ...sent }); } catch { return showSync('offline'); }
+  try { res = await send({ code, make, ...sent, ...lit }); } catch { return showSync('offline'); }
   if (res.status === 404) {
     if (link().code !== code) return showSync('unknown');
     setLink({ unread: link().unread });
+    hlSentClear();
     return showSync('gone');
   }
   const answer = res.ok ? await res.json().catch(() => null) : null;
@@ -486,12 +491,15 @@ async function syncNow({ code = link().code, make = false } = {}) {
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(all.read).map(([id, readAt]) => [id, { readAt }]))));
   localStorage.setItem(STAR, JSON.stringify({ star: all.star, unstar: all.unstar }));
   setLink({ code, unread: all.unread });
+  const more = await hlIn(code, answer, !hlChanged(lit), lit).catch(() => false);
   lastSync = Date.now();
   paint();
-  if (!same) soon();
+  if (!same || more) soon();
   $('[data-sync-code]').value = '';
   return showSync('ok');
 }
+
+onHl((quiet) => { if (!quiet) soon(); });
 
 $('[data-sync-make]').addEventListener('click', () => {
   const letters = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -502,13 +510,14 @@ $('[data-sync-use]').addEventListener('click', useCode);
 $('[data-sync-code]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useCode(); } });
 $('[data-sync-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(showCode(link().code)); showSync('copied'); });
 $('[data-sync-link]').addEventListener('click', async () => { await navigator.clipboard.writeText(`${location.origin}/#sync=${link().code}`); showSync('link'); });
-$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); showSync('stopped'); });
+$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); hlSentClear(); showSync('stopped'); });
 $('[data-sync-forget]').addEventListener('click', async () => {
   clearTimeout(timer); timer = null;
   let res;
   try { res = await send({ code: link().code, forget: true }); } catch { res = null; }
   if (!res?.ok) { showSync(res ? 'failed' : 'offline'); return; }
   setLink({ unread: link().unread });
+  hlSentClear();
   showSync('forgotten');
 });
 
