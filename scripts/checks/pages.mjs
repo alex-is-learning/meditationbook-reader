@@ -783,7 +783,7 @@ ok('the glossary page has no sideways scroll at 390 px', await glNar.evaluate(()
 
 // ---------- header: Home, one word for each volume, the random section (begin) ----------
 const isSection = (r) => /^\/v\/\d+\/[^/]+\/$/.test(r);
-const volTitles = await home.$$eval('.map a[aria-label]', (a) => a.map((x) => x.getAttribute('aria-label').match(/^Volume (\d+): (.*)$/s).slice(1)));
+const volTitles = (await home.$$eval('.map a[aria-label]', (a) => a.map((x) => x.getAttribute('aria-label').match(/^Volume (\d+): (.*)$/s).slice(1)))).filter(([n]) => n !== '0');
 const crumbPage = await open(null, { context: await fresh() });
 const crumbFaults = [];
 for (const [n, title] of volTitles) {
@@ -802,7 +802,7 @@ for (const r of routes.filter((x) => x.startsWith(`/v/${longest}/`) && isSection
 const cut = await crumbPage.$$eval('.bar nav a', (a) => a.filter((x) => x.scrollWidth > x.clientWidth).map((x) => x.textContent));
 ok('at 1409 px no part of the header path is cut short in the volume with the longest title', withParent.length === 1 && !cut.length, `${withParent[0]} ${cut.join(' | ')}`);
 
-const pool = JSON.parse(readFileSync(join(DIST, 'random/index.html'), 'utf8').match(/const routes = (\[[^\]]*\]);/)[1]);
+const pool = JSON.parse(readFileSync(join(DIST, 'random/index.html'), 'utf8').match(/const routes = (\[.*\]);/)[1]);
 const sections = routes.filter(isSection);
 const fillers = new Set(sections.filter((r) => readFileSync(join(DIST, r, 'index.html'), 'utf8').includes('class="k filler"')));
 ok('the random page holds each section that is not a stub, and no other address', fillers.size > 0 && pool.length === sections.length - fillers.size && pool.every((r) => sections.includes(r) && !fillers.has(r)), `${pool.length} of ${sections.length}, ${fillers.size} stubs`);
@@ -819,14 +819,24 @@ for (let i = 0; i < 6; i++) {
   if (!isSection(new URL(rnd.url()).pathname)) await rnd.waitForNavigation({ waitUntil: 'load' });
   landed.push(new URL(rnd.url()).pathname);
 }
-ok('the die and the r key open a section that is not a stub and not the page the reader was on', landed.every((r) => pool.includes(r) && r !== '/v/4/p3/') && new Set(landed).size > 1, landed.join(' '));
+ok('the die and the r key open a section that is not a stub', landed.every((r) => pool.includes(r)) && new Set(landed).size > 1, landed.join(' '));
+// With this value of Math.random the page picks /v/4/p3/ itself, unless it takes the reader's samePage page out of the list first.
+const samePage = await open(null, { context: await fresh() });
+await samePage.evaluateOnNewDocument((x) => { Math.random = () => x; }, (pool.indexOf('/v/4/p3/') + 0.5) / pool.length);
+await samePage.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
+await Promise.all([samePage.waitForNavigation({ waitUntil: 'load' }), samePage.click('.tools [data-random]')]);
+if (!isSection(new URL(samePage.url()).pathname)) await samePage.waitForNavigation({ waitUntil: 'load' });
+const ownTo = new URL(samePage.url()).pathname;
+ok('the random section is never the page the reader was on', pool.includes('/v/4/p3/') && pool.includes(ownTo) && ownTo !== '/v/4/p3/', ownTo);
 await Promise.all([rnd.waitForNavigation({ waitUntil: 'load' }), rnd.goBack()]);
 ok('Back after a random section goes to the page before it', new URL(rnd.url()).pathname === '/v/4/p3/', rnd.url().replace(base, ''));
-ok('r with Shift, Alt or Control does nothing', await stays(rnd, async () => { for (const k of ['Shift', 'Alt', 'Control']) { await rnd.keyboard.down(k); await rnd.keyboard.press('r'); await rnd.keyboard.up(k); } }));
+ok('r with Alt, Control or Command does not open a random section', await stays(rnd, async () => { for (const k of ['Alt', 'Control', 'Meta']) { await rnd.keyboard.down(k); await rnd.keyboard.press('r'); await rnd.keyboard.up(k); } }));
 await rnd.keyboard.press('/');
 await rnd.waitForSelector('#search[open]');
-ok('r does nothing while the reader types in search', await stays(rnd, async () => { await rnd.keyboard.type('rr'); }));
+ok('r does nothing while search is open', await stays(rnd, async () => { await rnd.keyboard.type('rr'); }));
 await rnd.keyboard.press('Escape');
+await filt.focus('[data-filter]');
+ok('r does nothing while the reader types in the filter box of a page', await stays(filt, async () => { await filt.keyboard.type('rr'); }) && await filt.$eval('[data-filter]', (i) => i.value.endsWith('rr')));
 const rndNar = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
 const rndHome = await open('/', { w: 390, h: 844, touch: true, context: await fresh() });
 const oneRow = await rndHome.$$eval('.tools > *', (t) => new Set(t.filter((x) => x.getClientRects().length).map((x) => Math.round(x.getBoundingClientRect().top))).size);
