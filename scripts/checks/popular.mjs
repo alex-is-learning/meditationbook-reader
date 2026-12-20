@@ -65,7 +65,7 @@ const fill = (sections, per, count, longest = false) => {
   for (let i = 0; i < sections; i++) {
     const name = longest ? `s${i}`.padEnd(80, 'x') : `sec-${i}`;
     out[name] = {};
-    for (let j = 0; j < per; j++) out[name][longest ? `${i}z${j}`.padStart(13, 'k') : `k${i}-${j}`.padEnd(6, '0')] = count;
+    for (let j = 0; j < per; j++) out[name][longest ? `${i}z${j}`.padStart(13, 'k') : `k${i}x${j.toString(36)}`.padEnd(6, '0')] = count;
   }
   return out;
 };
