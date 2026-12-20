@@ -140,6 +140,7 @@ ok('the note is saved to localStorage after a pause, and the change is newer', e
 await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
 await wait(200);
 ok('Done puts the note back as text', await p.$eval(`[data-hl-item="${ID.a1}"]`, (li) => !li.querySelector('textarea') && li.querySelector('.hl-note').textContent === 'hello jkr note' && li.querySelector('[data-act=edit]').textContent === 'Edit note'));
+await wait(500);
 await p.click(`[data-hl-item="${ID.a1}"] [data-act=edit]`);
 await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control');
 await p.keyboard.press('Backspace');
@@ -167,7 +168,7 @@ await p.close();
 const withBoth = async (path, w, h = 749, touch = false) => {
   const q = await open(null, { w, h, touch, context: await fresh() });
   await seedOnce(q, seed());
-  await q.evaluateOnNewDocument((k) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ star: { p3: T }, unstar: {} })); new MutationObserver((_, o) => { if (document.body) { window.hlAtBody = document.documentElement.hasAttribute('data-highlighted'); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); }, STAR);
+  await q.evaluateOnNewDocument((k, time) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ star: { p3: time }, unstar: {} })); new MutationObserver((_, o) => { if (document.body) { window.hlAtBody = document.documentElement.hasAttribute('data-highlighted'); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); }, STAR, T);
   await q.goto(`${base}${path}`, { waitUntil: 'load' });
   return q;
 };

@@ -264,7 +264,7 @@ list.addEventListener('click', (ev) => {
     applyFilter();
   } else if (act === 'edit') {
     if (editing?.li === li) closeEdit();
-    else if (!(closed?.li === li && Date.now() - closed.at < 400)) openEdit(li);
+    else if (!(closed?.li === li && Date.now() - closed.at < 300)) openEdit(li);
   } else if (act === 'del') remove(li);
 });
 
