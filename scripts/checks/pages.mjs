@@ -619,6 +619,56 @@ await dA.click('[data-open=progress]');
 await dA.click('[data-sync-stop]');
 await dA.keyboard.press('Escape');
 ok('"Stop sync in this browser" leaves the stars and the ticks in the browser', await starOn(dA, 'p5') && await pressed(dA, 'p6') && await dA.evaluate(() => !JSON.parse(localStorage.mfcstcm_sync_v1).code));
+// A shared list: a link shows a list and never changes the stars of the reader. Only "Add these to my stars" does.
+const stubClipboard = (p) => p.evaluateOnNewDocument(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
+const errorsBefore = errors.length;
+const shareA = await open(null, { context: await fresh() });
+await stubClipboard(shareA);
+await seedStars(shareA, [order.hi, 'p3', order.lo]);
+await shareA.goto(`${base}/starred/`, { waitUntil: 'load' });
+const wantLink = `${base}/starred/#list=${[order.lo, 'p3', order.hi].map(encodeURIComponent).join(',')}`;
+await (await front(shareA)).click('[data-share-copy]');
+ok('"Copy a link to this list" copies the link with the starred ids in book order, and says "Copied."', await shareA.evaluate(() => window.copied) === wantLink && await shareA.$eval('[data-share-said]', (s) => s.textContent) === 'Copied.' && await shareA.$eval('[data-share-copy]', (b) => b.textContent) === 'Copy a link to this list', await shareA.evaluate(() => window.copied));
+ok('a browser with no stars has no copy button', await blank.$eval('[data-share-copy]', (b) => b.hidden));
+
+const shareB = await open(null, { context: await fresh() });
+await shareB.goto(wantLink, { waitUntil: 'load' });
+const sharedView = () => shareB.evaluate(() => ({ h1: document.querySelector('h1').textContent, ids: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id), stars: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).every((r) => r.querySelector('.star').getClientRects().length), none: document.querySelector('.none-yet').hidden, add: document.querySelector('[data-share-add]').textContent, addShown: !document.querySelector('[data-share-add]').hidden, copyShown: !document.querySelector('[data-share-copy]').hidden, stored: localStorage.getItem('mfcstcm_star_v1') }));
+const view = await sharedView();
+ok('a second browser that opens the link sees "A list someone sent you" with the same sections in book order, and its own storage does not change', view.h1 === 'A list someone sent you' && view.ids.join() === [order.lo, 'p3', order.hi].join() && view.stars && view.none && view.addShown && !view.copyShown && view.add === 'Add these to my stars' && view.stored === null, JSON.stringify(view));
+const narrowShare = await open(null, { w: 390, h: 844, touch: true, context: await fresh() });
+await narrowShare.goto(wantLink, { waitUntil: 'load' });
+ok('the shared view has no sideways scroll at 390 px', await narrowShare.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length === 3 && [...document.querySelectorAll('.share button')].filter((b) => b.getClientRects().length).every((b) => b.getBoundingClientRect().right <= innerWidth)));
+await narrowShare.close();
+await (await front(shareB)).click('[data-id="p3"] .star');
+const mid = await sharedView();
+ok('a row star in the shared view changes the reader\'s own star and leaves the list as it is', mid.ids.join() === [order.lo, 'p3', order.hi].join() && Object.keys((await starsOf(shareB)).star).join() === 'p3' && mid.h1 === 'A list someone sent you');
+await shareB.click('[data-share-add]');
+const added = await sharedView();
+ok('"Add these to my stars" stars each section of the list, takes #list out of the address and shows the own list as "Starred"', Object.keys((await starsOf(shareB)).star).sort().join() === [order.lo, 'p3', order.hi].sort().join() && added.h1 === 'Starred' && added.ids.join() === [order.lo, 'p3', order.hi].join() && !added.addShown && added.copyShown && await shareB.evaluate(() => location.hash === '' && location.pathname === '/starred/'), JSON.stringify(added));
+
+const own = await open(null, { context: await fresh() });
+await seedStars(own, [order.lo]);
+await own.goto(`${base}/starred/#list=p3`, { waitUntil: 'load' });
+const ownShared = await own.evaluate(() => [document.querySelector('h1').textContent, [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id).join()]);
+await own.evaluate(() => { location.hash = '#x'; });
+await own.waitForFunction(() => document.querySelector('h1').textContent === 'Starred', { timeout: 3000 }).catch(() => {});
+ok('a shared list does not use the own stars, and a change of the address brings the reader back to the own list', ownShared[0] === 'A list someone sent you' && ownShared[1] === 'p3' && await own.evaluate(() => document.querySelector('h1').textContent === 'Starred' && [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length === 1));
+await own.goto(`${base}/starred/#list=p3`, { waitUntil: 'load' });
+await own.waitForSelector('[data-stars]', { visible: true });
+await own.click('[data-stars]');
+await own.waitForFunction(() => document.querySelector('h1').textContent === 'Starred', { timeout: 3000 }).catch(() => {});
+ok('the header star link brings the reader back to the own list', await own.evaluate(() => document.querySelector('h1').textContent === 'Starred' && !location.hash));
+
+const junk = await open(null, { context: await fresh() });
+await junk.goto(`${base}/starred/#list=__proto__,nosuchid,%3Cimg%20src%3Dx%20onerror%3Dwindow.hit%3D1%3E,<b>x</b>,%E0%A4%A,p3,p3`, { waitUntil: 'load' });
+const j1 = await junk.evaluate(() => ({ h1: document.querySelector('h1').textContent, ids: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => r.dataset.id).join(), img: document.querySelectorAll('[data-starred-list] img, [data-starred-list] b').length, hit: window.hit ?? null, stored: localStorage.getItem('mfcstcm_star_v1') }));
+ok('a link with junk among a valid id shows only the valid id, adds no markup, and changes no storage', j1.h1 === 'A list someone sent you' && j1.ids === 'p3' && j1.img === 0 && j1.hit === null && j1.stored === null, JSON.stringify(j1));
+await junk.goto(`${base}/starred/#list=__proto__,nosuchid,%3Cb%3Ex%3C%2Fb%3E,%E0%A4%A,%`, { waitUntil: 'load' });
+await junk.reload({ waitUntil: 'load' });
+const j2 = await junk.evaluate(() => ({ h1: document.querySelector('h1').textContent, rows: [...document.querySelectorAll('.row')].filter((r) => r.getClientRects().length).length, none: !document.querySelector('.none-yet').hidden, add: document.querySelector('[data-share-add]').hidden, shared: document.querySelector('[data-starred-list]').hasAttribute('data-shared') }));
+ok('a link with no valid id shows the own list as usual', j2.h1 === 'Starred' && j2.rows === 0 && j2.none && j2.add && !j2.shared, JSON.stringify(j2));
+ok('no page error came from a shared link', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
 // ---------- stars (end) ----------
 
 // ---------- the Suggest link, the owner's name, the counter ----------
