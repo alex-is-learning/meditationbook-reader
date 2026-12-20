@@ -122,9 +122,60 @@ const all = await shown();
 await (await front(v5)).click('[data-len="15,9999"]');
 const long = await shown();
 await (await front(v5)).click('[data-len="0,9999"]');
-await (await front(v5)).click('[data-hide=unfinished]');
+await (await front(v5)).click('[data-lens=done]');
 const finished = await shown();
 ok('volume 5 filters by length and by drafts', long > 0 && long < 30 && finished > long && finished < all, `${all} all, ${long} long, ${finished} finished`);
+
+// lens on a volume page (begin)
+// The volume with the most even mix of tour rows and other rows, and a short volume, by the bars of the home page.
+const vols = await home.$$eval('.vol[data-vol]', (v) => v.map((x) => { const a = [...x.querySelectorAll('.strip a:not([data-part])')], tour = a.filter((y) => y.hasAttribute('data-tour')).length; return { n: x.dataset.vol, all: a.length, mix: Math.min(tour, a.length - tour) }; }));
+const mixed = vols.filter((v) => v.all > 12).sort((a, b) => b.mix - a.mix)[0];
+const little = vols.find((v) => v.all > 1 && v.all <= 12);
+const lensWords = (p, s) => p.$$eval(`${s} [data-lens]`, (b) => b.map((x) => `${x.dataset.lens}:${x.textContent}`).join());
+const lv = await open(`/v/${mixed.n}/`, { context: ctx });
+const words = await lensWords(lv, '.filters');
+ok('a volume page has the lenses of the home page, with the same words', words.split(',').length === 4 && words === await lensWords(home, '.lens'), words);
+await lv.goto(`${base}/`, { waitUntil: 'load' });
+await (await front(lv)).click('[data-lens=tour]');
+await Promise.all([lv.waitForNavigation({ waitUntil: 'load' }), lv.click(`.vol[data-vol="${mixed.n}"] .name`)]);
+const rowsNow = () => lv.evaluate(() => {
+  const r = [...document.querySelectorAll('.row')], on = r.filter((x) => !x.hidden);
+  return {
+    all: r.length, shown: on.length, tour: r.filter((x) => x.hasAttribute('data-tour')).length, done: r.filter((x) => x.classList.contains('done')).length, read: r.filter((x) => x.classList.contains('is-read')).length,
+    onlyTour: on.every((x) => x.hasAttribute('data-tour')), shortTour: r.filter((x) => x.hasAttribute('data-tour') && +x.dataset.min < 3).length,
+    lens: document.querySelector('[data-lens][aria-checked=true]')?.dataset.lens, len: !!document.querySelector('[data-len]'), left: document.querySelector('.left').textContent,
+    groups: [...document.querySelectorAll('.group')].every((g) => g.hidden === !g.querySelector('.row:not([hidden])')),
+    jumps: [...document.querySelectorAll('.jumps a')].every((a) => a.hidden === !!document.getElementById(a.hash.slice(1))?.closest('.group')?.hidden),
+    jumpsGone: [...document.querySelectorAll('.jumps a')].filter((a) => a.hidden).length,
+  };
+});
+const tourOnly = await rowsNow();
+ok('the guided tour lens of the home page goes with the reader into a volume, which then shows only its tour rows', tourOnly.lens === 'tour' && tourOnly.onlyTour && tourOnly.shown === tourOnly.tour && tourOnly.tour > 0 && tourOnly.tour < tourOnly.all && tourOnly.left === `${tourOnly.shown} of ${tourOnly.all}`, `volume ${mixed.n}: ${tourOnly.shown} of ${tourOnly.all}`);
+ok('a group with no row left is hidden, and so is its link in the list of groups', tourOnly.groups && tourOnly.jumps, `${tourOnly.jumpsGone} links hidden`);
+await lv.click('[data-len="0,3"]');
+const shortOnly = await rowsNow();
+ok('a lens and a length work together', shortOnly.shown === shortOnly.shortTour && shortOnly.shown <= tourOnly.shown, `${shortOnly.shown} short tour rows`);
+await lv.click('[data-len="0,9999"]');
+const mine = await lv.$eval('.row:not([hidden]):not(.is-read)', (r) => r.dataset.id);
+await lv.click(`.row[data-id="${mine}"] .tick`);
+await lv.click('[data-lens=unread]');
+const unread = await rowsNow();
+ok('the unread lens hides each row that has a tick', unread.read > 0 && unread.shown === unread.all - unread.read, `${unread.read} read, ${unread.shown} of ${unread.all} shown`);
+await lv.click('[data-lens=all]');
+const everything = await rowsNow();
+ok('“All” shows each row again', everything.shown === everything.all && everything.left === '' && everything.jumpsGone === 0);
+await lv.click(`.row[data-id="${mine}"] .tick`);
+await lv.click('[data-lens=done]');
+await lv.goto(`${base}/v/${little.n}/`, { waitUntil: 'load' });
+const shortVol = await rowsNow();
+ok('a short volume has the lenses and no length buttons, and it opens with the lens of the tab', shortVol.lens === 'done' && !shortVol.len && shortVol.shown === shortVol.done, `volume ${little.n}: ${shortVol.shown} of ${shortVol.all}`);
+await lv.goto(`${base}/`, { waitUntil: 'load' });
+ok('the home page opens with the lens of the tab', await lv.evaluate(() => document.querySelector('[data-lens][aria-checked=true]').dataset.lens === 'done' && document.querySelector('.front').dataset.lensNow === 'done'));
+await lv.close();
+const newTab = await open(`/v/${mixed.n}/`, { context: ctx });
+ok('a new tab starts with all sections', await newTab.evaluate(() => document.querySelector('[data-lens][aria-checked=true]').dataset.lens === 'all' && !document.querySelector('.row[hidden]')));
+await newTab.close();
+// lens on a volume page (end)
 
 const p2 = await open('/v/4/p2/', { context: ctx });
 await (await front(p2)).hover('.prose a[data-preview]');

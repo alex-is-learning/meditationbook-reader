@@ -44,7 +44,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
 
-Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
+Run the build and the checks on a GitHub machine or on a Linux server, not on the owner's computer: the PDF step and the Chrome checks load it. A Linux server needs Node 22 or newer, Chrome or Chromium (`CHROME=/usr/bin/chromium`, and `CI=1` adds `--no-sandbox`) and `poppler-utils`. On a server, use a folder that no other session or person builds in: the PDF step deletes `public/pdf/` at its start, so two builds in one folder break each other, and the checks then read a mixed result. The scripts hold this rule themselves: on macOS `npm run build` makes no PDFs (as with `SKIP_PDF=1`, light, no Chrome), and `check:pages` and `make-card.mjs` stop with a message. `LOCAL_CHROME_OK=1` turns that off for one command.
 
 On the home page the header tools sit beside the title, and `.title h1` keeps a `padding-right` as wide as the tools (460 px). If you add a tool, raise it: `check:pages` tests that the tools do not cover the title. The foot of the home page is one block with one rule.
 
@@ -70,6 +70,15 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 - `kindOf`, `onTour`, `to` and `withStates` in `src/lib/book.js` give each bar, row and link its state. `withStates` adds only attributes to the author's links.
 - The wireframes and their builder are in `wireframes/` (git-ignored): `node wireframes/build-colour.mjs`.
 
+## Lens
+
+The home page and each volume page have the same four buttons: All, Guided tour, No drafts or stubs, Unread (`data-lens` = `all`, `tour`, `done`, `unread`). The owner asked for the same ones on both (20 Dec 2026).
+
+- On the home page a lens fades the other bars (`data-lens-now` on `.front`, CSS). On a volume page it hides the other rows (`LENS_OUT` and `filterRows()` in `src/scripts/app.js`), then each group with no row left, then the link to that group in `.jumps`.
+- The choice is one for the tab: `sessionStorage` `mfcstcm_lens_v1`. `lensNow()` puts it on the page after a load and after Back. A new tab starts with All. It is not in `localStorage`, so a reader who comes back another day does not find rows missing.
+- A volume page shows the lens buttons when it has more than 1 section, and the length buttons when it has more than 12. A page with no `.filters` block hides no row, so `/tour/` and `/starred/` do not change.
+- Keep the words of the four buttons the same on both pages. `check:pages` compares them (block `lens on a volume page`).
+
 ## Reader settings and place
 
 - The "Aa" box in the header sets Colours (Auto, Light, Dark), Size, Font and Width. The Width row is hidden on a narrow screen, where the text is as wide as the screen. The choice is in `localStorage` under `mfcstcm_look_v1`, for this device only. It is not in the sync record, and `lib/` and `api/` do not know it.
@@ -84,7 +93,7 @@ A reader can keep the same ticks on each device with no account. Alex chose this
 
 - The header has "Save your progress". It opens the box with "Make a sync code", as "N of 296 read" does. The button says "Progress saved" when the browser has a code, and "Not saved yet" after a sync that failed. Below 900 px only the home page shows it. The browser makes 16 random characters (no I, L, O or U). The reader types the code on a second device, or opens a link that carries it after the `#` sign. The link only fills the box, and the reader clicks "Use this code". Do not make a link join a device by itself: a link from a stranger then takes the ticks of the reader.
 - `api/sync.js` is the only server code: one POST endpoint at `/api/sync/`. The logic is `handle()` in `lib/sync.js`. The store is a private Vercel Blob store, `meditationbook-ticks`, in London (`lib/store.js`, token `BLOB_READ_WRITE_TOKEN` on the host and in the git-ignored `.env.local`).
-- The store holds one file for each reader: `sync/<hash of the code>.json` with `{ read, unread }`, each a list of section ids with a time. It holds no code, name, email or address. Do not add a field to it without a new line in the box that tells the reader.
+- The store holds one file for each reader: `sync/<hash of the code>.json` with `{ read, unread, star, unstar }`, each a list of section ids with a time. It holds no code, name, email or address. Do not add a field to it without a new line in the box that tells the reader.
 - `lib/merge.js` is the one rule for the page and the server: for each section the newest mark wins. `unread` holds the time of each un-tick, so that an un-tick reaches the other devices. Do not write a second copy of this rule. `okId` in the same file is the one test of a section id.
 - The server changes a time in the future to its own time. When no tick changed in the browser during the request, the page takes the answer as its new ticks and does not merge it. Keep this: a device with a fast clock otherwise wins each later conflict. A device with a slow clock can lose its own newer un-tick. That is the limit of "the newest time wins".
 - Only the device that made a code can start a record (`make: true`). A code with a typing error finds nothing, and the box says so.
@@ -94,7 +103,7 @@ A reader can keep the same ticks on each device with no account. Alex chose this
 
 ## Stars
 
-A reader can star a section. The star is for this reader and goes with the sync code. There is no share link yet.
+A reader can star a section. The star is for this reader and goes with the sync code. A reader can share the list by a link.
 
 - Key: `localStorage` `mfcstcm_star_v1` = `{ star: { id: time }, unstar: { id: time } }`. A star sets `star[id]` and deletes `unstar[id]`. An un-star does the reverse. Read it defensively (`stars()` in `src/scripts/app.js`). Never change the shape or name of `mfcstcm_read_v1`, `mfcstcm_sync_v1`, `mfcstcm_place_v1` or `mfcstcm_look_v1`: a browser with old data must keep its ticks and its code.
 - Where the mark shows: a `button.star` at the right end of each `Row` (faint until hover or focus, always visible on a touch screen, solid when on); a `data-star` button beside "Mark as read" on a section page (in the header, hidden below 700 px, and at the end); a small ★ on the first piece of a home page bar (a shape, because colour already means tour, draft and stub); the header link `data-stars` with the count; the `/starred/` page (`src/pages/starred.astro`), which lists the starred rows in book order and is not in the search index. A line "Starred" is in the list under the tour on the home page.

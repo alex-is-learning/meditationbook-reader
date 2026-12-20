@@ -21,16 +21,22 @@ const next = book.volumes[i + 1];
       {v.number === 1 && <p class="lede"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a></p>}
       {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={withStates(v.introHtml.html)} />}
       {glossed && <p class="lede">The grey lines after p1 to p9 are example summaries by br, one of Mark’s collaborators. For the other practices, the grey line is the practice’s own opening words.</p>}
-      {list.length > 12 && (
+      {list.length > 1 && (
         <div class="filters">
-          <div role="radiogroup" aria-label="Length">
-            <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
-            <button type="button" role="radio" aria-checked="false" data-len="0,3">Under 3 min</button>
-            <button type="button" role="radio" aria-checked="false" data-len="3,15">3 to 15</button>
-            <button type="button" role="radio" aria-checked="false" data-len="15,9999">Over 15</button>
+          <div role="radiogroup" aria-label="Show">
+            <button type="button" role="radio" aria-checked="true" data-lens="all">All</button>
+            <button type="button" role="radio" aria-checked="false" data-lens="tour">Guided tour</button>
+            <button type="button" role="radio" aria-checked="false" data-lens="done">No drafts or stubs</button>
+            <button type="button" role="radio" aria-checked="false" data-lens="unread">Unread</button>
           </div>
-          <label><input type="checkbox" data-hide="unfinished">Hide drafts and stubs</label>
-          <label><input type="checkbox" data-hide="read">Hide what I’ve read</label>
+          {list.length > 12 && (
+            <div role="radiogroup" aria-label="Length">
+              <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
+              <button type="button" role="radio" aria-checked="false" data-len="0,3">Under 3 min</button>
+              <button type="button" role="radio" aria-checked="false" data-len="3,15">3 to 15</button>
+              <button type="button" role="radio" aria-checked="false" data-len="15,9999">Over 15</button>
+            </div>
+          )}
           <span class="left" role="status"></span>
         </div>
       )}
