@@ -149,7 +149,9 @@ const appendixParts = vol9.items.map((it, j) => {
   p.file = `meditationbook-${lastVolume}-${pad(p.part)}-${slug(p.title)}.pdf`;
   return p;
 });
-if (parts[lastVolume].html !== appendixParts.map((p) => p.html).join('')) fail(`the ${appendixParts.length} appendix parts are not exactly the nodes of volume ${lastVolume}.`);
+// A link to another appendix is rewritten in a part and stays in the whole volume, so the addresses are left out of the comparison.
+const noLinks = (h) => h.replace(/ href="[^"]*"/g, '');
+if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html).join(''))) fail(`the ${appendixParts.length} appendix parts are not exactly the nodes of volume ${lastVolume}.`);
 const everyPart = [...parts, ...appendixParts];
 
 const doc = (p) => `<!doctype html>
