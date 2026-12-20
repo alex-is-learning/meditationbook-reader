@@ -299,8 +299,8 @@ await otherSection.close();
 // ---------- the PDF of the guided tour ----------
 const tourEntry = pdfList.find((e) => e.tour);
 const tourRow = await open('/pdf/', { context: ctx });
-const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, alexPages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
-ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.alexPages.startsWith(`${tourEntry.alex.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
+const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, widePages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
+ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.widePages.startsWith(`${tourEntry.wide.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
 await tourRow.close();
 const tourPage = await open('/tour/', { context: ctx });
 const tourLink = await tourPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
