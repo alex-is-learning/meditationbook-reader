@@ -67,7 +67,7 @@ popular.map.clear();
 await put({ cccccccccccc: entry(info.two, 11) });
 await reload();
 const two = counts()[info.s] ?? {};
-ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two) + JSON.stringify(await p.evaluate((at) => { const ps = [...document.querySelectorAll('article.page .prose p')]; return [ps[at].parentElement.tagName, ps[at].textContent.slice(-60), ps[at+1].textContent.slice(0, 60), [...ps[at].parentElement.children].map((c) => c.tagName + ':' + window.__keys.blockKey(c)).join(' ')]; }, at)));
+ok('words over two paragraphs give two keys', Object.keys(two).sort().join() === [...info.keyTwo].sort().join() && Object.values(two).every((n) => n === 1), JSON.stringify(two) + JSON.stringify(await p.addScriptTag({ content: `${code}\nwindow.__keys = { blockKey };` }).then(() => p.evaluate((at) => { const ps = [...document.querySelectorAll('article.page .prose p')]; return [ps[at].parentElement.tagName, ps[at].textContent.slice(-60), ps[at+1].textContent.slice(0, 60), [...ps[at].parentElement.children].map((c) => c.tagName + ':' + window.__keys.blockKey(c)).join(' ')]; }, at))));
 
 popular.map.clear(); calls = 0;
 await put({ dddddddddddd: entry('qzx words that the book does not hold vwk', 11) });
