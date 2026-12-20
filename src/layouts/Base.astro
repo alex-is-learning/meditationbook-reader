@@ -6,6 +6,8 @@ const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial reading copy of meditationbook.page.';
 const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
+const counter = process.env.GOATCOUNTER;
+const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ---
 <!doctype html>
 <html lang="en">
@@ -30,6 +32,15 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
   <link rel="preload" href="/fonts/et-book-roman-line-figures.woff" as="font" type="font/woff" crossorigin>
   <meta name="theme-color" content="#fffff8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161613" media="(prefers-color-scheme: dark)">
+  <script is:inline>
+    const ok = { theme: ['light', 'dark'], size: ['s', 'l', 'xl'], font: ['sans'], width: ['narrow', 'wide'] };
+    window.mfLook = (l) => {
+      const root = document.documentElement;
+      for (const k in ok) if (ok[k].includes(l?.[k])) root.dataset[k] = l[k]; else delete root.dataset[k];
+      for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = { light: '#fffff8', dark: '#161613' }[l?.theme] ?? (m.getAttribute('media').includes('dark') ? '#161613' : '#fffff8');
+    };
+    try { mfLook(JSON.parse(localStorage.getItem('mfcstcm_look_v1'))); } catch {}
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the text</a>
@@ -45,6 +56,7 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
       <button type="button" data-open="progress"><span data-read-total>0</span> of {book.stats.sectionCount} read</button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
+      <button type="button" data-open="look" aria-label="Text and colours">Aa</button>
     </div>
   </header>
   <main id="main"><slot /></main>
@@ -52,7 +64,7 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
     <p>This is an unofficial, non-commercial reading copy. The original is <a data-canonical href={canonical}>meditationbook.page</a>, and it can be newer than this page.
     Copied from <a data-commit href={`${repoUrl}/commit/${commitSha}`}>version {commitShortSha}, {longDate(commitDate)}</a>.
     All rights in the text belong to “meditationstuff” and collaborators.</p>
-    {home && <p data-credit>Site built by <a href="https://x.com/alexanderlarge_">Alex Large</a>. <a href="https://github.com/alex-is-learning/meditationbook-reader">Code on GitHub</a>.</p>}
+    {home ? <p data-credit>Site built by <a href="https://x.com/alexanderlarge_">Alex Large</a>. <a href="https://github.com/alex-is-learning/meditationbook-reader">Code on GitHub</a>. <a data-suggest href={suggest}>Suggest something</a>.</p> : <p class="more"><a data-suggest href={suggest}>Suggest something</a></p>}
   </footer>
 
   <dialog id="search" aria-label="Search the book">
@@ -88,7 +100,17 @@ const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
     </details>
   </dialog>
 
+  <dialog id="look" aria-label="Text and colours">
+    {[['theme', 'Colours', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]], ['size', 'Size', [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']]], ['font', 'Font', [['serif', 'Serif'], ['sans', 'Sans']]], ['width', 'Width', [['narrow', 'Narrow'], ['medium', 'Medium'], ['wide', 'Wide']]]].map(([key, label, options]) => (
+      <div class="look-row" data-look={key}>
+        <span id={`look-${key}`}>{label}</span>
+        <div role="radiogroup" aria-labelledby={`look-${key}`}>{options.map(([v, text]) => <button type="button" role="radio" aria-checked="false" data-v={v}>{text}</button>)}</div>
+      </div>
+    ))}
+  </dialog>
+
   <aside id="card" hidden></aside>
   <script>import '../scripts/app.js';</script>
+  {counter && <script is:inline data-goatcounter={`https://${counter}.goatcounter.com/count`} async src="//gc.zgo.at/count.js"></script>}
 </body>
 </html>
