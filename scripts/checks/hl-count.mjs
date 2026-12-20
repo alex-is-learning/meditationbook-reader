@@ -1,15 +1,16 @@
 // The count for "most highlighted", in Chrome: a highlight that is old enough is sent once, with the keys of its paragraphs and no words.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { chrome } from './chrome.mjs';
+import { chrome, realKeys } from './chrome.mjs';
 import { handlePopular } from '../../lib/popular.js';
 import { memoryStore } from '../../lib/store.js';
 
 const popular = memoryStore();
+const real = realKeys();
 let mode = 200;
 let calls = 0;
 const bodies = [];
 const { open, ok, wait, errors, finish, DIST } = await chrome({
-  api: { '/api/popular/': async (request) => { calls++; bodies.push(await request.clone().text()); return mode === 200 ? handlePopular(request, popular) : new Response('{"error":"down"}', { status: mode }); } },
+  api: { '/api/popular/': async (request) => { calls++; bodies.push(await request.clone().text()); return mode === 200 || mode === 503 ? handlePopular(request, popular, mode === 503 ? null : real) : new Response('{"error":"down"}', { status: mode }); } },
 });
 const dirs = readdirSync(`${DIST}/v/1`).filter((d) => statSync(`${DIST}/v/1/${d}`).isDirectory()).slice(0, 60);
 const strip = (s) => s.replace(/export /g, '').replace(/^import .*$/gm, '');
@@ -92,12 +93,13 @@ mode = 200;
 await reload();
 ok('after a 500 a reload tries again and the count goes in', calls > tried && (await hlNow()).ffffffffffff.k === 1 && counts()[info.s][info.keyOne] === 1);
 
-popular.map.clear(); calls = 0; mode = 507;
+popular.map.clear(); calls = 0; mode = 503;
 await put({ gggggggggggg: entry(info.one, 11) });
 await reload();
-ok('with the endpoint answering 507 the highlight is handled', calls === 1 && (await hlNow()).gggggggggggg.k === 1);
+ok('with no list of keys (503) nothing changes', calls === 1 && popular.map.size === 0 && (await hlNow()).gggggggggggg.k === undefined);
+mode = 200;
 await reload();
-ok('after a 507 a reload sends nothing', calls === 1);
+ok('after a 503 a reload tries again and the count goes in', calls === 2 && (await hlNow()).gggggggggggg.k === 1 && counts()[info.s][info.keyOne] === 1);
 // The browser logs each 5xx itself; a script error would carry another text.
 for (let i = errors.length - 1; i >= 0; i--) if (/status of 50\d/.test(errors[i])) errors.splice(i, 1);
 mode = 200;

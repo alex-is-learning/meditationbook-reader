@@ -9,6 +9,9 @@ import { memoryStore } from '../../lib/store.js';
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.wasm': 'application/wasm', '.png': 'image/png' };
 
+// The real keys of the build, as the counter reads them: a Map of section id -> Set of keys.
+export const realKeys = (dist = process.env.DIST_DIR ?? 'dist') => new Map(Object.entries(JSON.parse(readFileSync(`${dist}/hl-keys.json`, 'utf8'))).map(([s, list]) => [s, new Set(list)]));
+
 // api: more endpoints, { '/api/name/': (request) => Response }. The sync endpoint is always there, and `kept` is its store.
 export async function chrome({ api = {} } = {}) {
   const DIST = process.env.DIST_DIR ?? 'dist';
