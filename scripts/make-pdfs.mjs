@@ -1,4 +1,5 @@
 // Makes PDFs from the author's own built page: the front matter, each of the nine volumes, one for each appendix of volume 9, the guided tour, and one A4 PDF for each other section.
+// Each file but a section file gets its own contents page (see "Contents page" below).
 // Run after `npm run compile`. SKIP_PDF=1 skips it. Output: public/pdf/*.pdf, public/pdf/s/*.pdf, src/generated/pdfs.json and src/generated/section-pdfs.json (all git-ignored).
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -139,6 +140,11 @@ h1, h2, h3, h4 { break-after: avoid; }
 .pdf-front .give a { text-decoration: underline; }
 .pdf-front .notice { margin-top: 2em; padding: .8em 1em; border: 1.5pt solid #121212; font-size: .9em; }
 .pdf-front .notice a { font-weight: bold; text-decoration: underline; }
+.pdf-contents { break-after: page; }
+.pdf-contents .head { font-size: 1.5em; font-weight: bold; line-height: 1.2; margin: 0 0 .7em; }
+.pdf-contents a, .pdf-contents a:visited { display: flex; align-items: flex-end; padding: .13em 0 .13em calc(var(--d, 0) * 1.25em); color: inherit; text-decoration: none; line-height: 1.22; break-inside: avoid; }
+.pdf-contents .dots { flex: 1 1 1em; min-width: 1em; margin: 0 .35em .28em; border-bottom: 1px dotted #777; }
+.pdf-contents .n { flex: none; width: 2.3em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 `;
 
 // The second layout, for the owner's reMarkable 2: 157.8 by 210.4 mm, margins 65 pt at the sides and 30 pt at the top and bottom, body text 10 pt.
@@ -216,6 +222,55 @@ const tourRewritten = rewriteLinks($t('a[href^="#"]'), tourIdsIn);
 const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
 const everyPart = [tour, ...parts, ...appendixParts];
 
+// ---------- Contents page ----------
+
+// A file with two headings or more gets a contents page after its title page: one line for each heading, as a link to it, with its page number.
+// The indent of a section is its depth in his own table of contents. A heading inside a section is one step below its section, and deeper by its heading level.
+// A section title is whole. A heading inside a section that is longer than TITLE_MAX characters is cut at a word end, because some of his headings are whole paragraphs.
+const depthOfId = new Map(bookData.front.sections.filter((s) => s.id).map((s) => [s.id, 1]));
+const markDepth = (it, d) => {
+  for (const id of [it.id, ...(it.aliasIds ?? [])]) if (!depthOfId.has(id)) depthOfId.set(id, d);
+  it.children.forEach((c) => markDepth(c, d + 1));
+};
+bookData.volumes.forEach((v) => v.items.forEach((it) => markDepth(it, 1)));
+const TITLE_MAX = 90;
+const DEPTH_MAX = 6;
+const cutTitle = (t) => {
+  if (t.length <= TITLE_MAX) return t;
+  const head = t.slice(0, TITLE_MAX + 1);
+  return `${head.slice(0, Math.max(head.lastIndexOf(' '), TITLE_MAX / 2)).replace(/[\s,;:.(]+$/, '')}…`;
+};
+// flat: the sections are not in the order of the book, so each one starts at the left edge. sectionsOnly: no line for a heading inside a section.
+function addContents(p, { flat = false, sectionsOnly = false } = {}) {
+  const $c = cheerio.load(p.html, null, false);
+  const rows = [];
+  let section = null;
+  $c('h1, h2, h3, h4, h5, h6').each((n, h) => {
+    const known = $c(h).find('[id]').addBack('[id]').toArray().map((e) => e.attribs.id).find((id) => depthOfId.has(id));
+    const level = Number(h.name[1]);
+    const title = squash($c(h).text()).replace(/\s*:$/, '');
+    if (!title) return;
+    const inner = known === undefined && section !== null;
+    if (!inner) section = { depth: known === undefined || flat ? 0 : depthOfId.get(known), top: 6 };
+    else if (sectionsOnly) return;
+    else section.top = Math.min(section.top, level);
+    if (!h.attribs.id) h.attribs.id = `pdf-h-${n + 1}`;
+    rows.push({ id: h.attribs.id, title: inner ? cutTitle(title) : title, section, level, inner });
+  });
+  if (rows.length < 2) return;
+  for (const r of rows) r.depth = r.inner ? r.section.depth + 1 + r.level - r.section.top : r.section.depth;
+  const least = Math.min(...rows.map((r) => r.depth));
+  p.html = $c.html();
+  p.entries = rows.map((r) => r.id);
+  p.contents = `<div class="pdf-contents">
+<p class="head">Contents</p>
+${rows.map((r) => `<a href="#${encodeURIComponent(r.id)}" style="--d:${Math.min(r.depth - least, DEPTH_MAX)}"><span class="t">${esc(r.title)}</span><span class="dots"></span><span class="n"></span></a>`).join('\n')}
+</div>
+`;
+}
+// The whole file of the last volume lists only its appendixes: the list of every heading there has more than a thousand lines, and each appendix file has its own.
+for (const p of everyPart) addContents(p, { flat: p === tour, sectionsOnly: p === parts[lastVolume] });
+
 // One A4 PDF for each readable section outside volume 9 (volume 9's appendixes already have appendixParts above).
 // Volume intro starts are included as boundaries so the last section of a volume does not swallow the next volume's heading.
 const readable = (ns) => ns.flatMap((n) => [...(n.isContainer ? [] : [n]), ...readable(n.children)]);
@@ -262,7 +317,7 @@ const doc = (p) => `<!doctype html>
 Copied from <a href="${commit}">version ${upstream.commitShortSha}, ${longDate(upstream.commitDate)}</a>.
 All rights in the text belong to “meditationstuff” and collaborators.</p>
 </div>
-${p.html}
+${p.contents ?? ''}${p.html}
 </body>
 </html>
 `;
@@ -316,11 +371,26 @@ try {
     const t = Date.now();
     await page.goto(`http://127.0.0.1:${server.address().port}/${p.file.replace(/\.pdf$/, '.html')}`, { waitUntil: 'load', timeout: 0 });
     await page.evaluate(() => document.fonts.ready);
-    const print = (path, layout, side) => page.pdf({
+    const printOnce = (path, layout, side) => page.pdf({
       path, ...layout, outline: true, tagged: true, timeout: 0,
       displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: `<div style="width:100%;padding:0 ${side};font:8px serif;color:#555;display:flex;justify-content:space-between"><span>Meditation from Cold Start · ${p.short}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
     });
+    // The page numbers of the contents page come from a first print: the file itself says on which page each heading is. The numbers go into a column of a fixed width, so the second print has the same pages. The script makes sure of that.
+    const print = async (path, layout, side) => {
+      await printOnce(path, layout, side);
+      if (!p.entries) return;
+      const first = destPages(readFileSync(path));
+      const lost = p.entries.filter((id) => !first.get(id));
+      if (lost.length) fail(`${path}: the first print has no page for ${lost.length} of the ${p.entries.length} lines of the contents page (${lost.slice(0, 5).join(', ')}).`);
+      await page.evaluate((pages) => {
+        for (const a of document.querySelectorAll('.pdf-contents a')) a.querySelector('.n').textContent = pages[decodeURIComponent(a.getAttribute('href').slice(1))];
+      }, Object.fromEntries(first));
+      await printOnce(path, layout, side);
+      const second = destPages(readFileSync(path));
+      const moved = p.entries.filter((id) => second.get(id) !== first.get(id));
+      if (moved.length) fail(`${path}: ${moved.length} headings changed page between the two prints, so the contents page has wrong numbers (${moved.slice(0, 5).join(', ')}).`);
+    };
     const out = join(PDF_DIR, p.file);
     await print(out, { format: 'A4', margin: { top: '15mm', bottom: '17mm', left: '15mm', right: '15mm' } }, '15mm');
     const bytes = statSync(out).size;
@@ -333,7 +403,7 @@ try {
     await print(wideOut, WIDE_PAGE, '22.9mm');
     const wide = { file: wideFile, pages: pageCount(readFileSync(wideOut)), bytes: statSync(wideOut).size };
     list.push({ file: p.file, volume: p.number, title: p.title, pages, bytes, wide, ...(p.tour ? { tour: true } : {}), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}) });
-    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, wider margins ${wide.pages} pages, ${(wide.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original`);
+    console.log(`${p.file}: ${pages} pages, ${(bytes / 1048576).toFixed(1)} MB, wider margins ${wide.pages} pages, ${(wide.bytes / 1048576).toFixed(1)} MB, ${((Date.now() - t) / 1000).toFixed(1)} s, ${p.rewritten} links to the original, ${p.entries ? `${p.entries.length} lines on the contents page` : 'no contents page'}`);
   }
   await page.close();
 
@@ -377,4 +447,31 @@ console.log(`PDFs done in ${((Date.now() - t0) / 1000).toFixed(0)} s.`);
 function pageCount(buf) {
   const counts = [...buf.toString('latin1').matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]));
   return counts.length ? Math.max(...counts) : 0;
+}
+
+// The page of each named destination (the target of a link inside the file). Skia writes each object as plain text with a classic xref table, so this needs no PDF library.
+function destPages(buf) {
+  const t = buf.toString('latin1');
+  const xref = Number(t.slice(t.lastIndexOf('startxref') + 9).match(/\d+/)?.[0]);
+  const head = t.slice(xref, xref + 64).match(/^xref\s+(\d+) (\d+)\s+/);
+  if (!head) fail('a PDF has no plain xref table, so the page numbers of its contents page cannot be read.');
+  const obj = (id) => {
+    const from = xref + head[0].length + (id - Number(head[1])) * 20;
+    const at = Number(t.slice(from, from + 10));
+    return t.slice(at, t.indexOf('endobj', at));
+  };
+  const root = obj(Number(t.slice(xref).match(/\/Root (\d+) 0 R/)[1]));
+  const order = [];
+  const walk = (id) => {
+    const o = obj(id);
+    const kids = /\/Type\s*\/Pages\b/.test(o) && o.match(/\/Kids\s*\[([^\]]*)\]/);
+    if (kids) for (const m of kids[1].matchAll(/(\d+) 0 R/g)) walk(Number(m[1]));
+    else order.push(id);
+  };
+  walk(Number(root.match(/\/Pages (\d+) 0 R/)[1]));
+  const pageOf = new Map(order.map((id, i) => [id, i + 1]));
+  const out = new Map();
+  const dests = root.match(/\/Dests (\d+) 0 R/);
+  if (dests) for (const m of obj(Number(dests[1])).matchAll(/\/(\S+) \[(\d+) 0 R/g)) out.set(Buffer.from(m[1].replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf8'), pageOf.get(Number(m[2])));
+  return out;
 }
