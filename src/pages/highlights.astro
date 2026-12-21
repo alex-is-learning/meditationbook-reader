@@ -28,7 +28,7 @@ const sections = inOrder.map((s) => [s.id, s.title, s.route, s.volume, volumeOf(
       <p class="hl-quiet" data-hl-top-none hidden></p>
       <ol data-hl-top></ol>
     </section>
-    <script type="application/json" data-hl-sections set:html={JSON.stringify(sections)}></script>
+    <script type="application/json" data-hl-sections set:html={JSON.stringify(sections).replace(/</g, '\\u003c')}></script>
   </div>
   <script>import '../scripts/hl-list.js';</script>
 </Base>

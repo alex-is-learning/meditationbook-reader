@@ -10,7 +10,7 @@ const markLinks = glossary.markSections
 const TOP = 25;
 // Each reader knows these two, so they stay in the A to Z part.
 const everyday = ['eg', 'ie'];
-const texts = inOrder.map((s) => (s.html ?? '').replace(/<[^>]+>/g, ' '));
+const texts = inOrder.map((s) => [s.html, ...(s.subItems ?? []).map((x) => x.html)].filter(Boolean).join(' ').replace(/<[^>]+>/g, ' '));
 const literal = (f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const byName = (a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' });
 const terms = glossary.terms.map((t) => {
@@ -21,9 +21,10 @@ const terms = glossary.terms.map((t) => {
   return { ...t, sections: hits.length, uses: hits.reduce((a, b) => a + b, 0) };
 });
 const top = terms.filter((t) => !everyday.includes(t.id)).sort((a, b) => b.sections - a.sections || b.uses - a.uses).slice(0, TOP);
+const topSet = new Set(top);
 const groups = [
   { title: 'Used in the most sections', terms: top },
-  { title: 'The rest, A to Z', terms: terms.filter((t) => !top.includes(t)).sort(byName) },
+  { title: 'The rest, A to Z', terms: terms.filter((t) => !topSet.has(t)).sort(byName) },
 ];
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean);

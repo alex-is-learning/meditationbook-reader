@@ -39,16 +39,20 @@ export async function hlOut(code) {
   const entries = Object.entries(hl).filter(goodEntry);
   const body = ({ t, ...rest }) => rest;
   // An entry whose sealed text is over MAX_D cannot be a real highlight (2,000 characters of quote and 2,000 of note fit). It stays home.
-  const waiting = entries.filter(([id, e]) => sent[id] !== e.t && sealedSize(body(e)) <= MAX_D).sort((a, b) => (a[1].t < b[1].t ? -1 : 1));
+  const waiting = entries
+    .filter(([id, e]) => sent[id] !== e.t)
+    .map(([id, e]) => ({ id, e, payload: body(e), bytes: sealedSize(body(e)) }))
+    .filter((x) => x.bytes <= MAX_D)
+    .sort((a, b) => (a.e.t < b.e.t ? -1 : a.e.t > b.e.t ? 1 : 0));
   let size = 0, n = 0;
-  while (n < waiting.length && (n === 0 || size + sealedSize(body(waiting[n][1])) <= BATCH_D)) size += sealedSize(body(waiting[n++][1]));
+  while (n < waiting.length && (n === 0 || size + waiting[n].bytes <= BATCH_D)) size += waiting[n++].bytes;
   const batch = waiting.slice(0, n);
   const out = {
-    hl: Object.fromEntries(await Promise.all(batch.map(async ([id, e]) => [id, { t: e.t, d: await seal(code, body(e)) }]))),
-    hlGone: Object.fromEntries(Object.entries(gone).filter(([id, at]) => HL_ID.test(id) && TIME.test(at)).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, MAX_GONE)),
+    hl: Object.fromEntries(await Promise.all(batch.map(async ({ id, e, payload }) => [id, { t: e.t, d: await seal(code, payload) }]))),
+    hlGone: Object.fromEntries(Object.entries(gone).filter(([id, at]) => HL_ID.test(id) && TIME.test(at)).sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).slice(0, MAX_GONE)),
     hlHave: { ...Object.fromEntries(Object.entries(sent).filter(([id]) => !hl[id] && !gone[id])), ...Object.fromEntries(entries.map(([id, e]) => [id, e.t])) },
   };
-  Object.defineProperty(out, 'ctx', { value: { was, sentT: Object.fromEntries(batch.map(([id, e]) => [id, e.t])), more: n < waiting.length } });
+  Object.defineProperty(out, 'ctx', { value: { was, sentT: Object.fromEntries(batch.map(({ id, e }) => [id, e.t])), more: n < waiting.length } });
   return out;
 }
 

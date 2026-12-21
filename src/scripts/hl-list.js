@@ -234,6 +234,7 @@ function openEdit(li) {
   editing = { li, ta, id, timer: 0 };
   $('[data-act=edit]', li).textContent = WORDS.done;
   ta.addEventListener('input', () => {
+    if (!editing) return;
     clearTimeout(editing.timer);
     editing.timer = setTimeout(() => write(() => hlSet(id, { n: ta.value })), 600);
   });
@@ -319,5 +320,6 @@ async function popular() {
 }
 popular();
 
+addEventListener('pagehide', closeEdit);
 onHl(() => { if (mine) return; if (editing) { stale = true; return; } render(); });
 render();

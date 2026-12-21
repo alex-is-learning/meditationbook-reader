@@ -16,26 +16,25 @@ const LENS = 'mfcstcm_lens_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
+const plainObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const decode = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
+
 // ---------- read state ----------
 
 const load = () => {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  } catch { return {}; }
+  try { return plainObj(JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { return {}; }
 };
 const link = () => {
   try {
-    const v = JSON.parse(localStorage.getItem(LINK) ?? '{}');
-    return v && typeof v === 'object' && !Array.isArray(v) ? { ...v, unread: v.unread && typeof v.unread === 'object' ? v.unread : {} } : { unread: {} };
+    const v = plainObj(JSON.parse(localStorage.getItem(LINK) ?? '{}'));
+    return { ...v, unread: plainObj(v.unread) };
   } catch { return { unread: {} }; }
 };
 const setLink = (v) => localStorage.setItem(LINK, JSON.stringify(v));
 const stars = () => {
   try {
-    const v = JSON.parse(localStorage.getItem(STAR) ?? '{}');
-    const own = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
-    return v && typeof v === 'object' ? { star: own(v.star), unstar: own(v.unstar) } : { star: {}, unstar: {} };
+    const v = plainObj(JSON.parse(localStorage.getItem(STAR) ?? '{}'));
+    return { star: plainObj(v.star), unstar: plainObj(v.unstar) };
   } catch { return { star: {}, unstar: {} }; }
 };
 // The ids of a shared list, from the address. Only ids that match a row on the page count, and nothing from the link goes into the page.
@@ -117,34 +116,49 @@ function countInto(el, n) {
 }
 
 document.addEventListener('click', (e) => {
-  const tick = e.target.closest('.tick');
-  if (tick) toggle(tick.closest('[data-id]').dataset.id);
-  const mark = e.target.closest('[data-mark]');
-  if (mark) toggle(mark.dataset.mark);
-  const star = e.target.closest('.star');
-  if (star) toggleStar(star.closest('[data-id]').dataset.id);
-  const starBtn = e.target.closest('[data-star]');
+  const tick = e.target.closest?.('.tick');
+  if (tick) { toggle(tick.closest('[data-id]').dataset.id); return; }
+  const mark = e.target.closest?.('[data-mark]');
+  if (mark) { toggle(mark.dataset.mark); return; }
+  const star = e.target.closest?.('.star');
+  if (star) { toggleStar(star.closest('[data-id]').dataset.id); return; }
+  const starBtn = e.target.closest?.('[data-star]');
   if (starBtn) toggleStar(starBtn.dataset.star);
 });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === STAR) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
-document.addEventListener('mouseover', (e) => {
-  const a = e.target.closest?.('.strip a');
-  for (const el of $$('.strip a.on')) el.classList.remove('on');
-  if (a) for (const el of $$(`.strip a[data-id="${CSS.escape(a.dataset.id)}"]`)) el.classList.add('on');
-});
+const library = $('.library');
+if (library) {
+  let lit = null;
+  const light = (id) => {
+    if (id === lit) return;
+    if (lit) for (const el of $$(`.strip a[data-id="${CSS.escape(lit)}"]`, library)) el.classList.remove('on');
+    lit = id;
+    if (lit) for (const el of $$(`.strip a[data-id="${CSS.escape(lit)}"]`, library)) el.classList.add('on');
+  };
+  library.addEventListener('mouseover', (e) => light(e.target.closest?.('.strip a')?.dataset.id ?? null));
+  library.addEventListener('mouseleave', () => light(null));
+}
 addEventListener('pageshow', (e) => { if (e.persisted) { paint(); lensNow(); } });
 addEventListener('hashchange', paint);
 $('[data-share-copy]')?.addEventListener('click', async () => {
   const ids = $$('.row.is-starred', $('[data-starred-list]')).map((r) => encodeURIComponent(r.dataset.id));
-  await navigator.clipboard.writeText(`${location.origin}/starred/#list=${ids.join(',')}`);
-  $('[data-share-said]').textContent = 'Copied.';
+  try {
+    await navigator.clipboard.writeText(`${location.origin}/starred/#list=${ids.join(',')}`);
+    $('[data-share-said]').textContent = 'Copied.';
+  } catch {}
 });
 $('[data-share-add]')?.addEventListener('click', () => {
-  const have = stars().star;
-  for (const r of $$('.row.in-list')) if (!have[r.dataset.id]) toggleStar(r.dataset.id);
+  const v = stars(), now = new Date().toISOString();
+  let changed = false;
+  for (const r of $$('.row.in-list')) {
+    const id = r.dataset.id;
+    if (!v.star[id]) { v.star[id] = now; delete v.unstar[id]; changed = true; }
+  }
+  if (changed) localStorage.setItem(STAR, JSON.stringify(v));
   history.replaceState(null, '', location.pathname + location.search);
   paint();
+  if (changed) soon();
 });
 
 // ---------- place: where to continue ----------
@@ -156,10 +170,11 @@ function resume() {
   const el = $('[data-resume]');
   if (!el) return;
   const secs = $$('.strip a[data-id]:not([data-part])'), state = load();
-  const at = (id) => secs.findIndex((a) => a.dataset.id === id);
+  const byId = new Map(secs.map((a, k) => [a.dataset.id, k]));
+  const at = (id) => byId.get(id) ?? -1;
   let i = at(place()?.id);
   if (i < 0) {
-    const newest = Object.entries(state).filter(([id]) => at(id) >= 0).sort((a, b) => (b[1]?.readAt ?? '').localeCompare(a[1]?.readAt ?? ''))[0];
+    const newest = Object.entries(state).filter(([id]) => byId.has(id)).sort((a, b) => (b[1]?.readAt ?? '').localeCompare(a[1]?.readAt ?? ''))[0];
     i = newest ? at(newest[0]) : -1;
   }
   const j = i < 0 ? -1 : state[secs[i].dataset.id] ? secs.findIndex((a, k) => k > i && !state[a.dataset.id]) : i;
@@ -247,7 +262,7 @@ function filterRows() {
   }
   $('.left').textContent = n < rows.length ? `${n} of ${rows.length}` : '';
   for (const g of $$('.group', list)) g.hidden = !$('.row:not([hidden])', g);
-  for (const a of $$('.jumps a')) a.hidden = !!document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('.group')?.hidden;
+  for (const a of $$('.jumps a')) a.hidden = !!document.getElementById(decode(a.hash.slice(1)))?.closest('.group')?.hidden;
   $('.empty').hidden = n > 0;
 }
 
@@ -255,7 +270,7 @@ function filterRows() {
 
 const box = $('[data-filter]');
 if (box) {
-  const subs = $$('.sub').map((el) => ({ el, text: el.textContent.toLowerCase(), name: $('h2', el).textContent.toLowerCase() }));
+  const subs = $$('.sub').map((el) => ({ el, text: el.textContent.toLowerCase() }));
   const apply = () => {
     const terms = box.value.toLowerCase().split(/\s+/).filter(Boolean);
     let n = 0;
@@ -268,7 +283,7 @@ if (box) {
   };
   let timer;
   box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 80); });
-  addEventListener('hashchange', () => { if (box.value) { box.value = ''; apply(); document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } });
+  addEventListener('hashchange', () => { if (box.value) { box.value = ''; apply(); document.getElementById(decode(location.hash.slice(1)))?.scrollIntoView(); } });
 }
 
 // ---------- glossary ----------
@@ -296,8 +311,8 @@ if (gPage) {
   let gTimer;
   gBox.addEventListener('input', () => { clearTimeout(gTimer); gTimer = setTimeout(filterGlossary, 60); });
   const reveal = () => {
-    let target = null;
-    try { target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch {}
+    const id = location.hash ? decode(location.hash.slice(1)) : '';
+    const target = id ? document.getElementById(id) : null;
     if (target?.hidden) {
       gBox.value = '';
       choose($('[data-glossary-cat="all"]', gPage));
@@ -312,9 +327,9 @@ if (gPage) {
 
 const card = $('#card');
 let showTimer, hideTimer, previews, owner;
-const previewData = () => (previews ??= fetch($('[data-previews]').dataset.previews).then((r) => r.json()).catch(() => ({})));
+const previewData = () => (previews ??= fetch($('[data-previews]').dataset.previews).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => { previews = null; return {}; }));
 let glossCards;
-const glossData = () => (glossCards ??= fetch('/glossary-cards.json').then((r) => r.json()).catch(() => ({})));
+const glossData = () => (glossCards ??= fetch('/glossary-cards.json').then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => { glossCards = null; return {}; }));
 const glossOn = () => document.documentElement.dataset.gloss !== 'off';
 const glossIn = (t) => (glossOn() ? t.closest?.('.gl') : null);
 const quiet = () => getSelection().isCollapsed;
@@ -358,7 +373,7 @@ async function show(a, touch) {
   const left = Math.min(Math.max(12, r.left), innerWidth - card.offsetWidth - 12);
   const below = r.bottom + 8 + card.offsetHeight < innerHeight;
   card.style.left = `${left}px`;
-  card.style.top = `${below ? r.bottom + 8 : Math.max(8, rects[0].top - card.offsetHeight - 8)}px`;
+  card.style.top = `${below ? r.bottom + 8 : Math.max(8, (rects[0] ?? r).top - card.offsetHeight - 8)}px`;
 }
 const hideCard = () => { clearTimeout(showTimer); owner = null; card.hidden = true; };
 
@@ -404,7 +419,7 @@ look.addEventListener('click', (e) => {
 
 const LOOKS = { theme: 'auto', size: 'm', font: 'serif', width: 'medium', gloss: 'on' };
 const looks = () => {
-  try { const v = JSON.parse(localStorage.getItem(LOOK)); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+  try { return plainObj(JSON.parse(localStorage.getItem(LOOK))); } catch { return {}; }
 };
 const saveLook = (e) => {
   if (e.type === 'keydown' && !e.key.startsWith('Arrow')) return;
@@ -441,9 +456,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 let pagefind;
-const engine = () => (pagefind ??= import(/* @vite-ignore */ new URL('/pagefind/pagefind.js', location.origin).href).then(async (p) => { await p.options({ excerptLength: 18 }); await p.init(); return p; }));
+const engine = () => (pagefind ??= import(/* @vite-ignore */ new URL('/pagefind/pagefind.js', location.origin).href).then(async (p) => { await p.options({ excerptLength: 18 }); await p.init(); return p; }).catch((e) => { pagefind = null; throw e; }));
 let titles;
-const titleList = () => (titles ??= fetch('/titles.json').then((r) => r.json()));
+const titleList = () => (titles ??= fetch('/titles.json').then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch((e) => { titles = null; throw e; }));
 const plain = (t) => t.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 async function byTitle(q) {
@@ -492,11 +507,11 @@ let run = 0;
 async function find(q) {
   const mine = ++run;
   if (!q.trim()) { hits.replaceChildren(); $('.none').hidden = true; return; }
-  const named = await byTitle(q);
+  const named = await byTitle(q).catch(() => []);
   if (mine !== run) return;
   hits.replaceChildren(...named.map(hit));
   const seen = new Set(named.map((x) => x.url));
-  const text = (await byText(q)).filter((x) => !seen.has(x.url));
+  const text = (await byText(q).catch(() => [])).filter((x) => !seen.has(x.url));
   if (mine !== run) return;
   hits.append(...text.map(hit));
   $('.none').hidden = hits.children.length > 0;
@@ -518,17 +533,19 @@ search.addEventListener('keydown', (e) => {
 hits.addEventListener('click', () => search.close());
 
 const say = (t) => { $('[data-said]').textContent = t; };
-$('[data-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(JSON.stringify(load())); say('Copied.'); });
+$('[data-copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(JSON.stringify(load())); say('Copied.'); } catch {} });
 $('[data-download]').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
+  a.href = url;
   a.download = 'meditationbook-ticks.json';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 $('[data-import]').addEventListener('click', () => {
   let given;
   try { given = JSON.parse($('[data-paste]').value); } catch { given = null; }
-  const good = given && typeof given === 'object' && !Array.isArray(given) && Object.entries(given).filter(([, v]) => v && typeof v.readAt === 'string');
+  const good = Object.entries(plainObj(given)).filter(([, v]) => v && typeof v.readAt === 'string');
   if (!good?.length) { say('That isn’t a code from this site.'); return; }
   const l = link();
   for (const [id] of good) delete l.unread[id];
@@ -577,9 +594,8 @@ function showSync(state = '') {
   $('[data-sync-open]').textContent = !code ? 'Save your progress' : saved ? 'Progress saved' : 'Not saved yet';
   return state;
 }
-showSync();
 
-let timer = null, lastSync = 0;
+let timer = null, lastSync = 0, syncGen = 0;
 function soon() { if (!link().code) return; clearTimeout(timer); timer = setTimeout(syncNow, 800); }
 const send = (body) => fetch('/api/sync/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -587,11 +603,14 @@ const send = (body) => fetch('/api/sync/', { method: 'POST', headers: { 'content
 async function syncNow({ code = link().code, make = false } = {}) {
   if (!code) return '';
   clearTimeout(timer); timer = null;
+  const gen = ++syncGen;
   const sent = snapshot();
   // Highlights are on top of the ticks: if they fail, the ticks still sync.
   const lit = await hlOut(code).catch(() => ({}));
+  if (gen !== syncGen) return '';
   let res;
-  try { res = await send({ code, make, ...sent, ...lit }); } catch { return showSync('offline'); }
+  try { res = await send({ code, make, ...sent, ...lit }); } catch { return gen === syncGen ? showSync('offline') : ''; }
+  if (gen !== syncGen) return '';
   if (res.status === 404) {
     if (link().code !== code) return showSync('unknown');
     setLink({ unread: link().unread });
@@ -599,6 +618,7 @@ async function syncNow({ code = link().code, make = false } = {}) {
     return showSync('gone');
   }
   const answer = res.ok ? await res.json().catch(() => null) : null;
+  if (gen !== syncGen) return '';
   if (!answer?.read || !answer.unread) return showSync('failed');
   // If nothing changed in this browser while the answer was on its way, the answer replaces the ticks here.
   // The server corrects a time from a clock that runs fast, and this browser must take that time, or it wins each later conflict.
@@ -611,6 +631,7 @@ async function syncNow({ code = link().code, make = false } = {}) {
   localStorage.setItem(STAR, JSON.stringify({ star: all.star, unstar: all.unstar }));
   setLink({ code, unread: all.unread });
   const hl = await hlIn(code, answer, !hlChanged(lit), lit).catch(() => ({}));
+  if (gen !== syncGen) return '';
   lastSync = Date.now();
   paint();
   if (!same || hl.more) soon();
@@ -627,13 +648,16 @@ $('[data-sync-make]').addEventListener('click', () => {
 const useCode = () => { const code = tidyCode($('[data-sync-code]').value); if (CODE.test(code)) syncNow({ code }); else showSync('shape'); };
 $('[data-sync-use]').addEventListener('click', useCode);
 $('[data-sync-code]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useCode(); } });
-$('[data-sync-copy]').addEventListener('click', async () => { await navigator.clipboard.writeText(showCode(link().code)); showSync('copied'); });
-$('[data-sync-link]').addEventListener('click', async () => { await navigator.clipboard.writeText(`${location.origin}/#sync=${link().code}`); showSync('link'); });
-$('[data-sync-stop]').addEventListener('click', () => { clearTimeout(timer); timer = null; setLink({ unread: link().unread }); hlSentClear(); showSync('stopped'); });
+$('[data-sync-copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(showCode(link().code)); showSync('copied'); } catch {} });
+$('[data-sync-link]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/#sync=${link().code}`); showSync('link'); } catch {} });
+$('[data-sync-stop]').addEventListener('click', () => { syncGen++; clearTimeout(timer); timer = null; setLink({ unread: link().unread }); hlSentClear(); showSync('stopped'); });
 $('[data-sync-forget]').addEventListener('click', async () => {
+  const code = link().code;
+  if (!code) return;
+  syncGen++;
   clearTimeout(timer); timer = null;
   let res;
-  try { res = await send({ code: link().code, forget: true }); } catch { res = null; }
+  try { res = await send({ code, forget: true }); } catch { res = null; }
   if (!res?.ok) { showSync(res ? 'failed' : 'offline'); return; }
   setLink({ unread: link().unread });
   hlSentClear();
@@ -645,13 +669,13 @@ $('[data-sync-forget]').addEventListener('click', async () => {
 const carried = /^#sync=(.+)$/.exec(location.hash)?.[1];
 if (carried) {
   history.replaceState(null, '', location.pathname + location.search);
-  const code = tidyCode(decodeURIComponent(carried));
+  const code = tidyCode(decode(carried));
   if (code === link().code) { showSync(); syncNow(); }
   else {
     if (CODE.test(code)) $('[data-sync-code]').value = showCode(code);
     $('#progress').showModal();
     showSync(!CODE.test(code) ? 'shape' : link().code ? 'taken' : 'carried');
-    if (link().code) syncNow().then(() => showSync('taken'));
+    if (link().code) syncNow().then((s) => { if (s) showSync('taken'); });
   }
 } else { showSync(); syncNow(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastSync > 20_000) syncNow(); });
@@ -660,7 +684,7 @@ addEventListener('pagehide', () => { if (timer && link().code) navigator.sendBea
 
 // ---------- old links: /#slug from meditationbook.page, or a section that moved ----------
 
-const wanted = $('[data-lost]') ? location.pathname.split('/').filter(Boolean).at(-1) : location.pathname === '/' ? decodeURIComponent(location.hash.slice(1)) : '';
+const wanted = $('[data-lost]') ? location.pathname.split('/').filter(Boolean).at(-1) : location.pathname === '/' ? decode(location.hash.slice(1)) : '';
 if (wanted && !document.getElementById(wanted)) {
   fetch('/anchors.json').then((r) => r.json()).then((map) => { if (Object.hasOwn(map, wanted)) location.replace(map[wanted]); });
 }

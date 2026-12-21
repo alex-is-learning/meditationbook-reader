@@ -29,7 +29,10 @@ const mask = (text) =>
   text.replace(ENTITY, (e) => {
     const name = e.slice(1, -1);
     let letter;
-    if (name[0] === '#') letter = /[\p{L}\p{N}]/u.test(String.fromCodePoint(name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)));
+    if (name[0] === '#') {
+      const cp = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      letter = cp >= 0 && cp <= 0x10ffff && /[\p{L}\p{N}]/u.test(String.fromCodePoint(cp));
+    }
     else letter = !ASCII_ENTITY.has(name.toLowerCase());
     return (letter ? 'a' : '\u0001').repeat(e.length);
   });
@@ -66,20 +69,26 @@ export const glossaryMarker = () => {
   const seen = new Set();
   return (html) => {
     const bad = {};
+    let badDepth = 0;
     let depth = 0;
     let out = '';
     for (const tok of html.match(TOKEN) ?? []) {
       if (tok[0] === '<') {
         const m = tok.match(/^<(\/?)([a-zA-Z][\w-]*)/);
-        if (m && !VOID.has(m[2].toLowerCase()) && !tok.endsWith('/>')) depth = Math.max(0, depth + (m[1] ? -1 : 1));
-        if (m && BAD.has(m[2].toLowerCase())) {
+        if (m) {
           const n = m[2].toLowerCase();
-          bad[n] = Math.max(0, (bad[n] ?? 0) + (m[1] ? -1 : 1));
+          if (!VOID.has(n) && !tok.endsWith('/>')) depth = Math.max(0, depth + (m[1] ? -1 : 1));
+          if (BAD.has(n)) {
+            const was = bad[n] ?? 0;
+            const next = Math.max(0, was + (m[1] ? -1 : 1));
+            bad[n] = next;
+            badDepth += next - was;
+          }
         }
         out += tok;
         continue;
       }
-      if (depth === 0 || Object.values(bad).some((n) => n > 0)) { out += tok; continue; }
+      if (depth === 0 || badDepth > 0) { out += tok; continue; }
       let last = 0;
       for (const m of matchesOf(tok)) {
         const first = !seen.has(m.f.id);

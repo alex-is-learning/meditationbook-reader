@@ -163,18 +163,23 @@ const slug = (t) => {
   return s.replace(/( (and|of|the|to))+$/, '').replace(/ /g, '-');
 };
 const commit = `${upstream.repoUrl}/commit/${upstream.commitSha}`;
+function rewriteLinks($links, idsIn) {
+  let n = 0;
+  $links.each((_, e) => {
+    const frag = e.attribs.href.slice(1);
+    let id = frag;
+    try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
+    if (frag && !idsIn.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; n++; }
+  });
+  return n;
+}
 const cut = (a, b) => {
   const range = nodes.slice(a, b);
   const ids = new Set([...topOf].filter(([, i]) => i >= a && i < b).map(([id]) => id));
   let rewritten = 0;
   for (const n of range) {
     if (n.type !== 'tag') continue;
-    $(n).find('a[href^="#"]').addBack('a[href^="#"]').each((_, e) => {
-      const frag = e.attribs.href.slice(1);
-      let id = frag;
-      try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
-      if (frag && !ids.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; rewritten++; }
-    });
+    rewritten += rewriteLinks($(n).find('a[href^="#"]').addBack('a[href^="#"]'), ids);
   }
   return { range, rewritten, html: range.map((n) => $.html(n)).join('') };
 };
@@ -207,13 +212,7 @@ if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html)
 const tourHtml = tourRanges.map(([a, b]) => pristine.slice(a, b).join('')).join('');
 const $t = cheerio.load(tourHtml, null, false);
 const tourIdsIn = new Set($t('[id]').toArray().map((e) => e.attribs.id));
-let tourRewritten = 0;
-$t('a[href^="#"]').each((_, e) => {
-  const frag = e.attribs.href.slice(1);
-  let id = frag;
-  try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
-  if (frag && !tourIdsIn.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; tourRewritten++; }
-});
+const tourRewritten = rewriteLinks($t('a[href^="#"]'), tourIdsIn);
 const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
 const everyPart = [tour, ...parts, ...appendixParts];
 
@@ -232,12 +231,7 @@ const sectionParts = bookData.volumes.flatMap((v) => readable(v.items)).filter((
   const [a, b] = ownRange(at);
   const $s = cheerio.load(pristine.slice(a, b).join(''), null, false);
   const idsIn = new Set($s('[id]').toArray().map((e) => e.attribs.id));
-  $s('a[href^="#"]').each((_, e) => {
-    const frag = e.attribs.href.slice(1);
-    let id = frag;
-    try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
-    if (frag && !idsIn.has(id)) e.attribs.href = `${upstream.canonicalUrl}#${frag}`;
-  });
+  rewriteLinks($s('a[href^="#"]'), idsIn);
   return {
     html: $s.html(),
     section: s.id,

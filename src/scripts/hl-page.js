@@ -146,7 +146,7 @@ function start() {
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'h' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable]')) return;
+    if (e.key !== 'h' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable]') || document.querySelector('dialog[open]')) return;
     const s = selected();
     if (!s) return;
     span = { start: s.start, end: s.end };
@@ -206,6 +206,7 @@ function start() {
     if (copy && current) {
       flush();
       const entry = hlGet(current);
+      if (!entry) return;
       Promise.resolve(navigator.clipboard?.writeText(shareUrl(location.pathname, entry))).then(() => {
         copy.textContent = WORDS.copied;
         clearTimeout(copyTimer);
@@ -248,10 +249,11 @@ function start() {
     history.replaceState(null, '', location.pathname + location.search);
     paint();
   }
-  function startShare() {
+  function startShare(repaint = true) {
+    const had = !!share;
     share = readShare(location.hash);
-    if (!share) return shared.hidden = true;
-    paint();
+    if (!share) { shared.hidden = true; if (had && repaint) paint(); return; }
+    if (repaint) paint();
     shared.hidden = false;
     shared.querySelector('p').textContent = shareSpan ? WORDS.shared : WORDS.gone;
     shared.querySelector('[data-add]').hidden = !shareSpan;
@@ -275,8 +277,9 @@ function start() {
   }
   addEventListener('hashchange', () => { startShare(); toHighlight(); });
 
+  share = readShare(location.hash);
   paint();
-  startShare();
+  startShare(false);
   toHighlight();
   onHl(() => { paint(); refresh(); });
 }

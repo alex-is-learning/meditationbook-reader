@@ -176,7 +176,7 @@ else {
     hud.querySelector('[data-para-next]').addEventListener('click', () => next());
     // A mouse click leaves the focus where it was, so Space still goes on after a click on the left arrow.
     hud.addEventListener('mousedown', (e) => { if (e.target.closest('[data-para-prev], [data-para-next]')) e.preventDefault(); });
-    hud.lastChild.addEventListener('click', stop);
+    hud.querySelector('[data-para-off]').addEventListener('click', stop);
     // From the second chunk on the title is out of view, so a small copy of it stays above the text.
     head = document.createElement('div');
     head.className = 'pm-head';
@@ -187,7 +187,11 @@ else {
     let k = seen ? chunkOf(seen) : 0;
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
-      else if (location.hash.length > 1) k = chunkOfEl(document.getElementById(decodeURIComponent(location.hash.slice(1)))) ?? 0;
+      else if (location.hash.length > 1) {
+        let target = null;
+        try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {}
+        k = chunkOfEl(target) ?? 0;
+      }
       else k = byFrac(placed());
     }
     session(BACK, null);
@@ -207,6 +211,8 @@ else {
     if (!root.classList.length) root.removeAttribute('class');
     hud.remove();
     head.remove();
+    hud = null;
+    head = null;
     scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
     for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
     units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
@@ -249,7 +255,9 @@ else {
   article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) toTarget(a.getAttribute('href')); });
   let resized = null;
   addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
-  broad.addEventListener('change', () => { if (on && !wide()) stop(); });
+  const onMedia = () => { if (on && !wide()) stop(); };
+  broad.addEventListener('change', onMedia);
+  touch.addEventListener('change', onMedia);
 
   // at: the reader's place for "Continue reading", which app.js asks for while the mode is on. seek: app.js sends the stored place here.
   window.mfPara = {

@@ -9,7 +9,8 @@ const routes = inOrder.filter((s) => !isFiller(s)).map((s) => s.route);
     let from = '';
     try { from = new URL(document.referrer).pathname; } catch {}
     const pool = routes.filter((r) => r !== from);
-    location.replace(pool[Math.floor(Math.random() * pool.length)]);
+    const list = pool.length ? pool : routes;
+    location.replace(list[Math.floor(Math.random() * list.length)]);
   </script>
   <div class="list" data-random-page>
     <h1>Random section</h1>

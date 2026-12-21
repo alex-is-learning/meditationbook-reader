@@ -2,7 +2,8 @@
 import Base from '../layouts/Base.astro';
 import donate from '../config/donate.json';
 import Die from '../components/Die.astro';
-import { book, readable, duration, kindOf as kind, longDate, shortDate, question, timeOf } from '../lib/book.js';
+import { book, inOrder, readable, duration, kindOf as kind, longDate, shortDate, question, timeOf } from '../lib/book.js';
+import { pdfs } from '../lib/pdfs.js';
 const { stats, upstream, guidedTour } = book;
 const shelves = ['core', 'reference'].map((shelf) => {
   const volumes = book.volumes.filter((v) => v.shelf === shelf);
@@ -11,7 +12,6 @@ const shelves = ['core', 'reference'].map((shelf) => {
 });
 const heads = { core: 'Main text', reference: 'Lists, essays and appendixes' };
 const tourIds = new Set(guidedTour.flatMap((g) => g.sectionIds));
-const all = book.volumes.flatMap((v) => readable(v.items));
 const count = (list) => `${list.length} sections, ${duration(Math.round(list.reduce((n, s) => n + s.wordCount, 0) / 250))}`;
 const startWords = book.front.sections.reduce((n, s) => n + s.html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length, 0);
 // One full line of a volume's bar is two hours of reading, so the area of a bar is its length.
@@ -62,7 +62,7 @@ const linesOf = (list) => {
       <div class="lens" role="radiogroup" aria-label="Highlight">
         <button type="button" role="radio" aria-checked="true" data-lens="all">All</button>
         <button type="button" role="radio" aria-checked="false" data-lens="tour" data-note={`${tourIds.size} sections`}>Guided tour</button>
-        <button type="button" role="radio" aria-checked="false" data-lens="done" data-note={count(all.filter((s) => s.status === 'standard'))}>No drafts or stubs</button>
+        <button type="button" role="radio" aria-checked="false" data-lens="done" data-note={count(inOrder.filter((s) => s.status === 'standard'))}>No drafts or stubs</button>
         <button type="button" role="radio" aria-checked="false" data-lens="unread">Unread</button>
         <span class="lens-note" role="status"></span>
         <span class="key"><i class="k" data-tour></i>guided tour, {duration(Math.round(book.stats.guidedTourWords / 250))} <i class="k draft"></i>draft <i class="k filler"></i>stub <i class="k is-read" data-tour></i>read by you</span>
@@ -112,7 +112,7 @@ const linesOf = (list) => {
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
-      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{(await import('../lib/pdfs.js')).pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a><a class="roll" href="/random/"><Die />Random section</a></p>
+      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a><a class="roll" href="/random/"><Die />Random section</a></p>
       <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (

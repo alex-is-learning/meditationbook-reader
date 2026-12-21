@@ -13,7 +13,11 @@ const INLINE_INTRO_WORDS = 150;
 
 const warnings = [];
 const warn = (kind, message) => warnings.push({ kind, message });
-const read = (f) => readFileSync(join(UP, f), 'utf8').replace(/\r\n?/g, '\n');
+const fileCache = new Map();
+const read = (f) => {
+  if (!fileCache.has(f)) fileCache.set(f, readFileSync(join(UP, f), 'utf8').replace(/\r\n?/g, '\n'));
+  return fileCache.get(f);
+};
 const git = (...a) => execFileSync('git', ['-C', UP, ...a], { encoding: 'utf8' }).trim();
 
 // ---------- Markdown to clean HTML ----------
@@ -197,9 +201,17 @@ function glossOf(title, body) {
   const name = title.match(/^p\d+\b/)?.[0];
   if (!name) return { gloss: null };
   if (glossList.has(name)) return { gloss: cleanTitle(glossList.get(name)), glossBy: 'collaborator' };
-  const raw = body.map((l) => squash(cheerio.load(md.renderInline(keepAngleWords(l.replace(/^[\s*]+/, ''))), null, false).text())).filter(Boolean);
-  const own = raw.slice(0, 12).map((l) => l.match(/^\[?(?:p\d+ |practice pith )?gloss: (.+?)\]?$/i)?.[1]).find(Boolean);
-  const first = raw.findIndex((l) => l.length > 12 && !/^\[old names/i.test(l));
+  const raw = [];
+  let own = null, first = -1;
+  for (const l of body) {
+    if (!l.trim()) continue;
+    const line = squash(cheerio.load(md.renderInline(keepAngleWords(l.replace(/^[\s*]+/, ''))), null, false).text());
+    if (!line) continue;
+    const idx = raw.push(line) - 1;
+    if (idx < 12 && !own) own = line.match(/^\[?(?:p\d+ |practice pith )?gloss: (.+?)\]?$/i)?.[1] ?? null;
+    if (first < 0 && line.length > 12 && !/^\[old names/i.test(line)) first = idx;
+    if (raw.length >= 12 && (own || (first >= 0 && (!raw[first].endsWith(':') || raw.length > first + 1)))) break;
+  }
   const opening = first < 0 ? '' : raw[first].endsWith(':') ? `${raw[first]} ${raw[first + 1] ?? ''}` : raw[first];
   const text = (own ?? opening).replace(/^(?:the )?full\/complete [^:]{0,40}:\s*/i, '').replace(/^\[([^[\]]*)\]$/, '$1').replace(/^"([^"]*)"$/, '$1');
   return { gloss: text.length <= 90 ? text.replace(/\.$/, '') : text.slice(0, 84).replace(/[\s,;/("]+\S*$/, '') + ' …', glossBy: 'opening' };
@@ -228,13 +240,15 @@ function buildNode(row, volume, parentId = null) {
 const volumes = volumesConfig.map((cfg) => ({ ...cfg, roots: [] }));
 const moved = { number: 0, shelf: 'reference', anchorId: 'recently-moved', title: 'recently moved', roots: [] };
 const firstVolumeRow = roots.findIndex((r) => volumesConfig.some((c) => matched(c, r)));
+const indexIds = new Set(idsIn(read('index.md')));
 roots.forEach((row, i) => {
   const vol = volumes.find((v) => matched(v, row));
-  if (vol) vol.roots.push(buildNode(row, vol));
-  else if (i > firstVolumeRow || (locate(row) && !usedChunks.has(locate(row).chunk))) {
+  if (vol) { vol.roots.push(buildNode(row, vol)); return; }
+  const found = locate(row);
+  if (i > firstVolumeRow || (found && !usedChunks.has(found.chunk))) {
     warn('volume', `The top-level contents entry "${row.title}" (#${row.target}) belongs to no known volume.`);
     moved.roots.push(buildNode(row, moved));
-  } else if (!locate(row) && !idsIn(read('index.md')).includes(row.target)) {
+  } else if (!found && !indexIds.has(row.target)) {
     warn('known', `The front-matter entry "${row.title}" (#${row.target}) has no target.`);
   }
 });
@@ -410,7 +424,6 @@ function decorate($) {
     $(n).replaceWith(html);
   });
   $('table').wrap('<div class="scroll"></div>');
-  $('a[href^="http"], p, li').each((_, el) => { if (/\S{40,}/.test($(el).clone().children().remove().end().text())) $(el).addClass('long'); });
 }
 
 function dedupeIds(docs) {
