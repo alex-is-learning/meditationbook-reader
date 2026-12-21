@@ -3,7 +3,7 @@
 @font-face { font-family: "ET Book"; src: url("/fonts/et-book-bold-line-figures.woff") format("woff"); font-weight: 700; font-display: swap; }
 
 :root {
-  --bg: #fffff8; --ink: #1a1a1a; --mute: #6b6b63; --rule: #dcdcd0; --lift: #fff;
+  --bg: #fffff8; --ink: #1a1a1a; --mute: #6b6b63; --rule: #dcdcd0; --lift: #fff; --aside: #f5f5ea;
   --link: #1f4f8f; --draft: #8a6210; --gl: #b4b2a2;
   /* One colour for each state of a section. The second value of each pair is the pale colour of a section that you did not read. */
   --tour: #00694a; --tour-un: #91b9a6; --plain: #94928d; --plain-un: #cdcbc5; --rough: #e2a520; --rough-un: #f4d6a3; --stub: #d02e1e; --stub-un: #f5a598;
@@ -14,7 +14,7 @@
 :root[data-size=s] { --r: .885; } :root[data-size=l] { --r: 1.106; } :root[data-size=xl] { --r: 1.272; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) {
-    --bg: #161613; --ink: #e6e4d9; --mute: #a09e92; --rule: #34332c; --lift: #201f1b;
+    --bg: #161613; --ink: #e6e4d9; --mute: #a09e92; --rule: #34332c; --lift: #201f1b; --aside: #1e1d19;
     --link: #95bae8; --draft: #d8b25c; --gl: #6c6a5e;
     --tour: #56d1a3; --tour-un: #356551; --plain: #706f68; --plain-un: #3d3c38; --rough: #e7b551; --rough-un: #6e5931; --stub: #d24e3e; --stub-un: #683128;
     --on-deep: #161613; --on-light: #161613; --stub-ink: #e06a5a;
@@ -23,7 +23,7 @@
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] {
   color-scheme: dark;
-  --bg: #161613; --ink: #e6e4d9; --mute: #a09e92; --rule: #34332c; --lift: #201f1b;
+  --bg: #161613; --ink: #e6e4d9; --mute: #a09e92; --rule: #34332c; --lift: #201f1b; --aside: #1e1d19;
   --link: #95bae8; --draft: #d8b25c; --gl: #6c6a5e;
   --tour: #56d1a3; --tour-un: #356551; --plain: #706f68; --plain-un: #3d3c38; --rough: #e7b551; --rough-un: #6e5931; --stub: #d24e3e; --stub-un: #683128;
   --on-deep: #161613; --on-light: #161613; --stub-ink: #e06a5a;
@@ -232,7 +232,18 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
 :root[data-font=sans] .page { font-family: var(--sans); }
 :root[data-width=narrow] :is(.page, .end) { max-width: 600px; } :root[data-width=wide] :is(.page, .end) { max-width: 940px; }
 .resume { margin-bottom: 18px; } .resume b { font-size: 1.2rem; }
-@media (min-width: 1061px) { .begin:has(.resume:not([hidden])) .resume { margin-bottom: 10px; padding-top: 8px; } .begin:has(.resume:not([hidden])) ol li { padding-block: 5px; } .begin:has(.resume:not([hidden])) .also { margin-top: 6px; row-gap: 2px; } }
+/* Above 1060 px the right column is a panel in a shade of the page colour, so that it reads as apart from the list of volumes.
+   The shade is not a hue, because green, amber, red and grey mean the state of a section. "Continue reading" has the look of the tour below it: a heading, then one row. */
+@media (min-width: 1061px) {
+  .front { grid-template-columns: minmax(0, 1fr) 348px; column-gap: 28px; }
+  .begin { align-self: start; padding: 12px 16px 14px; background: var(--aside); border-radius: 3px; }
+  .begin h2 { padding-top: 0; }
+  .resume { grid-template-columns: 1fr auto; column-gap: 14px; align-items: baseline; margin-bottom: 12px; padding: 0 0 5px; border-top: 0; border-bottom: 1px solid var(--rule); }
+  .resume > span:first-child { grid-column: 1 / -1; margin-bottom: 8px; font: inherit; font-size: 1.2rem; font-style: italic; color: var(--ink); }
+  .begin .resume > span:first-child::before { margin-right: 8px; }
+  .resume b { font-size: inherit; line-height: 1.3; text-wrap: pretty; } .resume > span:last-child { white-space: nowrap; }
+  .begin:has(.resume:not([hidden])) ol li { padding-block: 5px; } .begin:has(.resume:not([hidden])) .also { margin-top: 6px; row-gap: 2px; }
+}
 .next kbd, .prev kbd { margin-left: 6px; }
 
 @media (max-width: 1060px) {
