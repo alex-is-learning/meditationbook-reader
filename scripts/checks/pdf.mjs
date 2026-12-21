@@ -46,6 +46,7 @@ const squash = (s) => s.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
 const sectionDepth = new Map(bookJson.front.sections.filter((x) => x.id).flatMap((x) => [x.id, ...(x.aliasIds ?? [])].map((id) => [id, 1])));
 const markDepth = (it, d) => { for (const id of [it.id, ...(it.aliasIds ?? [])]) if (!sectionDepth.has(id)) sectionDepth.set(id, d); (it.children ?? []).forEach((c) => markDepth(c, d + 1)); };
 bookJson.volumes.forEach((v) => v.items.forEach((it) => markDepth(it, 1)));
+for (const v of JSON.parse(readFileSync('src/config/volumes.json', 'utf8'))) if (v.anchorId && !v.anchorId.endsWith('*')) sectionDepth.set(v.anchorId, 0);
 const TITLE_MAX = 90;
 const DEPTH_MAX = 6;
 const expectedLines = (doc, { flat, sectionsOnly }) => {
@@ -58,13 +59,16 @@ const expectedLines = (doc, { flat, sectionsOnly }) => {
     if (!text) return;
     const known = [h, ...$h.find('[id]').toArray()].map((e) => e.attribs.id).filter(Boolean).find((id) => sectionDepth.has(id));
     const level = Number(h.name[1]);
-    if (known !== undefined || sec === null) { sec = { depth: known === undefined || flat ? 0 : sectionDepth.get(known), inner: [] }; rows.push({ h, text, level, section: true, sec }); }
-    else if (!sectionsOnly) { sec.inner.push(level); rows.push({ h, text, level, section: false, sec }); }
+    if (known !== undefined || sec === null) { sec = { depth: known === undefined || flat ? 0 : sectionDepth.get(known), stack: [level] }; rows.push({ h, text, level, section: true, depth: sec.depth }); }
+    else if (!sectionsOnly) {
+      while (sec.stack.length && sec.stack.at(-1) >= level) sec.stack.pop();
+      rows.push({ h, text, level, section: false, depth: sec.depth + sec.stack.length });
+      sec.stack.push(level);
+    }
   });
   for (const r of rows) {
     r.id = r.h.attribs.id;
     r.title = r.text.replace(/\s*:$/, '');
-    r.depth = r.section ? r.sec.depth : r.sec.depth + 1 + r.level - Math.min(...r.sec.inner);
   }
   const least = Math.min(...rows.map((r) => r.depth));
   for (const r of rows) r.d = Math.min(r.depth - least, DEPTH_MAX);
