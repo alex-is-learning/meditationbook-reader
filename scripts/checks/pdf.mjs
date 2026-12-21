@@ -40,6 +40,70 @@ const donate = donateOf(raw);
 if (donate.length !== 2) faults.push(`his page has ${donate.length} donation addresses, need his Patreon link and his PayPal button`);
 const appendixIds = new Set($('[id]').toArray().map((e) => e.attribs.id).filter((id) => /^appendix-\d+-/.test(id)));
 
+const bookJson = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
+// The contents page is worked out here from the headings of each slice and from book.json, not read from the render script.
+const squash = (s) => s.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
+const sectionDepth = new Map(bookJson.front.sections.filter((x) => x.id).flatMap((x) => [x.id, ...(x.aliasIds ?? [])].map((id) => [id, 1])));
+const markDepth = (it, d) => { for (const id of [it.id, ...(it.aliasIds ?? [])]) if (!sectionDepth.has(id)) sectionDepth.set(id, d); (it.children ?? []).forEach((c) => markDepth(c, d + 1)); };
+bookJson.volumes.forEach((v) => v.items.forEach((it) => markDepth(it, 1)));
+for (const v of JSON.parse(readFileSync('src/config/volumes.json', 'utf8'))) if (v.anchorId && !v.anchorId.endsWith('*')) sectionDepth.set(v.anchorId, 0);
+const TITLE_MAX = 90;
+const DEPTH_MAX = 6;
+const expectedLines = (doc, { flat, sectionsOnly }) => {
+  const rows = [];
+  let sec = null;
+  doc('h1, h2, h3, h4, h5, h6').each((_, h) => {
+    const $h = doc(h);
+    if ($h.closest('.pdf-front, .pdf-contents').length) return;
+    const text = squash($h.text());
+    if (!text) return;
+    const known = [h, ...$h.find('[id]').toArray()].map((e) => e.attribs.id).filter(Boolean).find((id) => sectionDepth.has(id));
+    const level = Number(h.name[1]);
+    if (known !== undefined || sec === null) { sec = { depth: known === undefined || flat ? 0 : sectionDepth.get(known), stack: [level] }; rows.push({ h, text, level, section: true, depth: sec.depth }); }
+    else if (!sectionsOnly) {
+      while (sec.stack.length && sec.stack.at(-1) >= level) sec.stack.pop();
+      rows.push({ h, text, level, section: false, depth: sec.depth + sec.stack.length });
+      sec.stack.push(level);
+    }
+  });
+  for (const r of rows) {
+    r.id = r.h.attribs.id;
+    r.title = r.text.replace(/\s*:$/, '');
+  }
+  const least = Math.min(...rows.map((r) => r.depth));
+  for (const r of rows) r.d = Math.min(r.depth - least, DEPTH_MAX);
+  return rows.length < 2 ? [] : rows;
+};
+
+// Skia writes each object as plain text with a classic xref table, so the page tree, the link annotations and /Dests are read from the bytes.
+const pdfName = (n) => Buffer.from(n.replace(/#([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf8');
+const readPdf = (buf) => {
+  const t = buf.toString('latin1');
+  const xref = Number(t.slice(t.lastIndexOf('startxref') + 9).match(/\d+/)?.[0]);
+  const head = t.slice(xref, xref + 64).match(/^xref\s+(\d+) (\d+)\s+/);
+  if (!head) return null;
+  const obj = (id) => { const from = xref + head[0].length + (id - Number(head[1])) * 20; const at = Number(t.slice(from, from + 10)); return t.slice(at, t.indexOf('endobj', at)); };
+  const root = obj(Number(t.slice(xref).match(/\/Root (\d+) 0 R/)[1]));
+  const order = [];
+  const walk = (id) => {
+    const o = obj(id);
+    const kids = /\/Type\s*\/Pages\b/.test(o) && o.match(/\/Kids\s*\[([^\]]*)\]/);
+    if (kids) for (const m of kids[1].matchAll(/(\d+) 0 R/g)) walk(Number(m[1]));
+    else order.push(id);
+  };
+  walk(Number(root.match(/\/Pages (\d+) 0 R/)[1]));
+  const pageOf = new Map(order.map((id, i) => [id, i + 1]));
+  const dests = new Map();
+  const d = root.match(/\/Dests (\d+) 0 R/);
+  if (d) for (const m of obj(Number(d[1])).matchAll(/\/([^\s/[\]<>()]+) \[(\d+) 0 R/g)) dests.set(pdfName(m[1]), pageOf.get(Number(m[2])));
+  const links = (page) => {
+    const o = obj(order[page - 1]);
+    const list = o.match(/\/Annots\s*\[([^\]]*)\]/)?.[1] ?? (o.match(/\/Annots (\d+) 0 R/) ? obj(Number(o.match(/\/Annots (\d+) 0 R/)[1])).match(/\[([^\]]*)\]/)?.[1] : '') ?? '';
+    return [...list.matchAll(/(\d+) 0 R/g)].map((m) => obj(Number(m[1]))).filter((a) => /\/Subtype\s*\/Link\b/.test(a)).map((a) => a.match(/\/Dest\s*\/([^\s/[\]<>()]+)/)?.[1]).filter(Boolean).map(pdfName);
+  };
+  return { pages: order.length, dests, links };
+};
+
 
 // The guided tour: his own tour-list section, then each section of the built tour page once, in the order of that page. Sections are found from the heading ids in book.json and his page, not from the render script.
 const tourExpected = (doc, bodyText) => {
@@ -103,10 +167,70 @@ say('%PDF header, no paypal but the donation link, no googletagmanager, the two 
 const names = tenFiles.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
 const sliceText = (f) => {
   const s = cheerio.load(readFileSync(sliceOf(f), 'utf8'));
-  s('.pdf-front').remove();
+  s('.pdf-front, .pdf-contents').remove();
   s('head').remove();
   return compact(s('body').text());
 };
+const contentsOf = new Map();
+const expectOf = (f) => {
+  const key = baseName(f);
+  if (!contentsOf.has(key)) {
+    const doc = existsSync(sliceOf(f)) ? cheerio.load(readFileSync(sliceOf(f), 'utf8')) : null;
+    contentsOf.set(key, doc && { doc, rows: expectedLines(doc, { flat: baseName(f) === 'meditationbook-guided-tour.pdf', sectionsOnly: key.startsWith('meditationbook-9-appendixes') }) });
+  }
+  return contentsOf.get(key);
+};
+if (!S.wide) {
+  const all25 = [...names, ...partFiles, ...(tourFile ? [tourFile] : [])];
+  let lines = 0, withPage = 0;
+  for (const f of all25) {
+    const e = expectOf(f);
+    if (!e) { faults.push(`${f}: no slice, so the contents page cannot be checked`); continue; }
+    const { doc, rows } = e;
+    const kids = doc('body').children().toArray();
+    if (!doc(kids[0]).is('div.pdf-front')) faults.push(`${f}: the slice does not start with div.pdf-front`);
+    const boxes = doc('.pdf-contents');
+    if (!rows.length) {
+      if (boxes.length) faults.push(`${f}: the slice has a contents page, but the file has fewer than 2 headings`);
+      continue;
+    }
+    withPage++;
+    lines += rows.length;
+    if (boxes.length !== 1 || !doc(kids[1]).is('div.pdf-contents')) { faults.push(`${f}: the slice must have one div.pdf-contents right after div.pdf-front (it has ${boxes.length})`); continue; }
+    const box = doc(boxes[0]);
+    const head = box.children().first();
+    if (!head.is('p.head') || head.text() !== 'Contents') faults.push(`${f}: the contents page does not start with p.head “Contents”`);
+    const as = box.children('a').toArray();
+    if (box.children().length !== as.length + 1) faults.push(`${f}: the contents page holds something besides p.head and its lines`);
+    if (as.length !== rows.length) faults.push(`${f}: the contents page has ${as.length} lines, the headings give ${rows.length}`);
+    const idCount = new Map();
+    doc('[id]').each((_, el) => idCount.set(el.attribs.id, (idCount.get(el.attribs.id) ?? 0) + 1));
+    rows.forEach((r, i) => {
+      const where = `${f}, line ${i + 1} (“${r.title.slice(0, 40)}”)`;
+      if (!r.id) { faults.push(`${where}: the heading has no id`); return; }
+      if (idCount.get(r.id) !== 1) faults.push(`${where}: id ${r.id} is on ${idCount.get(r.id)} elements, need exactly the heading`);
+      const a = as[i];
+      if (!a) return;
+      const $a = doc(a);
+      if (!$a.children().toArray().map((c) => `${c.name}.${c.attribs.class}`).every((c, j) => c === ['span.t', 'span.dots', 'span.n'][j]) || $a.children().length !== 3) faults.push(`${where}: the line is not span.t, span.dots, span.n`);
+      const href = a.attribs.href ?? '';
+      let target = href.slice(1);
+      try { target = decodeURIComponent(target); } catch {}
+      if (!href.startsWith('#') || target !== r.id) faults.push(`${where}: points to “${href}”, the heading has id ${r.id}`);
+      if ($a.find('.n').text() !== '') faults.push(`${where}: the number cell of the slice is not empty`);
+      if (a.attribs.style !== `--d:${r.d}`) faults.push(`${where}: indent is “${a.attribs.style}”, the headings give --d:${r.d}`);
+      const t = $a.find('.t').text();
+      if (!r.section && r.title.length > TITLE_MAX) {
+        const pre = t.slice(0, -1);
+        if (!t.endsWith('…') || !r.title.startsWith(pre) || pre.length > TITLE_MAX || !pre) faults.push(`${where}: a heading of ${r.title.length} characters needs a title cut at a word end with “…” (at most ${TITLE_MAX} before it), found “${t}”`);
+      } else if (t !== r.title) faults.push(`${where}: title is “${t}”, the heading gives “${r.title}”`);
+    });
+  }
+  const secSlices = existsSync(join(SLICES, 's')) ? readdirSync(join(SLICES, 's')).filter((x) => x.endsWith('.html')) : [];
+  for (const x of secSlices) if (cheerio.load(readFileSync(join(SLICES, 's', x), 'utf8'))('.pdf-contents').length) { faults.push(`s/${x}: a section slice has a contents page`); }
+  say(`contents page of the slices: ${withPage} of ${all25.length} slices have one (${lines} lines in all), the rest have fewer than 2 headings and none; each line equals the rules for count, order, title, target id, indent (worked out from the headings and book.json); each target id is on one element, the heading; ${secSlices.length} section slices have none`);
+}
+
 const whole9 = names.find((f) => f.split('-')[1] === '9');
 if (!S.wide) {
 const sliceFiles = existsSync(SLICES) ? names.map(sliceOf) : [];
@@ -150,6 +274,64 @@ if (whole9 && partFiles.length && existsSync(SLICES) && [whole9, ...partFiles].e
 
 if (pdftotext) {
   const restOf = new Map();
+  const crop = ['-y', '0', '-H', ...(S.wide ? ['568', '-W', '448'] : ['790', '-W', '595'])];
+  const pdfOf = new Map();
+  const readOf = (f) => { if (!pdfOf.has(f)) pdfOf.set(f, readPdf(bytes.get(f))); return pdfOf.get(f); };
+  let proved = 0, linesProved = 0;
+  // Returns the number of the last page before the book text: 1 when the file has no contents page.
+  const contentsProof = (f, pg) => {
+    const e = expectOf(f);
+    if (!e) return 1;
+    const e2 = e.doc.root().clone();
+    e2.find('.pdf-front, .pdf-contents, head').remove();
+    const start = compact(e2.find('body').text(), false).slice(0, 12);
+    const p1 = pg[0];
+    const afterNotice = compact(p1.slice(Math.max(p1.indexOf('collaborators.'), 0) + 'collaborators.'.length), false);
+    if (!e.rows.length) {
+      if (pg[1] !== undefined && compact(pg[1], false).startsWith('Contents') && !start.startsWith('Contents')) faults.push(`${f}: page 2 starts with “Contents”, but the file has fewer than 2 headings and no contents page`);
+      if (afterNotice) faults.push(`${f}: page 1 holds text after the notice (“${afterNotice.slice(0, 30)}”)`);
+      if (!compact(pg[1] ?? '', false).startsWith(start)) faults.push(`${f}: page 2 should start the book text with “${start}”, it starts with “${compact(pg[1] ?? '', false).slice(0, 12)}”`);
+      return 1;
+    }
+    const pdf = readOf(f);
+    if (!pdf) { faults.push(`${f}: no plain xref table, so the links and page numbers cannot be read`); return 1; }
+    if (pdf.pages !== pg.length) faults.push(`${f}: the page tree has ${pdf.pages} pages, pdftotext gives ${pg.length}`);
+    proved++;
+    linesProved += e.rows.length;
+    if (afterNotice) faults.push(`${f}: page 1 holds text after the notice (“${afterNotice.slice(0, 30)}”), the contents page must come after page 1`);
+    const lineTitles = e.doc('.pdf-contents > a').toArray().map((a) => e.doc(a).find('.t').text());
+    const want = e.rows.map((r, i) => {
+      const shown = lineTitles[i] ? lineTitles[i] : (r.title.length > TITLE_MAX && !r.section ? r.title.slice(0, TITLE_MAX) : r.title);
+      return { r, shown, page: pdf.dests.get(r.id) };
+    });
+    for (const w of want) if (w.page === undefined) faults.push(`${f}: /Dests has no entry for ${w.r.id} (“${w.r.title.slice(0, 40)}”)`);
+    // The contents pages are read as rows of text. Each line must be its title and the page of its destination, so a wrong number, a missing line or book text on the page is a different row.
+    const top = Math.min(pg.length, 3 + Math.ceil(e.rows.length / 8));
+    const laid = run(pdftotext, ['-layout', '-f', '2', '-l', String(top), ...crop, join(S.dir, f), '-']).split('\f');
+    const rows = laid.flatMap((t, i) => t.split('\n').filter((l) => l.trim()).map((l) => ({ page: i + 2, text: compact(l, false) })));
+    const expectRows = [{ text: 'Contents' }, ...want.map((w) => ({ text: compact(w.shown + (w.page ?? '?'), false), w }))];
+    let at = 0, lastPage = 1, bad = null;
+    for (const x of expectRows) {
+      let got = '';
+      while (at < rows.length && got.length < x.text.length) { got += rows[at].text; lastPage = rows[at].page; at++; }
+      if (got !== x.text) { bad = x; faults.push(`${f}: ${x.w ? `contents line “${x.w.shown.slice(0, 40)}” reads “${got.slice(0, 80)}”, expected title and page ${x.w.page}` : `page 2 starts with “${got.slice(0, 40)}”, expected “Contents”`}`); break; }
+    }
+    const k = lastPage;
+    if (!bad && rows.slice(at).some((r) => r.page === k)) faults.push(`${f}: page ${k}, the last contents page, holds text after the last line (book text on the contents page)`);
+    if (rows[0]?.page !== 2) faults.push(`${f}: the contents do not start on page 2`);
+    const need = new Map(e.rows.map((r) => [r.id, 0]));
+    let onPages = 0;
+    for (let q = 2; q <= k; q++) for (const d of pdf.links(q)) if (need.has(d)) { need.set(d, need.get(d) + 1); onPages++; }
+    if (onPages !== e.rows.length || [...need.values()].some((n) => n !== 1)) faults.push(`${f}: pages 2 to ${k} hold ${onPages} link annotations to lines of the contents, there are ${e.rows.length} lines; ${[...need].filter(([, n]) => n !== 1).slice(0, 5).map(([id, n]) => `${id}: ${n}`).join(', ')}`);
+    const bookPage = compact(pg[k] ?? '', false);
+    if (!bookPage.startsWith(start)) faults.push(`${f}: page ${k + 1} should start the book text with “${start}”, it starts with “${bookPage.slice(0, 12)}”`);
+    for (const w of want) {
+      if (w.page === undefined) continue;
+      if (w.page <= k) faults.push(`${f}: “${w.r.title.slice(0, 40)}” points to page ${w.page}, a contents page`);
+      else if (!compact(pg[w.page - 1] ?? '', false).includes(compact(w.r.text, false).slice(0, 24))) faults.push(`${f}: “${w.r.title.slice(0, 40)}” points to page ${w.page}, which does not hold that heading`);
+    }
+    return k;
+  };
   for (const f of [...names, ...partFiles, ...(tourFile ? [tourFile] : [])]) {
     const first = run(pdftotext, ['-f', '1', '-l', '1', join(S.dir, f), '-']);
     if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`${f}: the notice is not on page 1`);
@@ -159,12 +341,17 @@ if (pdftotext) {
     if (!/meditationbook\.page/.test(first)) faults.push(`${f}: the link text meditationbook.page is not on page 1`);
     if (!/\/URI\s*\(https:\/\/meditationbook\.page\/\)/.test(bytes.get(f).toString('latin1'))) faults.push(`${f}: no link to https://meditationbook.page/ in the file`);
     // The crop leaves out the footer, which holds the page numbers.
-    const text = run(pdftotext, ['-y', '0', '-H', ...(S.wide ? ['568', '-W', '448'] : ['790', '-W', '595']), join(S.dir, f), '-']);
-    const afterNotice = text.slice(text.search(/collaborators\.\s/) );
-    const rest = afterNotice.slice(afterNotice.indexOf('collaborators.') + 'collaborators.'.length);
+    const text = run(pdftotext, [...crop, join(S.dir, f), '-']);
+    const pg = text.split('\f');
+    if (pg.at(-1).trim() === '') pg.pop();
+    const k = contentsProof(f, pg);
+    const p1 = pg[0];
+    const at = p1.search(/collaborators\.\s/);
+    const rest = (at < 0 ? '' : p1.slice(p1.indexOf('collaborators.', at) + 'collaborators.'.length)) + pg.slice(k).join('');
     restOf.set(f, compact(rest, false));
   }
   const all = names.map((f) => restOf.get(f)).join('');
+  say(`contents page of each of the ${proved} PDFs that have one (${linesProved} lines): the contents start on page 2 and page 1 holds nothing after the notice; the rows of pages 2 to k read “Contents” then each title with the page of its /Dests entry, in order, with no book text on them; pages 2 to k hold one link annotation to each line id, and each destination is a book page that holds the start of its heading; page k+1 starts the book text; a file with no contents page has none on page 2 and its book text follows the notice`);
   say(`notice, donation line, link text on page 1 and link to the original in each of the ${names.length + partFiles.length + (tourFile ? 1 : 0)} PDFs (pdftotext)`);
   // The numbers of an ordered list are drawn by the browser and show up in the PDF text.
   const $n = cheerio.load(shown);
@@ -263,7 +450,6 @@ else faults.push(`${WIDE} is missing: the second set was not made`);
 // Per-section A4 PDFs for every readable section outside volume 9 (volume 9's appendixes are checked as partFiles above).
 const SEC = join(PDF, 's');
 const SEC_LIST = 'src/generated/section-pdfs.json';
-const bookJson = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
 const readableOf = (ns) => ns.flatMap((n) => [...(n.isContainer ? [] : [n]), ...readableOf(n.children)]);
 const expectedSecFiles = bookJson.volumes.filter((v) => v.number !== 9).flatMap((v) => readableOf(v.items).map((s) => `${s.id}.pdf`)).sort();
 if (!existsSync(SEC)) faults.push(`${SEC} is missing: per-section PDFs were not made`);
@@ -295,6 +481,7 @@ else {
       if (!/unofficial, non-commercial copy of Mark.s book/.test(first.replace(/\s+/g, ' '))) faults.push(`s/${f}: the notice is not on page 1`);
       if (!first.replace(/\s+/g, '').includes('PleaseconsiderdonatingtoMark:patreon.com/meditationstufforPayPal.')) faults.push(`s/${f}: the donation line is not on page 1`);
       if (!/meditationbook\.page/.test(first)) faults.push(`s/${f}: the link text meditationbook.page is not on page 1`);
+      if (/^\s*Contents\s*$/m.test(run(pdftotext, ['-f', '2', '-l', '2', join(SEC, f), '-']).split('\n').find((l) => l.trim()) ?? '')) faults.push(`s/${f}: page 2 starts with “Contents”, a section PDF has no contents page`);
     }
     ran.push(`notice, donation line and link text on page 1 in all ${secFiles.length} section PDFs (pdftotext)`);
   } else skipped.push('section PDFs page 1 notice (pdftotext is not installed)');
