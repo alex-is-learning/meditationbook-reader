@@ -56,7 +56,7 @@ const expectedLines = (doc, { flat, sectionsOnly }) => {
     const $h = doc(h);
     if ($h.closest('.pdf-front, .pdf-contents').length) return;
     const text = squash($h.text());
-    if (!text) return;
+    if (!/[\p{L}\p{N}]/u.test(text)) return;
     const known = [h, ...$h.find('[id]').toArray()].map((e) => e.attribs.id).filter(Boolean).find((id) => sectionDepth.has(id));
     const level = Number(h.name[1]);
     if (known !== undefined || sec === null) { sec = { depth: known === undefined || flat ? 0 : sectionDepth.get(known), stack: [level] }; rows.push({ h, text, level, section: true, depth: sec.depth }); }

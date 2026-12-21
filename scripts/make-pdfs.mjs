@@ -249,7 +249,8 @@ function addContents(p, { flat = false, sectionsOnly = false } = {}) {
     const known = $c(h).find('[id]').addBack('[id]').toArray().map((e) => e.attribs.id).find((id) => depthOfId.has(id));
     const level = Number(h.name[1]);
     const title = squash($c(h).text()).replace(/\s*:$/, '');
-    if (!title) return;
+    // A heading with no letter and no digit is one of his dividers ("-", "---"), not a title.
+    if (!/[\p{L}\p{N}]/u.test(title)) return;
     const inner = known === undefined && section !== null;
     if (!inner) section = { depth: known === undefined || flat ? 0 : depthOfId.get(known), levels: [level] };
     else if (sectionsOnly) return;
