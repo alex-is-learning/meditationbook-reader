@@ -225,9 +225,9 @@ const everyPart = [tour, ...parts, ...appendixParts];
 // ---------- Contents page ----------
 
 // A file with two headings or more gets a contents page after its title page: one line for each heading, as a link to it, with its page number.
-// The indent of a section is its depth in his own table of contents. A heading inside a section is one step below its section, and deeper by its heading level.
+// The indent of a section is its depth in his own table of contents, and a volume heading is at the left edge. A heading inside a section nests under the heading of its section by its heading level, as an outline does: the same level is the same indent.
 // A section title is whole. A heading inside a section that is longer than TITLE_MAX characters is cut at a word end, because some of his headings are whole paragraphs.
-const depthOfId = new Map(bookData.front.sections.filter((s) => s.id).map((s) => [s.id, 1]));
+const depthOfId = new Map([...volumes.filter((v) => !v.anchorId.endsWith('*')).map((v) => [v.anchorId, 0]), ...bookData.front.sections.filter((s) => s.id).map((s) => [s.id, 1])]);
 const markDepth = (it, d) => {
   for (const id of [it.id, ...(it.aliasIds ?? [])]) if (!depthOfId.has(id)) depthOfId.set(id, d);
   it.children.forEach((c) => markDepth(c, d + 1));
@@ -251,14 +251,18 @@ function addContents(p, { flat = false, sectionsOnly = false } = {}) {
     const title = squash($c(h).text()).replace(/\s*:$/, '');
     if (!title) return;
     const inner = known === undefined && section !== null;
-    if (!inner) section = { depth: known === undefined || flat ? 0 : depthOfId.get(known), top: 6 };
+    if (!inner) section = { depth: known === undefined || flat ? 0 : depthOfId.get(known), levels: [level] };
     else if (sectionsOnly) return;
-    else section.top = Math.min(section.top, level);
+    let depth = section.depth;
+    if (inner) {
+      while (section.levels.length && section.levels.at(-1) >= level) section.levels.pop();
+      depth += section.levels.length;
+      section.levels.push(level);
+    }
     if (!h.attribs.id) h.attribs.id = `pdf-h-${n + 1}`;
-    rows.push({ id: h.attribs.id, title: inner ? cutTitle(title) : title, section, level, inner });
+    rows.push({ id: h.attribs.id, title: inner ? cutTitle(title) : title, depth });
   });
   if (rows.length < 2) return;
-  for (const r of rows) r.depth = r.inner ? r.section.depth + 1 + r.level - r.section.top : r.section.depth;
   const least = Math.min(...rows.map((r) => r.depth));
   p.html = $c.html();
   p.entries = rows.map((r) => r.id);
