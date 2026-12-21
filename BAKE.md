@@ -84,6 +84,15 @@ Run 10 (20 Dec 2026): glossary hover cards. The owner asked for the definition o
 - [x] Run 10: a preview address serves the feature, and the live site has no glossary mark before the owner's yes (mechanical: curl of both): the preview of `03109eb` has 121 marks on the test page and serves `/glossary-cards.json`. The live site has 0 marks on the same page and 404 for that file (lead and reviewer)
 - [x] Run 10: the line is calm on the page with the most glossary words at 1409 by 749 (judgement: the lead picks one of three line styles from pictures): the lead picked the dotted 1 px line in `#b4b2a2` (dark `#6c6a5e`) over a weaker one and a dashed one. The reviewer looked at its own pictures in light and dark: clearly weaker than a link, the page is calm
 
+Run 11, a contents page in each PDF (2026-12-21, budget 2 hours, lead Fable 5.2, one Sonnet worker for the check, a fresh Sonnet reviewer). Goal: each smaller PDF of `/pdf/` has its own contents page with links that work on a tablet, in both layouts, and the owner's reMarkable has the wider-margins set in a new subfolder. Your call: one line for each heading of the file, with its page number; the whole volume 9 file lists its 14 appendixes only; a file with one heading has no contents page; the section files of `/pdf/s/` have none. Don't touch: Mark's words, the older files on the reMarkable, the other site sentences.
+- [ ] Run 11: each of the 25 PDFs of `/pdf/` with two headings or more has a contents page after its title page, in both layouts, with one line for each heading, and no other file has one (mechanical: npm run check:pdf)
+- [ ] Run 11: each line of a contents page is a link inside the file to its heading, and the number on the line is the page of that heading (mechanical: npm run check:pdf reads the link annotations, the destinations and the printed numbers)
+- [ ] Run 11: the PDFs still hold the words of his page, with the contents page left out of the comparison and no limit raised (mechanical: npm run check)
+- [ ] Run 11: each check passes on a GitHub machine at the head of `main` (mechanical: checks.yml says RESULT: success)
+- [ ] Run 11: the live site serves the new files (mechanical: a live wider-margins file has the contents page, the links and the right page numbers)
+- [ ] Run 11: the owner's reMarkable has the 25 wider-margins files in a new subfolder, and each older file is still there (mechanical: the list of the tablet's folder)
+- [ ] Run 11: the contents page is easy to read and to tap on the tablet page size (judgement: pictures of the pages, a fresh reviewer)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
