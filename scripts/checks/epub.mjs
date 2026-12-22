@@ -217,6 +217,11 @@ const checkEpub = (f, dir, names) => {
     if (all.length !== his.length) linkBad.push(`${all.length} links in the chapters, his page has ${his.length} there`);
     const idsInFile = whole ? rule.ids : idsOfSlice(slice, rule);
     const lines = whole ? new Map() : lineOfId(slice, rows);
+    // No link leaves the file for an id that the file holds, however he wrote the address (he wrote about 30 as full addresses).
+    for (const { name, a } of all) {
+      const h = a.attribs.href ?? '';
+      if (h.startsWith('https://meditationbook.page/#') && idsInFile.has(fragmentOf(h.slice('https://meditationbook.page/'.length)))) linkBad.push(`a link in ${name} opens “${h}”, and this file holds that id`);
+    }
     all.slice(0, his.length).forEach(({ name, a }, i) => {
       if (all.length !== his.length) return;
       const w = wantedLink(rule, his[i].attribs.href, idsInFile, lines);

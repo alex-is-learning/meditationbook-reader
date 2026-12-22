@@ -45,14 +45,20 @@ const raw = readFileSync(join(UP, 'index.html'), 'utf8');
 const firstHeading = raw.indexOf('<h1');
 if (firstHeading < 0) fail('his page has no h1 heading.');
 // The notes above the first heading hold his own markup (script, button, form), so only the book itself gets the hidden-words rule.
-const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(firstHeading), { markdown: false }));
+// The rule stops at his last </body>: that tag and </html> are real tags, and the rule showed them as words at the end of the last file.
+const bodyEnd = raw.lastIndexOf('</body>');
+const bookEnd = bodyEnd > firstHeading ? bodyEnd : raw.length;
+const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(firstHeading, bookEnd), { markdown: false }) + raw.slice(bookEnd));
 const authorCss = $('head style').toArray().map((e) => $(e).html()).join('\n');
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 $('body').contents().filter((_, n) => n.type === 'comment').remove();
+// He wrote about 30 links to a place in his own page as a full address. They get the rule of a “#” link, so that a file with the target does not send the reader to the web.
 // A link of his with no “#” and no scheme (one now, “185h”) is an address on his site. In a file it otherwise points at the build machine.
 $('body a[href]').each((_, e) => {
   const h = e.attribs.href;
-  if (h && !h.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(h)) e.attribs.href = new URL(h, upstream.canonicalUrl).href;
+  if (!h) return;
+  if (h.startsWith(`${upstream.canonicalUrl}#`)) e.attribs.href = h.slice(upstream.canonicalUrl.length);
+  else if (!h.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(h)) e.attribs.href = new URL(h, upstream.canonicalUrl).href;
 });
 const nodes = $('body').contents().toArray();
 
@@ -64,8 +70,13 @@ nodes.forEach((n, i) => {
 });
 
 // A line of one of his lists: an anchor with an id of its own that links to another id (a line of his table of contents, a name in the list of the small practices).
+// An id that his page has twice counts at its first place, as in a browser.
 const lineTo = new Map();
-$('a[id][href^="#"]').each((_, e) => {
+const idSeen = new Set();
+$('body [id]').each((_, e) => {
+  if (idSeen.has(e.attribs.id)) return;
+  idSeen.add(e.attribs.id);
+  if (e.name !== 'a' || !(e.attribs.href ?? '').startsWith('#')) return;
   let to = e.attribs.href.slice(1);
   try { to = decodeURIComponent(to); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
   if (to && to !== e.attribs.id && topOf.has(to)) lineTo.set(e.attribs.id, to);

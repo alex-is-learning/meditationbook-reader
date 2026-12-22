@@ -62,7 +62,7 @@ ${body}
 </html>
 `;
 
-const STYLE = `body { line-height: 1.4; }
+const STYLE = `body { line-height: 1.4; overflow-wrap: break-word; word-wrap: break-word; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.2em 0 .6em; page-break-after: avoid; break-after: avoid; }
 h1 { font-size: 1.4em; }
 h2 { font-size: 1.25em; }
@@ -281,14 +281,15 @@ ${docs.map(([id]) => `<itemref idref="${id}"/>`).join('\n')}
 
 const face = (weight, f) => `@font-face{font-family:'Cover';font-weight:${weight};src:url(data:font/ttf;base64,${readFileSync(join(FONT_DIR, f)).toString('base64')})}`;
 const faces = face(400, 'Tinos-Regular.ttf') + face(700, 'Tinos-Bold.ttf');
-const coverHtml = (line) => `<!doctype html><meta charset="utf-8"><style>${faces}
+const coverHtml = (file) => `<!doctype html><meta charset="utf-8"><style>${faces}
 body { margin: 0; width: 1200px; height: 1920px; box-sizing: border-box; padding: 200px 110px 110px; display: flex; flex-direction: column; background: #fff; color: #000; font-family: 'Cover', serif; }
 p { margin: 0; }
 .name { font-size: 128px; font-weight: 700; line-height: 1.1; }
 .by { font-size: 46px; margin-top: 60px; }
 .line { font-size: 62px; line-height: 1.25; margin-top: 150px; border-top: 4px solid #000; padding-top: 60px; }
+.what { font-size: 50px; line-height: 1.25; margin-top: 28px; }
 .foot { margin-top: auto; font-size: 36px; line-height: 1.5; }
-</style><p class="name">${esc(NAME)}</p><p class="by">${esc(BY)}</p><p class="line">${esc(line)}</p><p class="foot">Unofficial copy<br>${SITE_NAME}</p>`;
+</style><p class="name">${esc(NAME)}</p><p class="by">${esc(BY)}</p><p class="line">${esc(file.line)}</p>${file.volume ? `<p class="what">${esc(file.title)}</p>` : ''}<p class="foot">Unofficial copy<br>${SITE_NAME}</p>`;
 
 // ---------- All files ----------
 
@@ -299,7 +300,7 @@ try {
   const tab = await browser.newPage();
   await tab.setViewport({ width: 1200, height: 1920 });
   for (const file of files) {
-    await tab.setContent(coverHtml(file.line), { waitUntil: 'load' });
+    await tab.setContent(coverHtml(file), { waitUntil: 'load' });
     await tab.evaluate(() => document.fonts.ready);
     const cover = Buffer.from(await tab.screenshot({ type: 'png' }));
 

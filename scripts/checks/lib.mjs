@@ -290,7 +290,10 @@ export function locateSections(oracle, dist) {
 const BROWSER_TAGS = new Set('a span br center em strong b i u s sub sup small p div blockquote ul ol li hr code pre table thead tbody tr th td h1 h2 h3 h4 h5 h6'.split(' '));
 export function shownPage(raw) {
   const cut = raw.indexOf('<h1');
-  const $ = cheerio.load(raw.slice(0, cut) + raw.slice(cut).replace(/<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, _s, tag) => (BROWSER_TAGS.has(tag.toLowerCase()) ? m : '&lt;' + m.slice(1))));
+  // His last </body> and </html> are real tags and not words of the book: a reviewer saw them as text at the end of the last file.
+  const last = raw.lastIndexOf('</body>');
+  const end = last > cut ? last : raw.length;
+  const $ = cheerio.load(raw.slice(0, cut) + raw.slice(cut, end).replace(/<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, _s, tag) => (BROWSER_TAGS.has(tag.toLowerCase()) ? m : '&lt;' + m.slice(1))) + raw.slice(end));
   $('body script, body noscript, body #darkmode, body .paypal-button').remove();
   return $;
 }
@@ -357,7 +360,15 @@ export function linkRule($, bookJson, volumes) {
     return { at: startAt(Math.min(...found, nodes.length)), label: it.title.match(/^appendix \d+/i)?.[0].toLowerCase() ?? `vol. 9, part ${i + 1}` };
   });
   const listLines = new Map();
-  $('body a[id][href^="#"]').each((_, a) => { const to = fragmentOf(a.attribs.href); if (to !== a.attribs.id && topOf.has(to)) listLines.set(a.attribs.id, to); });
+  // An id that is on his page twice counts at its first place, so only the first element with an id can be a list line.
+  const met = new Set();
+  $('body [id]').each((_, a) => {
+    if (met.has(a.attribs.id)) return;
+    met.add(a.attribs.id);
+    if (a.name !== 'a' || !(a.attribs.href ?? '').startsWith('#')) return;
+    const to = fragmentOf(a.attribs.href);
+    if (to !== a.attribs.id && topOf.has(to)) listLines.set(a.attribs.id, to);
+  });
   const labelOf = (id) => {
     const i = topOf.get(id);
     if (i < volumeStarts[0].at) return 'front matter';
@@ -378,6 +389,8 @@ export const lineOfId = (doc, rows) => {
 // What rule B wants for one of his links in one file.
 export function wantedLink(rule, href, idsInFile, lines) {
   if (href === undefined) return { kind: 0, href };
+  // He wrote some links to a place in his own page as a full address: rule B covers them as it covers a “#” link.
+  if (href.startsWith('https://meditationbook.page/#')) href = href.slice('https://meditationbook.page/'.length);
   // A link of his with no “#” and no scheme (one now, “185h”) is an address on his site, and a file must not point it at the machine that made the file.
   if (!href.startsWith('#')) return { kind: 0, href: /^[a-z][a-z0-9+.-]*:/i.test(href) ? href : new URL(href, 'https://meditationbook.page/').href };
   const id = fragmentOf(href);
