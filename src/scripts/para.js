@@ -4,6 +4,11 @@
 const FLAG = 'mfcstcm_para_v1';
 const BACK = 'mfcstcm_para_back_v1';
 const PLACE = 'mfcstcm_place_v1';
+// The page of small practices: one practice is one chunk, and a practice has a key, "aux:" and its address on the page.
+const STAR = 'mfcstcm_star_v1';
+const ONLY = 'mfcstcm_pstarred_v1';
+const PPLACE = 'mfcstcm_pplace_v1';
+const DIE = '<svg class="die" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" /><circle cx="5.2" cy="5.2" r="1.15" /><circle cx="10.8" cy="5.2" r="1.15" /><circle cx="8" cy="8" r="1.15" /><circle cx="5.2" cy="10.8" r="1.15" /><circle cx="10.8" cy="10.8" r="1.15" /></svg>';
 // Words: a chunk grows to MIN, stops before MAX, and an atom under SHORT never stands alone. A list or quote above SPLIT is cut at its items.
 const SHORT = 25, MIN = 60, MAX = 170, SPLIT = 220;
 const MEDIA = 'img, svg, table, pre, video, audio, iframe, canvas, figure, object, embed, math';
@@ -23,6 +28,7 @@ else {
   const lede = article.querySelector('.lede');
   const end = document.querySelector('nav.end');
   const here = document.querySelector('[data-mark]')?.dataset.mark;
+  const small = article.matches('.directory') && !!article.querySelector('.sub[data-p]');
   let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
 
   const leaf = (el, ctx) => {
@@ -98,6 +104,7 @@ else {
       u.bottom = bottomOf(u, r) + y;
       return u.el.getClientRects().length > 0;
     });
+    if (small) return buildSmall(shown);
     const atoms = [];
     let glued = false;
     for (const u of shown) {
@@ -124,6 +131,62 @@ else {
     chunks = out;
   }
 
+  // The page of small practices: the text before the first practice, then each practice whole, however short.
+  function buildSmall(shown) {
+    const by = new Map();
+    for (const u of shown) {
+      const el = u.el.closest('.sub');
+      if (!by.has(el)) by.set(el, []);
+      by.get(el).push(u);
+    }
+    chunks = [...by].map(([el, us]) => ({ units: us, words: us.reduce((sum, u) => sum + u.words, 0), key: el?.dataset.p ?? null }));
+  }
+
+  const starred = () => { try { const v = JSON.parse(localStorage.getItem(STAR))?.star; return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+  const starredChunks = () => { const s = starred(); return chunks.flatMap((c, k) => (c.key && Object.hasOwn(s, c.key) ? [k] : [])); };
+  // The starred chunks while "Starred only" is on, or null. With no star left the walk is the normal one.
+  const walkOnly = () => { if (!small || !session(ONLY)) return null; const list = starredChunks(); return list.length ? list : null; };
+  const stored = () => { let key = null; try { key = localStorage.getItem(PPLACE); } catch {} const k = key ? chunks.findIndex((c) => c.key === key) : -1; return k < 0 ? null : k; };
+
+  function keepPlace() {
+    const key = chunks[i]?.key;
+    // A browser limits how often the address changes, and Safari throws.
+    try { history.replaceState(history.state, '', `${location.pathname}${location.search}${key ? `#${key.slice(4)}` : ''}`); } catch {}
+    try { if (key) localStorage.setItem(PPLACE, key); else if (i === 0) localStorage.removeItem(PPLACE); } catch {}
+  }
+
+  function paintBar() {
+    if (!hud) return;
+    const list = walkOnly(), key = chunks[i]?.key;
+    const group = hud.querySelector('.pm-practice');
+    if (group) {
+      group.hidden = !key;
+      if (key) {
+        const tick = group.querySelector('[data-id]'), star = group.querySelector('[data-star]');
+        if (tick.dataset.id !== key) { tick.dataset.id = key; star.dataset.star = key; document.dispatchEvent(new Event('mf:paint')); }
+        const only = group.querySelector('[data-para-only]');
+        only.hidden = !starredChunks().length;
+        only.setAttribute('aria-pressed', !!list);
+      }
+    }
+    const count = !chunks[i] ? '' : list ? `${list.filter((k) => k <= i).length} / ${list.length} ★` : `${i + 1} / ${chunks.length}`;
+    hud.querySelector('[data-para-count]').textContent = count;
+  }
+
+  function randomPractice() {
+    const pool = (walkOnly() ?? chunks.flatMap((c, k) => (c.key ? [k] : []))).filter((k) => k !== i);
+    if (pool.length) show(pool[Math.floor(Math.random() * pool.length)]);
+  }
+
+  function toggleOnly() {
+    session(ONLY, session(ONLY) ? null : '1');
+    const list = walkOnly();
+    if (list && !list.includes(i)) show(list.find((k) => k > i) ?? list[0]); else paintBar();
+  }
+
+  const after = () => { const list = walkOnly(); return list ? list.find((k) => k > i) ?? chunks.length : i + 1; };
+  const before = () => { const list = walkOnly(); return list ? list.findLast((k) => k < i) ?? 0 : i - 1; };
+
   const chunkOf = (unit) => Math.max(0, chunks.findIndex((c) => c.units.includes(unit)));
   const chunkOfEl = (el) => { const u = el && units.find((x) => x.el === el || x.el.contains(el) || el.contains(x.el)); return u ? chunkOf(u) : null; };
   const span = () => (chunks.length ? Math.max(1, chunks.at(-1).units.at(-1).bottom - chunks[0].units[0].top) : 1);
@@ -147,11 +210,13 @@ else {
     }
     if (chunk) for (let el = chunk.units[0].el; el && el !== article; el = el.parentElement) el.classList.add('pm-first');
     root.classList.toggle('pm-end', i === chunks.length);
-    hud.querySelector('[data-para-count]').textContent = chunk ? `${i + 1} / ${chunks.length}` : '';
+    if (small && !starredChunks().length) session(ONLY, null);
+    paintBar();
     head.hidden = i === 0;
     scrollTo(0, 0);
     at = fracOf(i);
     if (here) try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {}
+    if (small) keepPlace();
   }
 
   function rebuild() {
@@ -172,10 +237,17 @@ else {
     hud = document.createElement('div');
     hud.className = 'pm-hud';
     hud.innerHTML = '<button type="button" data-para-prev aria-label="Previous">←</button><span data-para-count></span><button type="button" data-para-next aria-label="Next">→</button><button type="button" data-para-off>Esc</button>';
+    if (small) {
+      hud.insertAdjacentHTML('afterbegin', `<span class="pm-practice" hidden><span data-id=""><button type="button" class="tick">Tried</button></span><button type="button" data-star="">☆ Star</button><button type="button" data-para-random data-tip="Random practice (r)" aria-label="Random practice">${DIE}</button><button type="button" data-para-only aria-pressed="false">Starred only</button></span>`);
+      hud.querySelector('[data-para-random]').addEventListener('click', randomPractice);
+      hud.querySelector('[data-para-only]').addEventListener('click', toggleOnly);
+      // app.js toggles the star after this element has had the click.
+      hud.querySelector('[data-star]').addEventListener('click', () => setTimeout(paintBar));
+    }
     hud.querySelector('[data-para-prev]').addEventListener('click', () => prev());
     hud.querySelector('[data-para-next]').addEventListener('click', () => next());
     // A mouse click leaves the focus where it was, so Space still goes on after a click on the left arrow.
-    hud.addEventListener('mousedown', (e) => { if (e.target.closest('[data-para-prev], [data-para-next]')) e.preventDefault(); });
+    hud.addEventListener('mousedown', (e) => { if (e.target.closest('button:not([data-para-off])')) e.preventDefault(); });
     hud.querySelector('[data-para-off]').addEventListener('click', stop);
     // From the second chunk on the title is out of view, so a small copy of it stays above the text.
     head = document.createElement('div');
@@ -185,6 +257,7 @@ else {
     document.body.append(head, hud);
     build();
     let k = seen ? chunkOf(seen) : 0;
+    const kept = auto && small ? stored() : null;
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
       else if (location.hash.length > 1) {
@@ -192,7 +265,7 @@ else {
         try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {}
         k = chunkOfEl(target) ?? 0;
       }
-      else k = byFrac(placed());
+      else k = kept ?? byFrac(placed());
     }
     session(BACK, null);
     show(k);
@@ -221,8 +294,8 @@ else {
   const leave = (link, back) => { if (!link) return; if (back) session(BACK, '1'); location.href = link.href; };
   const more = () => root.scrollHeight - scrollY - innerHeight > 12;
   // A chunk that is taller than the window scrolls first, so its lower part is never skipped.
-  const next = () => { if (i < chunks.length && more()) scrollBy(0, innerHeight * 0.8); else if (i < chunks.length) show(i + 1); else leave(document.querySelector('.end .next'), false); };
-  const prev = () => { if (i < chunks.length && scrollY > 12) scrollBy(0, -innerHeight * 0.8); else if (i > 0) show(i - 1); else leave(document.querySelector('.end .prev'), true); };
+  const next = () => { if (i < chunks.length && more()) scrollBy(0, innerHeight * 0.8); else if (i < chunks.length) show(after()); else leave(document.querySelector('.end .next'), false); };
+  const prev = () => { if (i < chunks.length && scrollY > 12) scrollBy(0, -innerHeight * 0.8); else if (i > 0) show(before()); else leave(document.querySelector('.end .prev'), true); };
 
   // In the capture phase, so that this runs before the arrow keys of app.js, which leave a prevented key alone.
   document.addEventListener('keydown', (e) => {
@@ -232,6 +305,12 @@ else {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (key === 'p') { e.preventDefault(); if (on) stop(); else start(); return; }
     if (!on) return;
+    if (small && key === 'r') { e.preventDefault(); e.stopPropagation(); randomPractice(); return; }
+    if (small && (key === 's' || key === 't') && chunks[i]?.key) {
+      e.preventDefault();
+      if (!e.repeat) hud.querySelector(key === 's' ? '[data-star]' : '.tick').click();
+      return;
+    }
     if (key === ' ' && t?.closest('button, a, summary')) return;
     const step = { ArrowRight: next, PageDown: next, ArrowLeft: prev, PageUp: prev, Escape: stop, ' ': e.shiftKey ? prev : next }[key];
     if (!step || (e.shiftKey && key !== ' ')) return;
@@ -253,6 +332,7 @@ else {
   addEventListener('hashchange', () => toTarget(location.hash));
   // A second click on the same link changes no address, so no hashchange comes.
   article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) toTarget(a.getAttribute('href')); });
+  addEventListener('storage', (e) => { if (on && small && e.key === STAR) paintBar(); });
   let resized = null;
   addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
   const onMedia = () => { if (on && !wide()) stop(); };
@@ -261,9 +341,9 @@ else {
 
   // at: the reader's place for "Continue reading", which app.js asks for while the mode is on. seek: app.js sends the stored place here.
   window.mfPara = {
-    get on() { return on; }, get n() { return chunks.length; }, get i() { return i; }, get at() { return at; },
+    get on() { return on; }, get n() { return chunks.length; }, get i() { return i; }, get at() { return at; }, get key() { return on ? chunks[i]?.key ?? null : null; },
     go(k) { if (!on) start(); if (on) show(k); },
-    seek(frac) { if (on) show(byFrac(frac)); },
+    seek(frac) { if (on) show((small ? stored() : null) ?? byFrac(frac)); },
     stop,
   };
 

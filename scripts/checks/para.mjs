@@ -1,6 +1,7 @@
 // Paragraph mode in Chrome. Part A: on every section page, the steps together show each word of the normal page, in order. Part B: real key presses, clicks and reloads.
+// The page of small practices has its own chunk rule and its own journey (Part C).
 // PARA_ONLY=id,id limits Part A to those section ids.
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
 
 const { base, browser, open, ok, finish, DIST } = await chrome();
@@ -38,6 +39,7 @@ const WALK = (src) => {
   const mf = window.mfPara;
   const baseNodes = [...new Set(collect().out)];
   const index = new Map(baseNodes.map((n, i) => [n, i]));
+  const subs = document.querySelector('article.directory .sub[data-p]') ? [...document.querySelectorAll('article.page .sub')] : null;
   mf.go(0);
   const n = mf.n;
   const steps = [];
@@ -84,7 +86,17 @@ const WALK = (src) => {
   };
   const repeats = [];
   for (const [x, c] of seen) if (c > 1 && !lead(baseNodes[x])) repeats.push(x);
+  // One practice on each step: step 0 holds the text before the first practice, and step k holds the whole text of practice k.
+  let whole = null;
+  if (subs) {
+    const at = new Map(subs.map((el, k) => [el, k + 1]));
+    const want = [...subs.map(() => []), []];
+    baseNodes.forEach((x, i) => want[at.get(x.parentElement.closest('.sub')) ?? 0].push(i));
+    const wrong = steps.flatMap((s, k) => (String([...s.idx].sort((a, b) => a - b)) === String(want[k]) ? [] : [k]));
+    whole = { subs: subs.length, wrong: [wrong.length, wrong.slice(0, 5)] };
+  }
   return {
+    whole,
     base: baseNodes.length,
     n,
     endOk,
@@ -104,6 +116,7 @@ if (!pages.length) await finish();
 const fail = { load: [], coverage: [], order: [], repeats: [], small: [], n: [] };
 const empty = [];
 const nOf = new Map(), tall = [], words = [];
+let practices = null;
 let chunks = 0;
 const p = await open('');
 for (const [k, pg] of pages.entries()) {
@@ -118,6 +131,7 @@ for (const [k, pg] of pages.entries()) {
     continue;
   }
   nOf.set(pg.path, r.n);
+  if (r.whole) practices = { id: pg.id, path: pg.path, n: r.n, ...r.whole };
   if (!r.base) empty.push(pg.id);
   if (r.missing[0]) fail.coverage.push(`${pg.id}: ${r.missing[0]} of ${r.base} missed [${r.missing[1].join(' | ')}]`);
   if (r.orderBad[0]) fail.order.push(`${pg.id}: ${r.orderBad[0]} out of order [${r.orderBad[1].join(' | ')}]`);
@@ -127,7 +141,7 @@ for (const [k, pg] of pages.entries()) {
     chunks++;
     words.push(s.words);
     if (s.tall) tall.push({ path: pg.path, id: pg.id, step: i });
-    if (r.n > 1 && s.words < 25 && !s.media && s.height < 150) fail.small.push({ id: pg.id, step: i, words: s.words });
+    if (!r.whole && r.n > 1 && s.words < 25 && !s.media && s.height < 150) fail.small.push({ id: pg.id, step: i, words: s.words });
   });
 }
 await p.close();
@@ -141,6 +155,9 @@ ok('repeats: only the lead text of a split list item shows in two steps', fail.r
 fail.small.sort((a, b) => a.words - b.words);
 ok('no small chunk: each step has 25 words or more, unless it holds a table, picture or code, or is 150 px tall or more (a list of short items)', fail.small.length === 0, `${fail.small.length} steps; worst ${fail.small.slice(0, 3).map((s) => `${s.id} step ${s.step}: ${s.words}`).join(' | ')}`);
 ok('n is at least 1, and the end step shows nav.end and not the article', fail.n.length === 0, list(fail.n));
+const small = pages.find((pg) => readFileSync(`${DIST}${pg.path}index.html`, 'utf8').includes('data-p="aux:'));
+if (!only) ok('the page of small practices is in the build', !!small);
+if (small) ok('small practices: step 1 is the text before the first practice, each later step is the whole text of one practice, in page order', !!practices && practices.n === practices.subs + 1 && practices.wrong[0] === 0, JSON.stringify(practices));
 console.log(`pages ${pages.length}, chunks ${chunks}, median words per chunk ${median(words)}, chunks taller than the viewport ${tall.length}`);
 
 let journey = existsSync(`${DIST}${JOURNEY}index.html`) ? JOURNEY : [...nOf].find(([, n]) => n >= 5)?.[0];
@@ -375,6 +392,69 @@ else {
     await hp.evaluate((k) => { window.mfPara?.stop(); sessionStorage.removeItem(k); }, KEY);
   }
   await hp.close();
+}
+
+// Part C: real keys on the page of small practices. The ids come from the page, because Mark adds practices.
+if (small) {
+  const sp = await open(small.path);
+  await ready(sp);
+  const keys = await sp.evaluate(() => [...document.querySelectorAll('article.page .sub')].map((s) => s.dataset.p));
+  const total = keys.length + 1;
+  const key = () => sp.evaluate(() => window.mfPara?.key ?? null);
+  const stored = (name) => sp.evaluate((name) => JSON.parse(localStorage.getItem(name) ?? '{}'), name);
+  // The practices whose heading is on the screen, by key.
+  const shown = () => sp.evaluate(() => [...document.querySelectorAll('article.page .sub')].filter((s) => s.querySelector('h2').getClientRects().length > 0).map((s) => s.dataset.p));
+  const pressed = (sel) => waitFn(sp, (sel) => document.querySelector(sel)?.getAttribute('aria-pressed') === 'true', sel);
+  await sp.keyboard.press('p');
+  ok('practices: p starts the mode', await inMode(sp));
+  ok(`practices: ArrowRight gives the first practice, 2 / ${total}`, await press(sp, 'ArrowRight', `2 / ${total}`), await counted(sp));
+  ok('practices: the first practice is on the screen, and the second is not', String(await shown()) === keys[0] && (await key()) === keys[0], String((await shown()).slice(0, 3)));
+  const barH = await sp.evaluate(() => document.querySelector('.pm-hud').getBoundingClientRect().height);
+  ok('practices: the bar is one line', barH < 40, `${barH}px`);
+  await sp.keyboard.press('s');
+  ok('practices: s stars the practice, and the star button shows pressed', (await pressed('.pm-hud [data-star]')) && !!(await stored('mfcstcm_star_v1')).star?.[keys[0]]);
+  await sp.keyboard.press('t');
+  ok('practices: t ticks the practice as tried', (await pressed('.pm-hud .tick')) && !!(await stored('mfcstcm_read_v1'))[keys[0]]);
+  await sp.keyboard.press('r');
+  const moved = await waitFn(sp, (was) => window.mfPara.key && window.mfPara.key !== was, keys[0]);
+  ok('practices: r opens another practice on the same page', moved && new URL(sp.url()).pathname === small.path && (await modeOn(sp)), sp.url());
+  const far = Math.max(1, Math.floor(keys.length / 2));
+  await sp.evaluate((k) => window.mfPara.go(k), far + 1);
+  await sp.keyboard.press('s');
+  await pressed('.pm-hud [data-star]');
+  await sp.evaluate(() => window.mfPara.go(1));
+  await sp.click('.pm-hud [data-para-only]');
+  ok('practices: with "Starred only" the counter reads 1 / 2 with a star', (await counted(sp)) === '1 / 2 ★', await counted(sp));
+  ok('practices: ArrowRight goes from the first starred practice to the second', (await press(sp, 'ArrowRight', '2 / 2 ★')) && (await key()) === keys[far], await key());
+  ok('practices: ArrowLeft goes back to the first', (await press(sp, 'ArrowLeft', '1 / 2 ★')) && (await key()) === keys[0]);
+  await sp.keyboard.press('r');
+  ok('practices: r with "Starred only" opens a starred practice', await waitFn(sp, (want) => window.mfPara.key === want, keys[far]));
+  await sp.click('.pm-hud [data-para-only]');
+  ok('practices: "Starred only" off gives the count of all practices', (await counted(sp)) === `${far + 2} / ${total}`, await counted(sp));
+  await sp.reload({ waitUntil: 'load' });
+  ok('practices: a reload keeps the practice', (await ready(sp)) && (await waitFn(sp, (want) => window.mfPara.key === want, keys[far])), await key());
+  await sp.goto(`${base}/`, { waitUntil: 'load' });
+  await sp.goto(base + small.path, { waitUntil: 'load' });
+  ok('practices: a load with no # part starts on the practice of last time', (await ready(sp)) && (await waitFn(sp, (want) => window.mfPara.key === want, keys[far])), await key());
+  const twin = 'take-a-break~2';
+  if (!keys.includes(`aux:${twin}`)) console.log(`  note: the book has no practice #${twin}, so that step is skipped`);
+  else {
+    await sp.goto(`${base}/`, { waitUntil: 'load' });
+    await sp.goto(`${base}${small.path}#${twin}`, { waitUntil: 'load' });
+    await ready(sp);
+    const hit = await waitFn(sp, (id) => window.mfPara.key === `aux:${id}` && document.getElementById(id)?.getClientRects().length > 0, twin);
+    ok(`practices: #${twin} starts the mode on that practice`, hit && String(await shown()) === `aux:${twin}`, await key());
+  }
+  const last = await key();
+  await sp.keyboard.press('Escape');
+  await off(sp);
+  const left = await sp.evaluate((want) => {
+    const r = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`).getBoundingClientRect();
+    return { classes: [...document.querySelectorAll('*')].filter((e) => [...e.classList].some((c) => c === 'pm' || c.startsWith('pm-'))).length, inView: r.bottom > 0 && r.top < innerHeight };
+  }, last);
+  ok('practices: Esc leaves no pm class and no bar, with the practice in view', left.classes === 0 && left.inView, JSON.stringify(left));
+  await sp.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await sp.close();
 }
 
 await finish();

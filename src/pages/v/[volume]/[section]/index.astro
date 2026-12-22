@@ -3,6 +3,7 @@ import Base from '../../../../layouts/Base.astro';
 import { pdfOfSection, clickName, pdfHref } from '../../../../lib/pdfs.js';
 import { inOrder, bySection, volumeOf, crumbOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
 import { glossaryMarker } from '../../../../lib/glossary.js';
+import { aux, auxSection } from '../../../../lib/practices.js';
 export const getStaticPaths = () => inOrder.map((s, i) => ({ params: { volume: String(s.volume), section: s.id }, props: { s, prev: inOrder[i - 1], next: inOrder[i + 1] } }));
 const { s, prev, next } = Astro.props;
 const mark = glossaryMarker();
@@ -11,6 +12,7 @@ const parent = s.parentId && bySection.get(s.parentId);
 const crumbs = [crumbOf(v)];
 if (parent) crumbs.push({ href: parent.route, title: parent.title });
 const directory = s.subItems.length > 100;
+const small = directory && s.id === auxSection?.id;
 const kind = kindOf(s);
 const pdf = pdfOfSection(s.id);
 const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
@@ -22,15 +24,15 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
-      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>} <button class="para" type="button" data-para>Paragraph mode<kbd>P</kbd></button>
+      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>}{small && <> · <a href="/practices/">Practices</a></>} <button class="para" type="button" data-para>{small ? 'One practice at a time' : 'Paragraph mode'}<kbd>P</kbd></button>
     </p>
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>
     )}
     {s.html.trim() && <div class="prose" data-book set:html={mark(withStates(s.html))} />}
     {directory && <p class="filter" data-pagefind-ignore><input type="search" data-filter placeholder={`Filter ${s.subItems.length} practices`} aria-label="Filter the practices"><span role="status"></span></p>}
-    {s.subItems.map((x) => (
-      <section class="sub">
+    {s.subItems.map((x, n) => (
+      <section class="sub" data-p={small ? aux[n].key : undefined} id={small && !aux[n].ownId ? aux[n].anchor : undefined}>
         <h2 data-book id={x.headingHtml.includes(` id="${x.id}"`) ? x.id : undefined} set:html={x.headingHtml.replace(` id="${x.id}"`, '')} />
         {x.html.trim() && <div class="prose" data-book set:html={mark(withStates(x.html))} />}
       </section>

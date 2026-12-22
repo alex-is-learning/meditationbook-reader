@@ -26,6 +26,16 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 .pm-hud { position: fixed; right: 16px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; background: var(--bg); font: 13px/1.4 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; }
 .pm-hud button { font: 12px/1 var(--sans); color: var(--mute); background: none; border: 1px solid var(--rule); border-radius: 3px; padding: 3px 6px; cursor: pointer; }
 .pm-hud button:hover { color: var(--ink); } .pm-hud [data-para-off] { margin-left: 6px; }
+.pm-hud { white-space: nowrap; }
+.pm-practice { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
+.pm-practice[hidden], .pm-hud button[hidden] { display: none; }
+.pm-hud .tick, .pm-hud .tick:hover, .pm-hud .tick[aria-pressed=true] { width: auto; height: auto; border-width: 1px; border-radius: 3px; background: none; box-shadow: none; }
+.pm-hud .tick:not([aria-pressed=true]) { border-color: var(--rule); }
+.pm-hud .tick::before, .pm-hud .tick[aria-pressed=true]::after { content: none; }
+.pm-hud .tick[aria-pressed=true]::before { content: "✓ "; position: static; }
+.pm-hud button[aria-pressed=true] { color: var(--ink); border-color: var(--ink); }
+.pm-hud [data-para-random] { display: flex; padding: 1px 4px; }
+.pm-hud [data-tip]::after { top: auto; bottom: calc(100% + 10px); }
 /* The running title: its bottom edge is a fixed distance above the text, so a title of two lines grows up. The script sets left and width. */
 .pm-head { position: absolute; top: 0; z-index: 3; height: calc(var(--pm-top) - 22px); display: flex; align-items: flex-end; pointer-events: none; font: 14px/1.4 var(--sans); color: var(--mute); }
 .pm-head[hidden] { display: none; }
