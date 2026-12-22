@@ -823,6 +823,9 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   ok('the main practice rows are the rows of the group of p1 on /v/4/, in the same order', same(main.map((r) => r.id), onVolume), `${main.length} and ${onVolume.length}`);
   await ap.close();
 
+  const lede = await pr.$eval('[data-practices] p.lede', (p) => p.textContent.trim());
+  ok('the line under the heading of /practices/ names the two row counts', lede.match(/^([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join() === `${main.length},${small.length}`, lede);
+
   const withLink = [];
   for (const r of routes.filter((x) => /^\/v\/\d+\/$/.test(x))) {
     const h = await open(r, { context: await fresh() });
