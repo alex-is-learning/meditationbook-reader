@@ -234,7 +234,8 @@ const checkEpub = (f, dir, names) => {
         if (frag === undefined || fragmentOf(`#${frag}`) !== w.id || !byName.has(target) || seen.get(w.id) !== 1 || where.get(w.id) !== target) linkBad.push(`${at} is “${href}”, need the one element with id ${w.id} (it is in ${where.get(w.id)})`);
       } else if (w.kind === 2) {
         if (href !== `nav.xhtml#toc-${w.line}`) linkBad.push(`${at} is “${href}”, need nav.xhtml#toc-${w.line}`);
-      } else if (w.kind === 0 ? address(href) !== address(w.href) : href !== w.href) linkBad.push(`${at} (kind ${w.kind}) is “${href}”, need “${w.href}”`);
+      // A wrong address of his (kind 4) can hold a second “#”, which XHTML needs percent-encoded: the same address passes.
+      } else if (w.kind === 0 || w.kind === 4 ? address(href) !== address(w.href) : href !== w.href) linkBad.push(`${at} (kind ${w.kind}) is “${href}”, need “${w.href}”`);
       if (w.kind === 3) {
         const next = a.next?.type === 'tag' && a.next.name === 'span' && a.next.attribs.class === 'out' && a.next.attribs['data-site'] === '' ? a.next : null;
         const text = next && next.children.map((c) => c.data ?? '').join('');
