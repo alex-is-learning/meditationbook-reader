@@ -2,10 +2,11 @@
 import { titleHtml } from '../lib/book.js';
 import { aux, auxSection } from '../lib/practices.js';
 // A small practice has no page: its star and its "tried" tick use its key, and its row has the look of a section row.
+const { id } = Astro.props;
 const longest = Math.max(1, ...aux.map((p) => p.wordCount));
 ---
 {auxSection && (
-  <li class="group" data-group="aux">
+  <li class="group" id={id} data-group="aux">
     <h2><a href={auxSection.route} set:html={titleHtml(auxSection.title)} /></h2>
     <ol>
       {aux.map((p) => (
