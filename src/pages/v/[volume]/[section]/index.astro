@@ -1,5 +1,6 @@
 ---
 import Base from '../../../../layouts/Base.astro';
+import Die from '../../../../components/Die.astro';
 import { pdfOfSection, clickName, pdfHref } from '../../../../lib/pdfs.js';
 import { inOrder, bySection, volumeOf, crumbOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
 import { glossaryMarker } from '../../../../lib/glossary.js';
@@ -24,7 +25,7 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
-      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>}{small && <> · <a href="/practices/">Practices</a></>} <button class="para" type="button" data-para>{small ? 'One practice at a time' : 'Paragraph mode'}<kbd>P</kbd></button>
+      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>}{small && <> · <a href="/practices/">Practices</a></>} <button class="para" type="button" data-para>{small ? 'One practice at a time' : 'Paragraph mode'}<kbd>P</kbd></button>{small && <button class="para" type="button" data-practice-random><Die />Random practice</button>}
     </p>
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>

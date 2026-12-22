@@ -405,6 +405,28 @@ if (small) {
   // The practices whose heading is on the screen, by key.
   const shown = () => sp.evaluate(() => [...document.querySelectorAll('article.page .sub')].filter((s) => s.querySelector('h2').getClientRects().length > 0).map((s) => s.dataset.p));
   const pressed = (sel) => waitFn(sp, (sel) => document.querySelector(sel)?.getAttribute('aria-pressed') === 'true', sel);
+  await sp.click('[data-practice-random]');
+  ok('practices: "Random practice" on the normal page starts the mode on a practice', (await inMode(sp)) && keys.includes(await key()), await key());
+  await sp.keyboard.press('Escape');
+  await off(sp);
+  await sp.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  {
+    const np = await open(small.path, { w: 390, h: 800, touch: true });
+    await ready(np);
+    const was = await np.evaluate(() => location.hash);
+    await np.click('[data-practice-random]');
+    const jumped = await waitFn(np, (was) => {
+      const el = location.hash !== was && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!el) return false;
+      const top = el.getBoundingClientRect().top;
+      return top >= document.querySelector('.filter').getBoundingClientRect().bottom && top < innerHeight;
+    }, was);
+    ok('practices: on a narrow touch screen "Random practice" scrolls to a practice, below the filter, and the mode stays off', jumped && !(await modeOn(np)), await np.evaluate(() => location.hash));
+    await np.evaluate(() => localStorage.clear());
+    await np.close();
+  }
+  await sp.goto(base + small.path, { waitUntil: 'load' });
+  await ready(sp);
   await sp.keyboard.press('p');
   ok('practices: p starts the mode', await inMode(sp));
   ok(`practices: ArrowRight gives the first practice, 2 / ${total}`, await press(sp, 'ArrowRight', `2 / ${total}`), await counted(sp));

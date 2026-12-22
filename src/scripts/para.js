@@ -322,6 +322,20 @@ else {
 
   // A click leaves the focus on the button, and Space on a focused button is a click, so the first Space would end the mode.
   button.addEventListener('click', () => { button.blur(); if (on) stop(); else start(); });
+  // The button in the first line of the page of small practices. Where the mode cannot run, it scrolls to the practice.
+  const dice = article.querySelector('[data-practice-random]');
+  dice?.addEventListener('click', () => {
+    dice.blur();
+    if (wide()) { start(); randomPractice(); return; }
+    const pool = [...article.querySelectorAll('.sub[data-p]')].filter((s) => !s.hidden);
+    if (!pool.length) return;
+    const anchor = pool[Math.floor(Math.random() * pool.length)].dataset.p.slice(4);
+    history.replaceState(history.state, '', `#${anchor}`);
+    const target = document.getElementById(anchor);
+    target.scrollIntoView();
+    // The filter box stays under the header, and a plain jump leaves the name of the practice behind it.
+    scrollBy(0, target.getBoundingClientRect().top - (article.querySelector('.filter')?.getBoundingClientRect().bottom ?? 0) - 12);
+  });
   const toTarget = (hash) => {
     if (!on || hash.length < 2) return;
     let target = null;

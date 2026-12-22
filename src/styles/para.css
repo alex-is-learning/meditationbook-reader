@@ -5,6 +5,10 @@
   .lede .para kbd { display: inline-block; margin-left: 6px; }
 }
 @media (pointer: coarse) { .lede .para { display: none; } }
+/* The random practice button shows at each width, because it also works where the mode cannot run. */
+.lede .para[data-practice-random] { display: inline; margin-left: .8em; padding: 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 2px; cursor: pointer; }
+.lede .para[data-practice-random]:hover { color: var(--link); }
+.lede [data-practice-random] .die { width: .9em; height: .9em; margin-right: .3em; vertical-align: -.08em; }
 
 html.pm { --pm-top: clamp(64px, 15vh, 150px); }
 /* The page waits for the script before it shows. If the script never runs, the text comes back after two seconds. */
