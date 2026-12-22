@@ -409,28 +409,49 @@ if (small) {
   ok('practices: p starts the mode', await inMode(sp));
   ok(`practices: ArrowRight gives the first practice, 2 / ${total}`, await press(sp, 'ArrowRight', `2 / ${total}`), await counted(sp));
   ok('practices: the first practice is on the screen, and the second is not', String(await shown()) === keys[0] && (await key()) === keys[0], String((await shown()).slice(0, 3)));
-  const barH = await sp.evaluate(() => document.querySelector('.pm-hud').getBoundingClientRect().height);
-  ok('practices: the bar is one line', barH < 40, `${barH}px`);
+  const barH = await sp.evaluate(() => document.querySelector('.pm-practice').getBoundingClientRect().height);
+  ok('practices: the controls are one line', barH > 0 && barH < 40, `${barH}px`);
+  // The controls that are on the screen, and those that lie on a line of the text.
+  const controls = () => sp.evaluate((src) => {
+    const rects = [];
+    for (const node of new Set(new Function(`return (${src})`)()().out)) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      rects.push(...range.getClientRects());
+    }
+    const seen = [...document.querySelectorAll('.pm-practice button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+    const covers = seen.filter((b) => { const a = b.getBoundingClientRect(); return rects.some((r) => r.width > 0 && a.left < r.right && a.right > r.left && a.top < r.bottom && a.bottom > r.top); });
+    return { seen: seen.length, covers: covers.length, lines: rects.length };
+  }, COLLECT.toString());
   await sp.keyboard.press('s');
-  ok('practices: s stars the practice, and the star button shows pressed', (await pressed('.pm-hud [data-star]')) && !!(await stored('mfcstcm_star_v1')).star?.[keys[0]]);
+  await pressed('.pm-practice [data-star]');
+  const at1 = await controls();
+  ok('practices: the four controls show on a practice, and none covers its text', at1.seen === 4 && at1.covers === 0 && at1.lines > 0, JSON.stringify(at1));
+  ok('practices: s stars the practice, and the star button shows pressed', (await pressed('.pm-practice [data-star]')) && !!(await stored('mfcstcm_star_v1')).star?.[keys[0]]);
   await sp.keyboard.press('t');
-  ok('practices: t ticks the practice as tried', (await pressed('.pm-hud .tick')) && !!(await stored('mfcstcm_read_v1'))[keys[0]]);
+  ok('practices: t ticks the practice as tried', (await pressed('.pm-practice .tick')) && !!(await stored('mfcstcm_read_v1'))[keys[0]]);
   await sp.keyboard.press('r');
   const moved = await waitFn(sp, (was) => window.mfPara.key && window.mfPara.key !== was, keys[0]);
   ok('practices: r opens another practice on the same page', moved && new URL(sp.url()).pathname === small.path && (await modeOn(sp)), sp.url());
   const far = Math.max(1, Math.floor(keys.length / 2));
   await sp.evaluate((k) => window.mfPara.go(k), far + 1);
   await sp.keyboard.press('s');
-  await pressed('.pm-hud [data-star]');
+  await pressed('.pm-practice [data-star]');
   await sp.evaluate(() => window.mfPara.go(1));
-  await sp.click('.pm-hud [data-para-only]');
+  await sp.click('.pm-practice [data-para-only]');
   ok('practices: with "Starred only" the counter reads 1 / 2 with a star', (await counted(sp)) === '1 / 2 ★', await counted(sp));
   ok('practices: ArrowRight goes from the first starred practice to the second', (await press(sp, 'ArrowRight', '2 / 2 ★')) && (await key()) === keys[far], await key());
   ok('practices: ArrowLeft goes back to the first', (await press(sp, 'ArrowLeft', '1 / 2 ★')) && (await key()) === keys[0]);
   await sp.keyboard.press('r');
   ok('practices: r with "Starred only" opens a starred practice', await waitFn(sp, (want) => window.mfPara.key === want, keys[far]));
-  await sp.click('.pm-hud [data-para-only]');
+  await sp.click('.pm-practice [data-para-only]');
   ok('practices: "Starred only" off gives the count of all practices', (await counted(sp)) === `${far + 2} / ${total}`, await counted(sp));
+  for (const [where, step] of [['the text before the first practice', 0], ['the end panel', total]]) {
+    await sp.evaluate((k) => window.mfPara.go(k), step);
+    const c = await controls();
+    ok(`practices: no control shows on ${where}`, c.seen === 0, JSON.stringify(c));
+  }
+  await sp.evaluate((k) => window.mfPara.go(k), far + 1);
   await sp.reload({ waitUntil: 'load' });
   ok('practices: a reload keeps the practice', (await ready(sp)) && (await waitFn(sp, (want) => window.mfPara.key === want, keys[far])), await key());
   await sp.goto(`${base}/`, { waitUntil: 'load' });

@@ -158,7 +158,7 @@ else {
   function paintBar() {
     if (!hud) return;
     const list = walkOnly(), key = chunks[i]?.key;
-    const group = hud.querySelector('.pm-practice');
+    const group = head.querySelector('.pm-practice');
     if (group) {
       group.hidden = !key;
       if (key) {
@@ -237,23 +237,25 @@ else {
     hud = document.createElement('div');
     hud.className = 'pm-hud';
     hud.innerHTML = '<button type="button" data-para-prev aria-label="Previous">←</button><span data-para-count></span><button type="button" data-para-next aria-label="Next">→</button><button type="button" data-para-off>Esc</button>';
-    if (small) {
-      hud.insertAdjacentHTML('afterbegin', `<span class="pm-practice" hidden><span data-id=""><button type="button" class="tick">Tried</button></span><button type="button" data-star="">☆ Star</button><button type="button" data-para-random data-tip="Random practice (r)" aria-label="Random practice">${DIE}</button><button type="button" data-para-only aria-pressed="false">Starred only</button></span>`);
-      hud.querySelector('[data-para-random]').addEventListener('click', randomPractice);
-      hud.querySelector('[data-para-only]').addEventListener('click', toggleOnly);
-      // app.js toggles the star after this element has had the click.
-      hud.querySelector('[data-star]').addEventListener('click', () => setTimeout(paintBar));
-    }
     hud.querySelector('[data-para-prev]').addEventListener('click', () => prev());
     hud.querySelector('[data-para-next]').addEventListener('click', () => next());
     // A mouse click leaves the focus where it was, so Space still goes on after a click on the left arrow.
-    hud.addEventListener('mousedown', (e) => { if (e.target.closest('button:not([data-para-off])')) e.preventDefault(); });
+    hud.addEventListener('mousedown', (e) => { if (e.target.closest('[data-para-prev], [data-para-next]')) e.preventDefault(); });
     hud.querySelector('[data-para-off]').addEventListener('click', stop);
     // From the second chunk on the title is out of view, so a small copy of it stays above the text.
     head = document.createElement('div');
     head.className = 'pm-head';
     head.append(document.createElement('span'));
     head.firstChild.textContent = (article.querySelector('h1')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    // On the page of small practices the controls of the practice stand beside its name, so they never cover text.
+    if (small) {
+      head.insertAdjacentHTML('beforeend', `<span class="pm-practice" hidden><span data-id=""><button type="button" class="tick">Tried</button></span><button type="button" data-star="">☆ Star</button><button type="button" data-para-random aria-label="Random practice">${DIE}Random</button><button type="button" data-para-only aria-pressed="false">Starred only</button></span>`);
+      head.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+      head.querySelector('[data-para-random]').addEventListener('click', randomPractice);
+      head.querySelector('[data-para-only]').addEventListener('click', toggleOnly);
+      // app.js toggles the star after this element has had the click.
+      head.querySelector('[data-star]').addEventListener('click', () => setTimeout(paintBar));
+    }
     document.body.append(head, hud);
     build();
     let k = seen ? chunkOf(seen) : 0;
@@ -308,7 +310,7 @@ else {
     if (small && key === 'r') { e.preventDefault(); e.stopPropagation(); randomPractice(); return; }
     if (small && (key === 's' || key === 't') && chunks[i]?.key) {
       e.preventDefault();
-      if (!e.repeat) hud.querySelector(key === 's' ? '[data-star]' : '.tick').click();
+      if (!e.repeat) head.querySelector(key === 's' ? '[data-star]' : '.tick').click();
       return;
     }
     if (key === ' ' && t?.closest('button, a, summary')) return;
