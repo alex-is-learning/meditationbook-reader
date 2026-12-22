@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import PracticeGroup from '../components/PracticeGroup.astro';
 import Row from '../components/Row.astro';
 import { book, readable } from '../lib/book.js';
 const groups = book.volumes.map((v) => ({ v, list: readable(v.items) })).filter((g) => g.list.length);
@@ -16,6 +17,7 @@ const groups = book.volumes.map((v) => ({ v, list: readable(v.items) })).filter(
           <ol>{list.map((s) => <Row s={s} />)}</ol>
         </li>
       ))}
+      <PracticeGroup />
     </ol>
   </div>
 </Base>

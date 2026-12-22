@@ -1,0 +1,22 @@
+---
+import { titleHtml } from '../lib/book.js';
+import { aux, auxSection } from '../lib/practices.js';
+// A small practice has no page: its star and its "tried" tick use its key, and its row has the look of a section row.
+const longest = Math.max(1, ...aux.map((p) => p.wordCount));
+---
+{auxSection && (
+  <li class="group" data-group="aux">
+    <h2><a href={auxSection.route} set:html={titleHtml(auxSection.title)} /></h2>
+    <ol>
+      {aux.map((p) => (
+        <li class="row prow done" data-id={p.key} data-min={p.wordCount / 250} data-tag={p.tag}>
+          <button class="tick" type="button" aria-pressed="false" aria-label={`Tried: ${p.title}`}></button>
+          <a data-practice href={p.route} set:html={titleHtml(p.title)} />
+          <span class="len" aria-hidden="true"><i style={`width:${Math.max(2, (100 * p.wordCount) / longest).toFixed(1)}%`}></i></span>
+          <span class="min">{p.wordCount} {p.wordCount === 1 ? 'word' : 'words'}</span>
+          <button class="star" type="button" aria-pressed="false" aria-label={`Star: ${p.title}`}></button>
+        </li>
+      ))}
+    </ol>
+  </li>
+)}

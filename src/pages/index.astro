@@ -112,7 +112,7 @@ const linesOf = (list) => {
           <li><a href={`/tour/#q${i + 1}`}>{question(g.question)}</a> <span>{duration(g.totalMinutes)}</span></li>
         ))}
       </ol>
-      <p class="also"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a><a class="roll" href="/random/"><Die />Random section</a></p>
+      <p class="also"><a href="/practices/">Practices</a><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a><a href="/contents/">Full table of contents</a>{pdfs.length > 0 && <a href="/pdf/">PDFs</a>}<a href="/glossary/">Glossary</a><a href="/starred/">Starred</a><a href="/highlights/">Highlights</a><a class="roll" href="/random/"><Die />Random section</a></p>
       <h2>Mark’s latest changes</h2>
       <ul class="changes">
         {upstream.recentCommits.slice(0, 3).map((c) => (
