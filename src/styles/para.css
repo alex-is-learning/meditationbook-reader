@@ -34,8 +34,8 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 .pm-practice { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 16px; pointer-events: auto; white-space: nowrap; }
 .pm-practice[hidden], .pm-practice button[hidden] { display: none; }
 .pm-practice button, .pm-practice .tick, .pm-practice .tick:hover, .pm-practice .tick[aria-pressed=true] { width: auto; height: auto; font: 13px/1.4 var(--sans); color: var(--mute); background: none; border: 1px solid var(--rule); border-radius: 3px; box-shadow: none; padding: 2px 7px; cursor: pointer; }
-.pm-practice button:hover, .pm-practice button[aria-pressed=true] { color: var(--ink); }
-.pm-practice button[aria-pressed=true] { border-color: var(--ink); }
+.pm-practice button:hover, .pm-practice button.tick:hover, .pm-practice button[aria-pressed=true], .pm-practice button.tick[aria-pressed=true] { color: var(--ink); }
+.pm-practice button[aria-pressed=true], .pm-practice button.tick[aria-pressed=true] { border-color: var(--ink); }
 .pm-practice .tick::before { content: none; }
 .pm-practice .tick[aria-pressed=true]::before { content: "✓ "; position: static; }
 .pm-practice .tick::after, .pm-practice .tick[aria-pressed=true]::after, .pm-practice [data-star]::after, .pm-practice [data-para-random]::after { position: static; display: inline-block; width: auto; height: auto; transform: none; font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; margin-left: 6px; }
