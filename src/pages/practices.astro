@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import Die from '../components/Die.astro';
+import PracticeGroup from '../components/PracticeGroup.astro';
+import Row from '../components/Row.astro';
+import { bySection, titleHtml } from '../lib/book.js';
+import { aux, main, tags } from '../lib/practices.js';
+const about = bySection.get('preliminary-auxiliary-practices');
+const container = bySection.get('practices');
+---
+<Base title="Practices" crumbs={[{ href: '/practices/', title: 'Practices' }]}>
+  <div class="list" data-practices>
+    <h1>Practices</h1>
+    <p class="lede">{main.length} main, {aux.length} preliminary/auxiliary{about && <>. <a href={about.route} set:html={titleHtml(about.title)} /></>}</p>
+    <div class="filters">
+      <div role="radiogroup" aria-label="Show">
+        <button type="button" role="radio" aria-checked="true" data-show="all">All</button>
+        <button type="button" role="radio" aria-checked="false" data-show="starred">Starred</button>
+        <button type="button" role="radio" aria-checked="false" data-show="untried">Not tried</button>
+      </div>
+      <div role="radiogroup" aria-label="Length">
+        <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
+        <button type="button" role="radio" aria-checked="false" data-len="0,0.08">Under 20 words</button>
+        <button type="button" role="radio" aria-checked="false" data-len="0.08,0.24">20 to 60</button>
+        <button type="button" role="radio" aria-checked="false" data-len="0.24,9999">Over 60</button>
+      </div>
+      <select data-tag aria-label="Any tag">
+        <option value="">Any tag</option>
+        {tags.map(([tag, n]) => <option value={tag}>[{tag}] · {n}</option>)}
+      </select>
+      <input type="search" data-name placeholder="Filter by name" aria-label="Filter by name">
+      <button type="button" data-random-practice><Die />Random practice</button>
+      <span class="left" role="status"></span>
+    </div>
+    <ol class="rows">
+      {main.length > 0 && (
+        <li class="group" data-group="main">
+          <h2 set:html={titleHtml(container.title)} />
+          <ol>{main.map((s) => <Row s={s} />)}</ol>
+        </li>
+      )}
+      <PracticeGroup />
+    </ol>
+    <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
+  </div>
+</Base>
