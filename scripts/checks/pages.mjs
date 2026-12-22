@@ -805,7 +805,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const pr = await open('/practices/', { context: await fresh() });
   const rows = await pr.$$eval('ol.rows li.row', (r) => r.map((x) => {
     const a = x.querySelector(':scope > a');
-    return { id: x.dataset.id, small: x.classList.contains('prow'), group: x.closest('li.group')?.dataset.group, min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
+    return { id: x.dataset.id, small: x.classList.contains('prow'), group: x.closest('li.group')?.dataset.group, min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
   }));
   const ids = rows.map((r) => r.id), small = rows.filter((r) => r.small), main = rows.filter((r) => !r.small);
   const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`).join(), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
@@ -815,7 +815,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
 
   const appendix = small[0].href.split('#')[0];
   const ap = await open(appendix, { context: await fresh() });
-  const subs = await ap.$$eval('section.sub[data-p]', (s) => s.map((x) => ({ id: x.dataset.p, title: x.querySelector('h2').textContent.replace(/\s+/g, ' ').trim().replace(/:$/, '').trim(), anchor: !!document.getElementById(x.dataset.p.slice(4)) })));
+  const subs = await ap.$$eval('section.sub[data-p]', (s) => s.map((x) => ({ id: x.dataset.p, title: x.querySelector('h2').textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim().replace(/:$/, '').trim(), anchor: !!document.getElementById(x.dataset.p.slice(4)) })));
   const off = small.findIndex((r, i) => !subs[i] || r.id !== subs[i].id || r.text !== subs[i].title || r.href !== `${appendix}#${r.id.slice(4)}` || !subs[i].anchor);
   ok('the small practice rows are the practices of the appendix page, in its order, each with its title and an address that exists there', subs.length === small.length && off < 0, off < 0 ? `${small.length} rows, ${subs.length} practices` : JSON.stringify([small[off], subs[off]]));
   await ap.goto(`${base}/v/4/`, { waitUntil: 'load' });
