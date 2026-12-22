@@ -232,7 +232,7 @@ A PDF or an EPUB of one volume holds a part of Mark's page, so some of his links
 1. T is in the file: the link stays.
 2. T is a line of one of his lists, and that line is for a heading of this file that has a line on the contents page of the file: the link opens that line of the contents page. A line of a list is an `a` of his page with an id of its own and a link to another id: a line of his table of contents, or a name in his list of the small practices. So “Go up to this section's line in the Full Table of Contents”, which is under each of his headings, works in each file with a contents page, and in the file of appendix 2 the link under each small practice opens the list of that file.
 3. T is another id of his page: the link opens the original (`https://meditationbook.page/#id`), and a small mark after it names the file that holds T: “→ front matter”, “→ vol. 4”, “→ appendix 2”. The name of an appendix is the first words of its own title. If a title does not start with “appendix” and a number, the mark is “→ vol. 9, part N”.
-4. T is not an id of his page (he has about 40 links with a wrong address): the link opens the original, with no mark.
+4. T is not an id of his page (he has 24 such links now): the link opens the original, with no mark.
 
 - The whole-book EPUB has only cases 1 and 4.
 - His page has 14 ids twice. A browser goes to the first one, so an id counts at its first place: for “T is in the file”, for the name in a mark, and for “T is a line of a list” (only the first element with an id can be that line).
