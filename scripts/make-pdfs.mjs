@@ -217,9 +217,11 @@ function markOut($x, lineOf = new Map()) {
     else $x(e).after(`<span class="pdf-out" data-out="${esc(placeOf(topOf.get(to)))}"></span>`);
   });
 }
+// He has a few ids twice. A browser goes to the first one, so an id is in a file only when its first place is.
+const idsFirstIn = (ranges) => new Set([...topOf].filter(([, i]) => ranges.some(([a, b]) => i >= a && i < b)).map(([id]) => id));
 const cut = (a, b) => {
   const range = nodes.slice(a, b);
-  const ids = new Set([...topOf].filter(([, i]) => i >= a && i < b).map(([id]) => id));
+  const ids = idsFirstIn([[a, b]]);
   let rewritten = 0;
   for (const n of range) {
     if (n.type !== 'tag') continue;
@@ -255,8 +257,7 @@ if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html)
 // His links to an id that is in the file stay links. The nodes are re-read from before any other file rewrote them.
 const tourHtml = tourRanges.map(([a, b]) => pristine.slice(a, b).join('')).join('');
 const $t = cheerio.load(tourHtml, null, false);
-const tourIdsIn = new Set($t('[id]').toArray().map((e) => e.attribs.id));
-const tourRewritten = rewriteLinks($t('a[href^="#"]'), tourIdsIn);
+const tourRewritten = rewriteLinks($t('a[href^="#"]'), idsFirstIn(tourRanges));
 const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
 const everyPart = [tour, ...parts, ...appendixParts];
 
@@ -339,8 +340,7 @@ const sectionParts = bookData.volumes.flatMap((v) => readable(v.items)).filter((
   if (at === undefined) fail(`section #${s.id}: his page has no element with that id.`);
   const [a, b] = ownRange(at);
   const $s = cheerio.load(pristine.slice(a, b).join(''), null, false);
-  const idsIn = new Set($s('[id]').toArray().map((e) => e.attribs.id));
-  rewriteLinks($s('a[href^="#"]'), idsIn);
+  rewriteLinks($s('a[href^="#"]'), idsFirstIn([[a, b]]));
   markOut($s);
   return {
     html: $s.html(),
