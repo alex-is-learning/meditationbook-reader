@@ -792,6 +792,218 @@ ok('a link with no valid id shows the own list as usual', j2.h1 === 'Starred' &&
 ok('no page error came from a shared link', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
 // ---------- stars (end) ----------
 
+// ---------- practices (begin) ----------
+// Every count comes from the built pages, because Mark adds practices each week.
+{
+  const errorsBefore = errors.length;
+  const READ_KEY = 'mfcstcm_read_v1';
+  const readOf = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), READ_KEY);
+  const total = (p, s) => p.$eval(s, (e) => Number(e.textContent.replace(/\D/g, '')));
+  const row = (id) => `ol.rows li.row[data-id="${id}"]`;
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+  const pr = await open('/practices/', { context: await fresh() });
+  const rows = await pr.$$eval('ol.rows li.row', (r) => r.map((x) => {
+    const a = x.querySelector(':scope > a');
+    return { id: x.dataset.id, small: x.classList.contains('prow'), group: x.closest('li.group')?.dataset.group, min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
+  }));
+  const ids = rows.map((r) => r.id), small = rows.filter((r) => r.small), main = rows.filter((r) => !r.small);
+  const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`).join(), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
+  ok('/practices/ has its heading, its two groups and its filters, with All and Any length checked', shape.h1 === 'Practices' && shape.root && shape.groups === 'main:true:true,aux:true:true' && shape.show === 'all:All:true,starred:Starred:false,untried:Not tried:false' && shape.len === '0,9999:Any length:true,0,0.08:Under 20 words:false,0.08,0.24:20 to 60:false,0.24,9999:Over 60:false' && shape.placeholder === 'Filter by name' && shape.random === 'Random practice', JSON.stringify(shape));
+  const badRow = rows.find((r) => !r.tick || !r.star || !r.text || !r.href || r.group !== (r.small ? 'aux' : 'main') || (r.small && (!r.practice || !r.id.startsWith('aux:') || !/^[\d,]+ words?$/.test(r.words) || Math.abs(r.min * 250 - Number(r.words.replace(/\D/g, ''))) > 0.01)));
+  ok('each practice row has a tick, a link and a star, and a small one has its key and its number of words', main.length > 0 && small.length > 100 && !badRow && new Set(ids).size === ids.length, badRow ? JSON.stringify(badRow) : `${main.length} main, ${small.length} small`);
+
+  const appendix = small[0].href.split('#')[0];
+  const ap = await open(appendix, { context: await fresh() });
+  const subs = await ap.$$eval('section.sub[data-p]', (s) => s.map((x) => ({ id: x.dataset.p, title: x.querySelector('h2').textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim().replace(/:$/, '').trim(), anchor: !!document.getElementById(x.dataset.p.slice(4)) })));
+  const off = small.findIndex((r, i) => !subs[i] || r.id !== subs[i].id || r.text !== subs[i].title || r.href !== `${appendix}#${r.id.slice(4)}` || !subs[i].anchor);
+  ok('the small practice rows are the practices of the appendix page, in its order, each with its title and an address that exists there', subs.length === small.length && off < 0, off < 0 ? `${small.length} rows, ${subs.length} practices` : JSON.stringify([small[off], subs[off]]));
+  await ap.goto(`${base}/v/4/`, { waitUntil: 'load' });
+  const onVolume = await ap.$eval('li.row[data-id="p1"]', (r) => [...r.closest('.group').querySelectorAll('li.row[data-id]')].map((x) => x.dataset.id));
+  ok('the main practice rows are the rows of the group of p1 on /v/4/, in the same order', same(main.map((r) => r.id), onVolume), `${main.length} and ${onVolume.length}`);
+  await ap.close();
+
+  const lede = await pr.$eval('[data-practices] p.lede', (p) => p.textContent.trim());
+  ok('the line under the heading of /practices/ names the two row counts', lede.match(/^([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join() === `${main.length},${small.length}`, lede);
+
+  const withLink = [];
+  for (const r of routes.filter((x) => /^\/v\/\d+\/$/.test(x))) {
+    const h = await open(r, { context: await fresh() });
+    const link = await h.evaluate(() => {
+      const [a, b] = document.querySelectorAll('.head p.lede');
+      const all = document.querySelectorAll('.head a[href="/practices/"]');
+      return all.length ? { n: all.length, next: !!a && a.nextElementSibling === b, only: !!b && b.children.length === 1 && b.firstElementChild === all[0] && b.textContent.trim() === all[0].textContent.trim(), text: all[0].textContent.trim() } : null;
+    });
+    if (link) withLink.push([r, link]);
+    await h.close();
+  }
+  const counts = (t) => t.match(/^Practices: ([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join();
+  ok('/v/3/ and /v/4/ link to the practices in a second line under the first, with the two row counts, and no other volume page does', withLink.map(([r]) => r).sort().join() === '/v/3/,/v/4/' && withLink.every(([, l]) => l.n === 1 && l.next && l.only && counts(l.text) === `${main.length},${small.length}`), JSON.stringify(withLink));
+  const pHome = await open('/', { context: await fresh() });
+  const first = await pHome.$eval('aside.begin p.also a', (a) => [a.getAttribute('href'), a.textContent.trim()].join(' '));
+  ok('the first link under the tour on the home page goes to the practices', first === '/practices/ Practices', first);
+
+  // What the reader sees after a choice. "bad" says what is wrong with the list itself, whatever the choice was.
+  const view = async (p) => {
+    await wait(150);
+    const v = await p.evaluate(() => {
+      const all = [...document.querySelectorAll('ol.rows li.row')];
+      return { ids: all.map((r) => r.dataset.id), shown: all.filter((r) => r.getClientRects().length).map((r) => r.dataset.id), unhidden: all.filter((r) => !r.hidden).length, groups: [...document.querySelectorAll('ol.rows > li.group')].every((g) => g.hidden === !g.querySelector('li.row:not([hidden])')), empty: document.querySelector('p.empty').getClientRects().length > 0, left: document.querySelector('.filters span.left[role=status], span.left[role=status]').textContent.trim() };
+    });
+    v.bad = [!same(v.ids, ids) && 'rows or order changed', v.shown.length !== v.unhidden && 'a hidden row shows, or a row is not shown and not hidden', !v.groups && 'a group is wrong', v.empty !== !v.shown.length && 'the empty line is wrong', v.left.replaceAll(',', '') !== (v.shown.length < ids.length ? `${v.shown.length} of ${ids.length}` : '') && `the count says "${v.left}"`].filter(Boolean).join();
+    return v;
+  };
+  const leaves = async (name, p, want) => {
+    const v = await view(p);
+    const extra = v.shown.filter((x) => !want.includes(x)), lost = want.filter((x) => !v.shown.includes(x));
+    ok(name, !v.bad && same(v.shown, want), `${v.shown.length} of ${want.length} wanted${v.bad ? `; ${v.bad}` : ''}${extra.length ? `; extra ${extra.slice(0, 3)}` : ''}${lost.length ? `; lost ${lost.slice(0, 3)}` : ''}`);
+  };
+  const byName = (p, words) => p.$eval('input[data-name]', (i, w) => { i.value = w; i.dispatchEvent(new Event('input', { bubbles: true })); }, words);
+  const where = (test) => rows.filter(test).map((r) => r.id);
+
+  const target = small[Math.floor(small.length / 2)].id;
+  const countsBefore = [await total(pr, '[data-read-total]'), await total(pr, '[data-star-total]')];
+  await (await front(pr)).click(`${row('p1')} button.tick`);
+  const afterMain = await total(pr, '[data-read-total]');
+  await pr.click(`${row(target)} button.tick`);
+  await pr.click(`${row(target)} button.star`);
+  await pr.reload({ waitUntil: 'load' });
+  const held = await pr.$eval(row(target), (r) => ({ read: r.classList.contains('is-read'), starred: r.classList.contains('is-starred') }));
+  const [readNow, starNow] = [await readOf(pr), await starsOf(pr)];
+  const countsAfter = [await total(pr, '[data-read-total]'), await total(pr, '[data-star-total]')];
+  ok('a star and a tick on a small practice stay after a reload, in the row and in the store', held.read && held.starred && ISO.test(readNow[target]?.readAt) && ISO.test(starNow.star[target]), JSON.stringify([held, readNow[target], starNow.star[target]]));
+  ok('a tick on a small practice does not count as a section read, and its star counts in the header', afterMain === countsBefore[0] + 1 && countsAfter[0] === afterMain && countsAfter[1] === countsBefore[1] + 1, `read ${countsBefore[0]} ${afterMain} ${countsAfter[0]}, stars ${countsBefore[1]} ${countsAfter[1]}`);
+  await pr.goto(`${base}/starred/`, { waitUntil: 'load' });
+  const onStarred = await pr.evaluate(() => { const all = [...document.querySelectorAll('li.group[data-group=aux] li.row.prow[data-id]')]; return { all: all.map((r) => r.dataset.id), shown: all.filter((r) => r.getClientRects().length).map((r) => r.dataset.id), none: document.querySelector('.none-yet').getClientRects().length }; });
+  ok('/starred/ has a row for each small practice, shows the starred one only, and drops the "nothing starred" line', same(onStarred.all, small.map((r) => r.id)) && onStarred.shown.join() === target && onStarred.none === 0, `${onStarred.all.length} rows, shown ${onStarred.shown}, none-yet ${onStarred.none}`);
+
+  await pr.goto(`${base}/practices/`, { waitUntil: 'load' });
+  const reset = async () => {
+    await pr.click('[data-show="all"]');
+    await pr.click('[data-len="0,9999"]');
+    await pr.select('select[data-tag]', '');
+    await byName(pr, '');
+  };
+  await leaves('at first each row shows, with no count and no empty line', pr, ids);
+  await pr.click(`${row('p2')} button.star`);
+  await pr.click(`${row('p3')} button.tick`);
+  await pr.click('[data-show="starred"]');
+  await leaves('"Starred" leaves exactly the starred rows', pr, where((r) => r.id === 'p2' || r.id === target));
+  await reset();
+  await pr.click('[data-show="untried"]');
+  await leaves('"Not tried" hides exactly the ticked rows', pr, where((r) => !['p1', 'p3', target].includes(r.id)));
+  await reset();
+
+  const options = await pr.$$eval('select[data-tag] option', (o) => o.map((x) => ({ v: x.value, t: x.textContent.trim() })));
+  const tagged = [...new Set(rows.map((r) => r.tag).filter(Boolean))].sort();
+  ok('the tag list starts with "Any tag" and has each tag of the rows once', options[0]?.v === '' && options[0].t === 'Any tag' && same(options.slice(1).map((o) => o.v).sort(), tagged), `${options.length - 1} options, ${tagged.length} tags`);
+  const wrongTags = [];
+  for (const o of options.slice(1)) {
+    await pr.select('select[data-tag]', o.v);
+    const want = where((r) => r.tag === o.v), v = await view(pr);
+    if (v.bad || !same(v.shown, want) || o.t.replaceAll(',', '') !== `[${o.v}] · ${want.length}`) wrongTags.push(`${o.t}: ${v.shown.length} shown, ${want.length} rows ${v.bad}`);
+  }
+  ok('each tag leaves exactly its rows, and their number is the number in the option', options.length > 1 && !wrongTags.length, wrongTags.slice(0, 3).join(' | '));
+  await reset();
+  for (const len of ['0,0.08', '0.08,0.24', '0.24,9999']) {
+    const [lo, hi] = len.split(',').map(Number);
+    await pr.click(`[data-len="${len}"]`);
+    await leaves(`the length ${len} leaves exactly the rows of that length`, pr, where((r) => r.min >= lo && r.min < hi));
+  }
+  await reset();
+  const wordy = small.map((r) => r.text.match(/\p{L}{3,}/gu) ?? []).find((w) => w.length > 1);
+  const two = [wordy[1].toUpperCase(), wordy[0]];
+  await byName(pr, two.join(' '));
+  await leaves(`a name of two words ("${two.join(' ')}") leaves the rows that hold both, whatever the case`, pr, where((r) => two.every((w) => r.text.toLowerCase().includes(w.toLowerCase()))));
+  await byName(pr, 'zzqxv');
+  await leaves('a name that no practice has leaves no row, and the empty line says so', pr, []);
+  await reset();
+  await leaves('"All", "Any length", "Any tag" and an empty field show each row again', pr, ids);
+
+  // "Show" is not a lens.
+  const ln = await open('/practices/', { context: await fresh() });
+  const lensKey = () => ln.evaluate(() => sessionStorage.getItem('mfcstcm_lens_v1'));
+  const checked = () => ln.$eval('[data-lens][aria-checked=true]', (b) => b.dataset.lens);
+  await (await front(ln)).click('[data-show="starred"]');
+  const k0 = await lensKey();
+  await ln.goto(`${base}/`, { waitUntil: 'load' });
+  const home0 = await checked();
+  await ln.click('[data-lens=tour]');
+  await ln.goto(`${base}/practices/`, { waitUntil: 'load' });
+  const underLens = await view(ln);
+  await ln.click('[data-show="starred"]');
+  await ln.click('[data-show="all"]');
+  const k1 = await lensKey();
+  await ln.goto(`${base}/v/4/`, { waitUntil: 'load' });
+  const vol4 = await checked();
+  ok('a choice in "Show" leaves the lens of the tab alone, and the lens of the tab hides no practice', k0 === null && home0 === 'all' && k1 === 'tour' && vol4 === 'tour' && !underLens.bad && same(underLens.shown, ids), JSON.stringify([k0, home0, k1, vol4, underLens.shown.length, underLens.bad]));
+  await ln.close();
+
+  const flag = (p) => p.evaluate(() => sessionStorage.getItem('mfcstcm_para_v1'));
+  const arrive = async (p, go) => {
+    await front(p);
+    await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), go()]);
+    await p.waitForFunction(() => window.mfPara?.on && window.mfPara.key, { timeout: 5000 }).catch(() => {});
+    await wait(300);
+    return p.evaluate(() => { const a = decodeURIComponent(location.hash.slice(1)); return { path: location.pathname, anchor: a, there: !!a && !!document.getElementById(a), flag: sessionStorage.getItem('mfcstcm_para_v1'), key: window.mfPara?.key ?? null, on: !!window.mfPara?.on }; });
+  };
+  const landedOn = (g, id) => g.path === appendix && g.there && g.flag === '1' && g.on && g.key === `aux:${g.anchor}` && (id ? g.key === id : small.some((r) => r.id === g.key));
+  const rp = await open('/practices/', { context: await fresh() });
+  const unset = await flag(rp);
+  const any = await arrive(rp, () => rp.click('[data-random-practice]'));
+  ok('"Random practice" at 1409 x 749 opens a small practice in the one-at-a-time mode', unset === null && landedOn(any), JSON.stringify([unset, any]));
+  await rp.goto(`${base}/practices/`, { waitUntil: 'load' });
+  const lone = small.at(-3).id;
+  await rp.click(`${row(lone)} button.star`);
+  await rp.click('[data-show="starred"]');
+  const starredOne = await arrive(rp, () => rp.click('[data-random-practice]'));
+  ok('with "Starred" on, "Random practice" opens the starred practice', landedOn(starredOne, lone), JSON.stringify([lone, starredOne]));
+  await rp.close();
+  // A second practice with one name has no id of its own on its heading, so it is the harder address.
+  const linked = (small.find((r) => r.id.includes('~')) ?? small[Math.floor(small.length / 3)]).id;
+  const lp2 = await open('/practices/', { context: await fresh() });
+  const clicked = await arrive(lp2, () => lp2.click(`${row(linked)} a[data-practice]`));
+  ok('a click on the name of a small practice opens it in the one-at-a-time mode', landedOn(clicked, linked), JSON.stringify([linked, clicked]));
+  await lp2.close();
+
+  const sA = await open('/practices/', { context: await fresh() });
+  await (await front(sA)).click('[data-open=progress]');
+  await sA.click('[data-sync-make]');
+  await inStep(sA);
+  const pCode = await sA.$eval('[data-sync-shown]', (e) => e.textContent);
+  await sA.keyboard.press('Escape');
+  await sA.click(`${row(target)} button.star`);
+  await sA.click(`${row(target)} button.tick`);
+  await wait(1500);
+  const sB = await open('/practices/', { context: await fresh() });
+  await (await front(sB)).click('[data-open=progress]');
+  await sB.type('[data-sync-code]', pCode);
+  await sB.click('[data-sync-use]');
+  const joined = await inStep(sB);
+  const there = await sB.$eval(row(target), (r) => r.classList.contains('is-read') && r.classList.contains('is-starred'));
+  ok('a star and a tick on a small practice reach a second browser through a sync code', joined && there && !!(await readOf(sB))[target] && !!(await starsOf(sB)).star[target] && await total(sB, '[data-read-total]') === 0, JSON.stringify([joined, there]));
+  await sA.close();
+  await sB.close();
+
+  for (const [w, h, touch] of [[390, 844, true], [1409, 749, false]]) {
+    const p = await open('/practices/', { w, h, touch, context: await fresh() });
+    const geo = await p.evaluate(() => {
+      const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      const bad = [...document.querySelectorAll('ol.rows li.row')].filter((r) => {
+        const [t, s] = ['button.tick', 'button.star'].map((q) => r.querySelector(q).getBoundingClientRect()), name = [...r.querySelector(':scope > a').getClientRects()];
+        return !t.width || !s.width || !name.length || hit(t, s) || name.some((n) => hit(n, t) || hit(n, s));
+      });
+      return { over: document.documentElement.scrollWidth - innerWidth, bad: bad.length, first: bad[0]?.dataset.id };
+    });
+    ok(`/practices/ at ${w} px has no sideways scroll${touch ? ', and no tick, name or star covers another' : ''}`, geo.over <= 0 && (!touch || !geo.bad), JSON.stringify(geo));
+    await p.close();
+  }
+  ok('no script error came from the practices', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
+  await pr.close();
+  await pHome.close();
+}
+// ---------- practices (end) ----------
+
 // ---------- glossary (begin) ----------
 const gl = await open('/glossary/');
 const glStats = await gl.evaluate(() => ({

@@ -164,6 +164,18 @@ A reader can star a section. The star is for this reader and goes with the sync 
 - Share link: on `/starred/` the button "Copy a link to this list" copies `<origin>/starred/#list=<ids>` (book order, each id through `encodeURIComponent`). A link only shows a list: `sharedIds()` in `app.js` keeps ids that pass `okId` and match a row, and the page then reads "A list someone sent you". The link never changes the reader's stars by itself, like the sync link. Only the button "Add these to my stars" stars the rows (by `toggleStar`, so sync runs) and removes the `#list` part. Never write text from the link into the page.
 - Test: `npm run check:pages` has one block marked `stars (begin)` to `stars (end)` in `scripts/checks/pages.mjs`.
 
+## Practices
+
+`/practices/` (`src/pages/practices.astro`) lists the practices of the book: Mark's main practices (the sections under his heading "practices") and his small ones (`src/lib/practices.js`), each in his order with his own heading. It is not in the search index. The line under the title is two links, one to each group on the page. Mark's section about the small practices is linked from the first lines of the appendix page, which the heading of that group opens.
+
+- A small practice has no page, so it has a key: `aux:` and its anchor on the appendix page. Its star is in `mfcstcm_star_v1` and its "tried" tick is in `mfcstcm_read_v1`, both under that key. There is no new store and no new field in the sync record. `paint()` and the click handler work on it by `data-id`, as on a section.
+- "N of 296 read" leaves out each key that starts with `aux:`, because a tried practice is not a read section. The header star count includes starred practices.
+- `lib/sync.js` takes 4,000 marks in one record: ticks and stars on 959 practices and 296 sections are 2,510 in the worst case.
+- Filters: Show (All, Starred, Not tried), Length (by words), a tag (the letters in square brackets at the end of a name) and a name field. They only hide rows, in `filterRows()`. "Show" is not a lens (`data-show`, not `data-lens`): it is not stored and it does not touch the lens of the home page and the volume pages, because "starred" and "tried" mean something only here.
+- A click on a small practice, or "Random practice" (one of the small practices that the filters show), on a wide screen with no touch turns Paragraph mode on first, so that the appendix page opens with that practice alone on the screen.
+- `/starred/` has the same rows of the small practices (`src/components/PracticeGroup.astro`), and the share link carries their keys.
+- Links to the page: "Practices", first in the list under the tour on the home page, and one line on the volume 3 and volume 4 pages.
+
 ## Highlights and notes
 
 A reader can highlight words in three colours, add a note, see them all on `/highlights/`, send a link to one passage, and see the paragraphs that readers highlight most. Alex asked for this on 20 Dec 2026.

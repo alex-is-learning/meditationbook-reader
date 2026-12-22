@@ -187,6 +187,10 @@ const all296 = Object.fromEntries(Array.from({ length: 296 }, (_, i) => [`sectio
 const other = 'A7QM2XPA9RTDHW4E';
 ok('every section read and starred, with the longest names, fits in one request', (await call({ code: other, make: true, read: all296, star: all296 })).status === 200 && (await call({ code: other, forget: true })).body.forgotten === true);
 
+const auxMarks = (from) => Object.fromEntries(Array.from({ length: 1300 }, (_, i) => [`aux:x${from + i}`, t(1)]));
+const lots = await call({ code: other, make: true, read: auxMarks(1), star: auxMarks(1301) });
+ok('a record with 2,600 marks on small practices is accepted', lots.status === 200 && Object.keys(lots.body.read).length === 1300 && Object.keys(lots.body.star).length === 1300 && (await call({ code: other, forget: true })).body.forgotten === true, `${lots.status}`);
+
 const before = store.map.get(keyOf(code));
 const refused = [
   ['a code with a wrong shape', { code: 'short', read: {} }, 400],
@@ -202,7 +206,7 @@ const refused = [
   ['a star with a time in another format', { code, star: { p1: 'yesterday' } }, 400],
   ['an un-star for the section name __proto__', { code, unstar: JSON.parse('{"__proto__":"2026-01-01T01:00:00.000Z"}') }, 400],
   ['a body over 500 KB', { code, read: Object.fromEntries(Array.from({ length: 12000 }, (_, i) => [`s${i}`.padEnd(40, 'x'), t(1)])) }, 413],
-  ['more than 2,000 marks', { code, read: Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`s${i}`, t(1)])) }, 413],
+  ['more than 4,000 marks', { code, read: Object.fromEntries(Array.from({ length: 4001 }, (_, i) => [`s${i}`, t(1)])) }, 413],
 ];
 for (const [name, body, status] of refused) ok(`refused: ${name}`, (await call(body)).status === status);
 ok('refused: a request that is not a POST', (await call(null, 'GET')).status === 405);

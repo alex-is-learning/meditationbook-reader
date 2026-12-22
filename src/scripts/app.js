@@ -100,7 +100,8 @@ function paint() {
     b.setAttribute('aria-pressed', on);
     b.textContent = on ? '✓ Read' : 'Mark as read';
   }
-  for (const el of $$('[data-read-total]')) el.textContent = Object.keys(state).length;
+  // A tick on a small practice ("aux:…") is not a read section.
+  for (const el of $$('[data-read-total]')) el.textContent = Object.keys(state).filter((id) => !id.startsWith('aux:')).length;
   for (const vol of $$('.vol[data-vol]')) {
     const n = $$('.strip .is-read:not([data-part])', vol).length;
     vol.classList.toggle('begun', n > 0);
@@ -124,7 +125,19 @@ document.addEventListener('click', (e) => {
   if (star) { toggleStar(star.closest('[data-id]').dataset.id); return; }
   const starBtn = e.target.closest?.('[data-star]');
   if (starBtn) toggleStar(starBtn.dataset.star);
+  const practice = e.target.closest?.('a[data-practice]');
+  if (practice && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onePerScreen();
+  if (e.target.closest?.('[data-random-practice]')) {
+    const shown = $$('.prow:not([hidden]) a[data-practice]');
+    if (!shown.length) return;
+    onePerScreen();
+    location.href = shown[Math.floor(Math.random() * shown.length)].href;
+  }
 });
+// On a wide screen with a mouse the page of small practices then opens with one practice on the screen (para.js).
+function onePerScreen() {
+  if (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) try { sessionStorage.setItem('mfcstcm_para_v1', '1'); } catch {}
+}
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === STAR) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
 const library = $('.library');
@@ -249,17 +262,23 @@ for (const group of $$('[role=radiogroup]')) {
 }
 // A lens hides on a volume page the rows that it fades on the home page.
 const LENS_OUT = { tour: (r) => !r.hasAttribute('data-tour'), done: (r) => !r.classList.contains('done'), unread: (r) => r.classList.contains('is-read') };
+// The "Show" buttons of /practices/ are not a lens: they are not stored.
+Object.assign(LENS_OUT, { starred: (r) => !r.classList.contains('is-starred'), untried: LENS_OUT.unread });
 function filterRows() {
   const bar = $('.filters');
   if (!bar) return;
   const [lo, hi] = ($('[data-len][aria-checked=true]', bar)?.dataset.len ?? '0,9999').split(',').map(Number);
-  const out = LENS_OUT[$('[data-lens][aria-checked=true]', bar)?.dataset.lens];
+  const on = $('[data-lens][aria-checked=true], [data-show][aria-checked=true]', bar)?.dataset;
+  const out = LENS_OUT[on?.lens ?? on?.show];
+  const tag = $('select[data-tag]', bar)?.value;
+  const words = $('[data-name]', bar)?.value.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
   const list = $('.rows');
   const rows = $$('.row', list);
   let n = 0;
   for (const r of rows) {
     const m = +r.dataset.min;
-    r.hidden = m < lo || m >= hi || !!out?.(r);
+    const name = words.length ? $('a', r).textContent.toLowerCase() : '';
+    r.hidden = m < lo || m >= hi || !!out?.(r) || (!!tag && r.dataset.tag !== tag) || !words.every((w) => name.includes(w));
     n += !r.hidden;
   }
   $('.left').textContent = n < rows.length ? `${n} of ${rows.length}` : '';
@@ -267,6 +286,8 @@ function filterRows() {
   for (const a of $$('.jumps a')) a.hidden = !!document.getElementById(decode(a.hash.slice(1)))?.closest('.group')?.hidden;
   $('.empty').hidden = n > 0;
 }
+// The tag list and the name field of /practices/.
+$('.filters')?.addEventListener('input', filterRows);
 
 // ---------- small practices ----------
 
