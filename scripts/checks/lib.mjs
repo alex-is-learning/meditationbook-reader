@@ -377,7 +377,9 @@ export const lineOfId = (doc, rows) => {
 
 // What rule B wants for one of his links in one file.
 export function wantedLink(rule, href, idsInFile, lines) {
-  if (href === undefined || !href.startsWith('#')) return { kind: 0, href };
+  if (href === undefined) return { kind: 0, href };
+  // A link of his with no “#” and no scheme (one now, “185h”) is an address on his site, and a file must not point it at the machine that made the file.
+  if (!href.startsWith('#')) return { kind: 0, href: /^[a-z][a-z0-9+.-]*:/i.test(href) ? href : new URL(href, 'https://meditationbook.page/').href };
   const id = fragmentOf(href);
   if (idsInFile.has(id)) return { kind: 1, href, id };
   const line = lines.get(rule.listLines.get(id));
