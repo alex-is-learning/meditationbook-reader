@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as cheerio from 'cheerio';
-import { TITLE_MAX, contentsRule, donateOf, lineOfId, linkRule, shownPage, wantedLink } from './lib.mjs';
+import { TITLE_MAX, compact, contentsRule, donateOf, idsOfSlice, lineOfId, linkRule, shownPage, tourExpected, wantedLink } from './lib.mjs';
 
 const PDF = 'public/pdf';
 const WIDE = 'public/pdf/wide-margins';
@@ -23,10 +23,6 @@ if (!existsSync(PDF)) {
   console.log('check:pdf: no public/pdf folder. Run npm run pdf first. Nothing checked.');
   process.exit(1);
 }
-// pdftotext joins a word that a line break split at a hyphen and drops the hyphen, so hyphens are left out on both sides of the PDF comparison.
-const compact = (s, hyphens = true) => s.normalize('NFKC').replace(/[\s\u200b\ufe0f\u00ad]+/g, '').replace(hyphens ? /$^/ : /[-‐]/g, '');
-
-
 // His page, read the way a browser reads it, with the hidden words made visible by this check's own rule.
 const raw = readFileSync(join(UP, 'index.html'), 'utf8');
 const $ = shownPage(raw);
@@ -82,41 +78,11 @@ const readPdf = (buf) => {
 };
 
 
-// The guided tour: his own tour-list section, then each section of the built tour page once, in the order of that page. Sections are found from the heading ids in book.json and his page, not from the render script.
-const tourExpected = (doc, bodyText) => {
-  const ns = doc('body').contents().toArray();
-  const topOf = new Map();
-  ns.forEach((n, i) => { if (n.type === 'tag') doc(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); }); });
-  const book = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
-  const secs = book.front.sections.filter((x) => x.id).map((x) => ({ id: x.id, ids: [x.id] }));
-  const walk = (it) => { secs.push({ id: it.id, ids: [it.id, ...(it.aliasIds ?? [])] }); it.children.forEach(walk); };
-  book.volumes.forEach((v) => v.items.forEach(walk));
-  const at = new Map();
-  for (const x of secs) { const i = x.ids.map((id) => topOf.get(id)).filter((j) => j !== undefined).sort((a, b) => a - b)[0]; if (i !== undefined) at.set(x.id, i); }
-  const sorted = [...new Set(at.values())].sort((a, b) => a - b);
-  const range = (i) => [i, sorted[sorted.indexOf(i) + 1] ?? ns.length];
-  const front = sorted.filter((i) => i <= topOf.get('qq')).at(-1);
-  const page = existsSync('dist/tour/index.html') ? cheerio.load(readFileSync('dist/tour/index.html', 'utf8')) : null;
-  if (!page) return null;
-  const ids = [...new Set(page('li.row[data-id]').toArray().map((e) => e.attribs['data-id']))];
-  const missingIds = ids.filter((id) => !at.has(id));
-  if (missingIds.length) faults.push(`the built tour page lists sections that his page does not have: ${missingIds.join(' ')}`);
-  const starts = [front, ...ids.map((id) => at.get(id)).filter((i) => i !== undefined && i !== front)];
-  return { ids, text: bodyText(starts.map((i) => ns.slice(...range(i)))) };
-};
-
-const nodeText = rule.nodes.map((n) => compact($(n).text()));
 // Rule B on the slices: his links and the links of a slice are matched by their order.
 const proveLinks = (name, doc, pageLinks, rows, tally) => {
   const all = doc('a').toArray().filter((a) => !doc(a).closest('.pdf-front, .pdf-contents').length);
   if (all.length !== pageLinks.length) { faults.push(`${name}: ${all.length} links in the slice, his page has ${pageLinks.length} there`); return []; }
-  const idsInFile = new Set(doc('body [id]').toArray().filter((e) => !doc(e).closest('.pdf-front, .pdf-contents').length).map((e) => e.attribs.id).filter((id) => rule.ids.has(id)));
-  // His page has a few ids twice. A browser goes to the first one, so such an id counts as inside the file only if the file holds the first one.
-  const texts = `\u0001${doc('body').children().toArray().map((e) => compact(doc(e).text())).join('\u0001')}\u0001`;
-  for (const id of [...idsInFile].filter((x) => rule.twice.has(x))) {
-    const j = rule.topOf.get(id);
-    if (![nodeText.slice(j, j + 3), nodeText.slice(Math.max(j - 2, 0), j + 1)].some((w) => texts.includes(`\u0001${w.join('\u0001')}\u0001`))) idsInFile.delete(id);
-  }
+  const idsInFile = idsOfSlice(doc, rule);
   const lines = lineOfId(doc, rows);
   doc('.pdf-contents > a').each((i, a) => { if (a.attribs.id !== `pdf-c-${i + 1}`) faults.push(`${name}: contents line ${i + 1} has id “${a.attribs.id}”, need pdf-c-${i + 1}`); });
   const marks = new Set(), bad = [], toLines = [];
@@ -270,7 +236,7 @@ if (sliceFiles.length === names.length && sliceFiles.every(existsSync)) {
 
 const sliceOfTour = tourFile && existsSync(sliceOf(tourFile));
 if (sliceOfTour) {
-  const t = tourExpected($, (groups) => compact($.text(groups.flat())));
+  const t = tourExpected($, bookJson, faults, (groups) => compact($.text(groups.flat())));
   if (!t) skipped.push('words of the guided tour (dist/tour/index.html is missing: run npm run build)');
   else {
     const got = sliceText(tourFile);
@@ -314,7 +280,7 @@ runs(names, pageLinks, 'the ten slices');
 const from9 = whole9 && existsSync(sliceOf(whole9)) ? pageLinks.length - ownLinks(whole9) : pageLinks.length;
 runs(partFiles, pageLinks.slice(from9), 'the appendix slices');
 if (tourFile && existsSync(sliceOf(tourFile))) {
-  const t = tourExpected($, (groups) => groups.flat());
+  const t = tourExpected($, bookJson, faults, (groups) => groups.flat());
   if (t) prove(tourFile, linksIn(t.text));
 }
 const secDir = join(SLICES, 's');
@@ -325,7 +291,7 @@ for (const x of secFiles) {
   const body = doc('body').children().toArray().filter((e) => !doc(e).is('.pdf-front, .pdf-contents, script, style'));
   const want = body.map((e) => compact(doc(e).text())).join('');
   const at = rule.topOf.get(x.slice(0, -5));
-  const from = at === undefined ? undefined : [0, 1, 2, 3, 4].map((back) => at - back).find((i) => i >= 0 && nodeText.slice(i, i + body.length).join('') === want);
+  const from = at === undefined ? undefined : [0, 1, 2, 3, 4].map((back) => at - back).find((i) => i >= 0 && rule.nodeText.slice(i, i + body.length).join('') === want);
   if (from === undefined) { faults.push(`s/${x}: its words are not found in his page at its heading`); continue; }
   proveNotice(`s/${x}`, doc);
   proveLinks(`s/${x}`, doc, linksIn(rule.nodes.slice(from, from + body.length)), [], linkTally);
@@ -451,7 +417,7 @@ if (pdftotext) {
   say(`the text of the ten PDFs (pdftotext, footers cropped) has the same characters as his page plus list numbers and the marks of the slices: ${miscount} of ${expectedPdf.length} characters counted differently, limit 20${miscount ? ` (${named})` : ''}`);
 
   if (tourFile && existsSync('dist/tour/index.html')) {
-    const t = tourExpected($n, (groups) => compact($n.text(groups.flat()), false));
+    const t = tourExpected($n, bookJson, faults, (groups) => compact($n.text(groups.flat()), false));
     const g = tally(restOf.get(tourFile)), w = tally(t.text + markText(tourFile));
     const diff = [...new Set([...g.keys(), ...w.keys()])].filter((c) => g.get(c) !== w.get(c));
     const mis = diff.reduce((n, c) => n + Math.abs((g.get(c) ?? 0) - (w.get(c) ?? 0)), 0);

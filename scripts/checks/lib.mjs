@@ -364,7 +364,8 @@ export function linkRule($, bookJson, volumes) {
     const v = volumeStarts.filter((x) => x.at <= i).at(-1);
     return v.number === 9 ? (parts.filter((x) => x.at <= i).at(-1) ?? parts[0]).label : `vol. ${v.number}`;
   };
-  return { nodes, topOf, twice, ids: new Set(topOf.keys()), listLines, labelOf, startAt, faults };
+  const nodeText = nodes.map((n) => compact($(n).text()));
+  return { nodes, nodeText, topOf, twice, ids: new Set(topOf.keys()), listLines, labelOf, startAt, faults };
 }
 
 // The row number (from 1) of each id that stands on or inside a heading with a contents line.
@@ -383,4 +384,41 @@ export function wantedLink(rule, href, idsInFile, lines) {
   if (line !== undefined) return { kind: 2, line, id };
   const out = `https://meditationbook.page/${href}`;
   return rule.ids.has(id) ? { kind: 3, href: out, label: rule.labelOf(id), id } : { kind: 4, href: out, id };
+}
+
+// pdftotext drops a hyphen at a line end, so the PDF check leaves hyphens out; white space never counts.
+export const compact = (s, hyphens = true) => s.normalize('NFKC').replace(/[\s\u200b\ufe0f\u00ad]+/g, '').replace(hyphens ? /$^/ : /[-‐]/g, '');
+
+// The guided tour: his own tour-list section, then each section of the built tour page once, in the order of that page. Sections are found from the heading ids in book.json and his page, not from the render script.
+export const tourExpected = (doc, bookJson, faults, bodyText) => {
+  const ns = doc('body').contents().toArray();
+  const topOf = new Map();
+  ns.forEach((n, i) => { if (n.type === 'tag') doc(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); }); });
+  const secs = bookJson.front.sections.filter((x) => x.id).map((x) => ({ id: x.id, ids: [x.id] }));
+  const walk = (it) => { secs.push({ id: it.id, ids: [it.id, ...(it.aliasIds ?? [])] }); it.children.forEach(walk); };
+  bookJson.volumes.forEach((v) => v.items.forEach(walk));
+  const at = new Map();
+  for (const x of secs) { const i = x.ids.map((id) => topOf.get(id)).filter((j) => j !== undefined).sort((a, b) => a - b)[0]; if (i !== undefined) at.set(x.id, i); }
+  const sorted = [...new Set(at.values())].sort((a, b) => a - b);
+  const range = (i) => [i, sorted[sorted.indexOf(i) + 1] ?? ns.length];
+  const front = sorted.filter((i) => i <= topOf.get('qq')).at(-1);
+  const page = fs.existsSync('dist/tour/index.html') ? cheerio.load(fs.readFileSync('dist/tour/index.html', 'utf8')) : null;
+  if (!page) return null;
+  const ids = [...new Set(page('li.row[data-id]').toArray().map((e) => e.attribs['data-id']))];
+  const missingIds = ids.filter((id) => !at.has(id));
+  if (missingIds.length) faults.push(`the built tour page lists sections that his page does not have: ${missingIds.join(' ')}`);
+  const starts = [front, ...ids.map((id) => at.get(id)).filter((i) => i !== undefined && i !== front)];
+  return { ids, text: bodyText(starts.map((i) => ns.slice(...range(i)))) };
+};
+
+// The ids of his page that a slice holds.
+export function idsOfSlice(doc, rule) {
+  const ids = new Set(doc('body [id]').toArray().filter((e) => !doc(e).closest('.pdf-front, .pdf-contents').length).map((e) => e.attribs.id).filter((id) => rule.ids.has(id)));
+  // His page has a few ids twice. A browser goes to the first one, so such an id counts as inside the file only if the file holds the first one.
+  const texts = `\u0001${doc('body').children().toArray().map((e) => compact(doc(e).text())).join('\u0001')}\u0001`;
+  for (const id of [...ids].filter((x) => rule.twice.has(x))) {
+    const j = rule.topOf.get(id);
+    if (![rule.nodeText.slice(j, j + 3), rule.nodeText.slice(Math.max(j - 2, 0), j + 1)].some((w) => texts.includes(`\u0001${w.join('\u0001')}\u0001`))) ids.delete(id);
+  }
+  return ids;
 }
