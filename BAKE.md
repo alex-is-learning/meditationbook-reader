@@ -93,6 +93,16 @@ Run 11, a contents page in each PDF (2026-12-21, budget 2 hours, lead Fable 5.2,
 - [x] Run 11: the owner's reMarkable has the 25 wider-margins files in a new subfolder, and each older file is still there (mechanical: the list of the tablet's folder)
 - [x] Run 11: the contents page is easy to read and to tap on the tablet page size (judgement: pictures of the pages, a fresh reviewer)
 
+Run 13, EPUBs, the source line and links out of a file (2026-12-22, budget 3 hours, lead Fable 5.2, three Sonnet workers in separate worktrees, a fresh Sonnet reviewer). Goal: `/pdf/` offers an EPUB of the whole book, the guided tour, the front matter, each volume and each appendix, with one zip. Each PDF and EPUB names meditationbookdotpage.beauty as the place that made the copy, after the lines about Mark and the original. A link to a section that is not in the file shows the volume that holds it. A reader asked for EPUBs on X, and the owner asked for the other two. Each build and Chrome check runs on a server or a GitHub machine. Don't touch: Mark's text and its order, the owner's own text (About, `/pdf/wider-margins/`), the open `practices` run in the main folder, the files on the owner's tablet. Gate: the notice gets a new sentence, so the run ends on a preview address and the owner's yes.
+- [ ] Run 13: page 1 of each PDF, in both layouts, and the title page of each EPUB hold the sentence with meditationbookdotpage.beauty, after the link to the original and the version and before the rights line (mechanical: npm run check:pdf and check:epub)
+- [ ] Run 13: the build makes an EPUB of the whole book, the guided tour, the front matter, each of the nine volumes and each appendix, and one zip of them, and each file passes epubcheck with 0 errors (mechanical: npm run check:epub on a machine with epubcheck)
+- [ ] Run 13: each EPUB holds the words of its part of Mark's page, in his order, with no word lost and no word added outside the site's own marked elements (mechanical: npm run check:epub)
+- [ ] Run 13: in each PDF and each EPUB, a link to an id outside the file shows the volume of its target and opens the original, a link to an id inside the file opens that id, and the whole-book EPUB has no link to the original for an id of the book (mechanical: npm run check:pdf and check:epub)
+- [ ] Run 13: `/pdf/` has an EPUB link in each row, a row for the whole book and a zip button, a volume page and the tour page link to their EPUB, each EPUB has `noindex`, and the older page checks pass (mechanical: npm run check:pages)
+- [ ] Run 13: each check passes on a GitHub machine at the head of the branch (mechanical: checks.yml says RESULT: success)
+- [ ] Run 13: a preview address serves the EPUBs, the zip and the new PDFs, and files downloaded from it pass the same proofs (mechanical: a fresh reviewer with its own downloads)
+- [ ] Run 13: the mark after a link is short and clear on an A4 page, on a wider-margins page and in an EPUB, and the cover and the title page of an EPUB look right (judgement: pictures, three options compared)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
