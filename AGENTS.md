@@ -175,6 +175,9 @@ A reader can star a section. The star is for this reader and goes with the sync 
 - A click on a small practice, or "Random practice" (one of the small practices that the filters show), on a wide screen with no touch turns Paragraph mode on first, so that the appendix page opens with that practice alone on the screen.
 - `/starred/` has the same rows of the small practices (`src/components/PracticeGroup.astro`), and the share link carries their keys.
 - Links to the page: "Practices", first in the list under the tour on the home page, and one line on the volume 3 and volume 4 pages.
+- Checks: `check:pages` has one block marked `practices (begin)` to `practices (end)`, written from the contract of the page and not from its code. It reads each count from the built pages, because Mark adds practices. `check:sync` has a case with 2,600 marks. `check:para` covers the mode (see "Paragraph mode").
+- Known limits: with about 900 marks or more, the request that a page sends as the reader leaves (`sendBeacon`) can pass the browser's 64 KB limit, and those marks then go with the next page load. A mark stays under the old key when Mark changes the name of a practice.
+- The site makes no groups for the practices. Mark has none, and a group by the site is a summary of his work (see "Rules").
 
 ## Highlights and notes
 
