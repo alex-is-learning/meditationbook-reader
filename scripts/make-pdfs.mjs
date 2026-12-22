@@ -5,10 +5,10 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import * as cheerio from 'cheerio';
-import puppeteer from 'puppeteer-core';
 import { keepAngleWords } from './lib/tags.mjs';
 import { codePointsOf } from './lib/cmap.mjs';
 import { NAME, BY, giveHtml, noticeHtml } from './lib/notice.mjs';
+import { launch } from './lib/chrome.mjs';
 
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const PDF_DIR = 'public/pdf';
@@ -409,14 +409,6 @@ for (const p of [tour, ...parts]) {
 for (const [cp, n] of missing) console.warn(`WARNING: no glyph in the bundled PDF fonts for U+${cp.toString(16).toUpperCase().padStart(4, '0')} “${String.fromCodePoint(cp)}” (${n} times). It shows as an empty box. Add it to a subset in scripts/pdf-fonts/.`);
 
 // ---------- Chrome ----------
-
-async function launch() {
-  const base = { headless: 'shell', args: process.env.CI ? ['--no-sandbox'] : [] };
-  const local = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((f) => f && existsSync(f));
-  if (local && !process.env.VERCEL) return puppeteer.launch({ ...base, executablePath: local });
-  const { default: chromium } = await import('@sparticuz/chromium');
-  return puppeteer.launch({ args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }), executablePath: await chromium.executablePath(), headless: 'shell' });
-}
 
 const types = { '.html': 'text/html; charset=utf-8', '.ttf': 'font/ttf' };
 const server = createServer((req, res) => {
