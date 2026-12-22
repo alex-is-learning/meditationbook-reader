@@ -12,7 +12,7 @@ if (process.platform === 'darwin' && process.env.LOCAL_CHROME_OK !== '1') {
   console.error('This script starts Chrome. Run it on a GitHub machine (gh workflow run checks.yml) or a Linux server, not on a Mac (AGENTS.md, "Commands"). LOCAL_CHROME_OK=1 runs it here.');
   process.exit(1);
 }
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.wasm': 'application/wasm' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.wasm': 'application/wasm', '.epub': 'application/epub+zip', '.zip': 'application/zip' };
 
 const kept = memoryStore();
 const server = createServer(async (req, res) => {
@@ -279,7 +279,7 @@ ok('the header has a PDFs link on the home page and on a volume page, and the to
 const pdfList = existsSync('src/generated/pdfs.json') ? JSON.parse(readFileSync('src/generated/pdfs.json', 'utf8')) : [];
 const partList = pdfList.filter((e) => e.part);
 const pdfPage = await open('/pdf/', { context: ctx });
-const rows = await pdfPage.$$eval('tbody tr', (trs) => trs.map((r) => { const [a, b] = r.querySelectorAll('a'); return { part: r.classList.contains('part'), href: a.getAttribute('href'), click: a.dataset.goatcounterClick, wideHref: b?.getAttribute('href'), wideClick: b?.dataset.goatcounterClick }; }));
+const rows = await pdfPage.$$eval('tbody tr:not(.whole)', (trs) => trs.map((r) => { const [a, b] = r.querySelectorAll('a'); return { part: r.classList.contains('part'), href: a.getAttribute('href'), click: a.dataset.goatcounterClick, wideHref: b?.getAttribute('href'), wideClick: b?.dataset.goatcounterClick }; }));
 const wideOf = (e) => `/pdf/${e?.wide?.file}`;
 ok('every row of the /pdf/ page has a second link to its own -wide-margins file, with the same counter name plus -wide', pdfList.length > 0 && rows.length === pdfList.length && rows.every((r, i) => r.wideHref === wideOf(pdfList.find((e) => `/pdf/${e.file}` === r.href)) && /^\/pdf\/wide-margins\/.+-wide-margins\.pdf$/.test(r.wideHref) && r.wideClick === `${r.click}-wide`) && rows.some((r) => r.wideClick === 'pdf-5-wide') && rows.some((r) => r.wideClick === 'pdf-9-2-wide') && rows[0].wideClick === 'pdf-tour-wide', `${rows.length} rows`);
 const at9 = rows.findIndex((r) => !r.part && /^\/pdf\/meditationbook-9-/.test(r.href));
@@ -290,7 +290,7 @@ ok('the /pdf/ page has a "Download all" link to the zip, and the zip is in the b
 const allWide = await pdfPage.$eval('a[data-goatcounter-click="pdf-all-wide"]', (a) => ({ href: a.getAttribute('href'), text: a.textContent.trim() })).catch(() => null);
 ok('the /pdf/ page has a second "Download all" link to the zip with wider margins, and that zip is in the build', allWide?.href === '/pdf/wide-margins/meditationbook-pdfs-wide-margins.zip' && /^Download all \(zip, \d+\.\d MB\)$/.test(allWide.text) && existsSync(join(DIST, 'pdf/wide-margins/meditationbook-pdfs-wide-margins.zip')), JSON.stringify(allWide));
 const headings = await pdfPage.$$eval('thead th', (ths) => ths.map((t) => t.firstChild.textContent.trim()));
-ok('the /pdf/ page has the columns File, Original typesetting and Wider margins, and the "Download all" links sit under the last two headings', headings.join('|') === 'File|Original typesetting|Wider margins' && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-wide'), headings.join('|'));
+ok('the /pdf/ page has the columns File, Original typesetting and Wider margins, and the "Download all" links sit under the last two headings', headings.join('|') === `File|Original typesetting|Wider margins${existsSync('src/generated/epubs.json') ? '|EPUB' : ''}` && await pdfPage.$eval('thead th:nth-child(2) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all') && await pdfPage.$eval('thead th:nth-child(3) a.all', (a) => a.dataset.goatcounterClick === 'pdf-all-wide'), headings.join('|'));
 const tipShown = (pg, id) => pg.$eval(`#${id}`, (b) => getComputedStyle(b).display !== 'none' && b.textContent.trim().length > 10);
 const tipsAtRest = (await tipShown(pdfPage, 'tip-original')) || (await tipShown(pdfPage, 'tip-wide'));
 await pdfPage.hover('thead th:nth-child(2) .tip'); const tipHoverA = await tipShown(pdfPage, 'tip-original');
@@ -328,13 +328,54 @@ await otherSection.close();
 // ---------- the PDF of the guided tour ----------
 const tourEntry = pdfList.find((e) => e.tour);
 const tourRow = await open('/pdf/', { context: ctx });
-const firstRow = await tourRow.$eval('tbody tr', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, widePages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
+const firstRow = await tourRow.$eval('tbody tr:not(.whole)', (r) => ({ part: r.classList.contains('part'), href: r.querySelector('a').getAttribute('href'), text: r.children[0].textContent, pages: r.children[1].textContent, widePages: r.children[2].textContent, click: r.querySelector('a').dataset.goatcounterClick })).catch(() => null);
 ok('the /pdf/ page has the guided tour as its first row, with its page counts', !!tourEntry && !firstRow?.part && firstRow?.href === `/pdf/${tourEntry.file}` && firstRow.text === 'Guided tour' && firstRow.pages.startsWith(`${tourEntry.pages} pages · `) && firstRow.widePages.startsWith(`${tourEntry.wide.pages} pages · `) && firstRow.click === 'pdf-tour', JSON.stringify(firstRow));
 await tourRow.close();
 const tourPage = await open('/tour/', { context: ctx });
 const tourLink = await tourPage.$eval('.lede a[download]', (a) => ({ href: a.getAttribute('href'), text: a.textContent, click: a.dataset.goatcounterClick })).catch(() => null);
 ok('the tour page has a link to its PDF in the first line', !!tourEntry && tourLink?.href === `/pdf/${tourEntry.file}` && tourLink.text === `PDF, ${tourEntry.pages} pages` && tourLink.click === 'pdf-tour', JSON.stringify(tourLink));
 await tourPage.close();
+
+// epubs (begin)
+if (!existsSync('src/generated/epubs.json')) ok('this build has no src/generated/epubs.json, so the EPUB checks do not run', true);
+else {
+  const list = JSON.parse(readFileSync('src/generated/epubs.json', 'utf8'));
+  const nameOf = (e) => (e.book ? 'epub-book' : e.tour ? 'epub-tour' : e.part ? `epub-${e.volume}-${e.part}` : `epub-${e.volume}`);
+  const wanted = list.map((e) => `/epub/${e.file} ${nameOf(e)} true`);
+  const ZIP = '/epub/meditationbook-epubs.zip';
+  const page = await open('/pdf/', { context: ctx });
+  const links = await page.$$eval('tbody a[href^="/epub/"]', (a) => a.map((x) => `${x.getAttribute('href')} ${x.dataset.goatcounterClick} ${x.hasAttribute('download')}`));
+  ok('/pdf/ has one EPUB link for each entry of epubs.json, with its file, download and counter name', list.length > 0 && links.length === wanted.length && [...links].sort().join() === [...wanted].sort().join(), `${links.length} links, ${wanted.length} entries, missing: ${wanted.filter((w) => !links.includes(w)).slice(0, 3).join(', ')}`);
+  const whole = await page.$eval('tbody tr', (r) => ({ cells: [...r.children].map((c) => c.textContent.trim()), links: [...r.querySelectorAll('a')].map((a) => a.dataset.goatcounterClick) }));
+  ok('the first row of /pdf/ is the whole book, with an EPUB link and no PDF', whole.cells.length === 4 && whole.cells[0] === 'The whole book' && whole.cells[1] === '' && whole.cells[2] === '' && whole.cells[3].startsWith('EPUB') && whole.links.join() === 'epub-book', JSON.stringify(whole));
+  const all = await page.$eval('thead th:nth-child(4)', (th) => { const a = th.querySelector('a[data-goatcounter-click="epub-all"]'); return { head: th.firstChild.textContent.trim(), href: a?.getAttribute('href'), download: a?.hasAttribute('download'), text: a?.textContent.trim() }; }).catch(() => null);
+  ok('the EPUB column has a "Download all" button for the zip', all?.head === 'EPUB' && all.href === ZIP && all.download && /^Download all \(zip, \d+\.\d MB\)$/.test(all.text), JSON.stringify(all));
+  const dead = [];
+  for (const href of [...list.map((e) => `/epub/${e.file}`), ZIP]) if ((await fetch(base + href)).status !== 200) dead.push(href);
+  ok('each EPUB file and the zip are in the build and answer 200', !dead.length, dead.slice(0, 3).join(', '));
+  await page.close();
+  const firstLine = async (route) => {
+    const p = await open(route, { context: ctx });
+    const found = await p.$$eval('.lede a[href^="/epub/"]', (a) => a.map((x) => `${x.getAttribute('href')} ${x.dataset.goatcounterClick} ${x.hasAttribute('download')} ${x.textContent} ${x.previousSibling?.textContent === ' · ' && !!x.previousElementSibling?.matches('a[href^="/pdf/"]')}`));
+    await p.close();
+    return found.join();
+  };
+  const line = (e) => (e ? `/epub/${e.file} ${nameOf(e)} true EPUB true` : '');
+  const linked = [
+    ['/tour/', list.find((e) => e.tour)],
+    ...routes.filter((r) => /^\/v\/\d+\/$/.test(r)).map((r) => [r, list.find((e) => e.volume === Number(r.split('/')[2]) && !e.part)]),
+    ...list.filter((e) => e.part).map((e) => [`/v/9/${e.section}/`, e]),
+    ['/v/4/p3/', undefined],
+  ];
+  const wrong = [];
+  for (const [route, e] of linked) { const got = await firstLine(route); if (got !== line(e)) wrong.push(`${route}: ${got || 'no link'}`); }
+  ok('the tour page, each volume page and each appendix page of volume 9 link to their EPUB after the PDF, and a normal section page has no EPUB link', linked.filter(([, e]) => e).length >= 24 && !wrong.length, `${linked.length} pages, ${wrong.slice(0, 3).join(' | ')}`);
+  const narrow = await open('/pdf/', { w: 390, h: 844, touch: true, context: ctx });
+  const over = await narrow.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok('/pdf/ with the EPUB column has no sideways scroll at 390 px', over <= 0, `${over}`);
+  await narrow.close();
+}
+// epubs (end)
 
 // ---------- sync code: two browsers, one set of ticks ----------
 const inStep = (p) => p.waitForFunction(() => document.querySelector('[data-sync-said]').textContent === 'Synced.', { timeout: 5000 }).then(() => true, () => false);
