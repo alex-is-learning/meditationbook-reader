@@ -424,7 +424,8 @@ if (small) {
     return { seen: seen.length, covers: covers.length, lines: rects.length };
   }, COLLECT.toString());
   await sp.keyboard.press('s');
-  await pressed('.pm-practice [data-star]');
+  // "Starred only" comes a moment after the star.
+  await waitFn(sp, () => document.querySelector('.pm-practice [data-para-only]')?.hidden === false);
   const at1 = await controls();
   ok('practices: the four controls show on a practice, and none covers its text', at1.seen === 4 && at1.covers === 0 && at1.lines > 0, JSON.stringify(at1));
   ok('practices: s stars the practice, and the star button shows pressed', (await pressed('.pm-practice [data-star]')) && !!(await stored('mfcstcm_star_v1')).star?.[keys[0]]);
