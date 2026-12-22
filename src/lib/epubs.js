@@ -10,3 +10,5 @@ export const epubHref = (e) => `/epub/${e.file}`;
 export const epubClickName = (e) => (e.book ? 'epub-book' : e.tour ? 'epub-tour' : e.part ? `epub-${e.volume}-${e.part}` : `epub-${e.volume}`);
 const zipFile = 'public/epub/meditationbook-epubs.zip';
 export const epubZip = epubs.length && existsSync(zipFile) ? { href: '/epub/meditationbook-epubs.zip', bytes: statSync(zipFile).size } : null;
+// A small appendix is under 0.1 MB, and “0.0 MB” says nothing.
+export const epubSize = (bytes) => (bytes < 104858 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`);

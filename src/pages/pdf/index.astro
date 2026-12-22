@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { pdfs, partsOf, clickName, pdfHref, wideHref, megabytes, zip, zipWide } from '../../lib/pdfs.js';
-import { epubs, bookEpub, tourEpub, epubOf, epubOfSection, epubHref, epubClickName, epubZip } from '../../lib/epubs.js';
+import { epubs, bookEpub, tourEpub, epubOf, epubOfSection, epubHref, epubClickName, epubZip, epubSize } from '../../lib/epubs.js';
 
 const name = (p) => (!p.part && p.volume ? `${p.volume}. ${p.title}` : p.title);
 const label = (p, layout, f) => `${name(p)}, ${layout}, ${f.pages} pages, ${megabytes(f.bytes)} MB`;
@@ -9,7 +9,7 @@ const hasEpubs = epubs.length > 0;
 const title = hasEpubs ? 'PDFs and EPUBs' : 'PDFs';
 const book = bookEpub();
 const rowEpub = (p) => (p.tour ? tourEpub() : p.part ? epubOfSection(p.section) : epubOf(p.volume));
-const epubLink = (e, what) => ({ href: epubHref(e), download: true, 'data-goatcounter-click': epubClickName(e), 'aria-label': `${what}, EPUB, ${megabytes(e.bytes)} MB` });
+const epubLink = (e, what) => ({ href: epubHref(e), download: true, 'data-goatcounter-click': epubClickName(e), 'aria-label': `${what}, EPUB, ${epubSize(e.bytes)}` });
 ---
 <Base title={title} crumbs={[{ href: '/pdf/', title }]}>
   <div class="pdfs">
@@ -29,7 +29,7 @@ const epubLink = (e, what) => ({ href: epubHref(e), download: true, 'data-goatco
             <td>The whole book</td>
             <td></td>
             <td></td>
-            <td><a {...epubLink(book, 'The whole book')}>EPUB<span class="mb"> · {megabytes(book.bytes)} MB</span></a></td>
+            <td><a {...epubLink(book, 'The whole book')}>EPUB<span class="mb"> · {epubSize(book.bytes)}</span></a></td>
           </tr>
         )}
         {pdfs.filter((p) => !p.part).map((p) => (
@@ -38,14 +38,14 @@ const epubLink = (e, what) => ({ href: epubHref(e), download: true, 'data-goatco
               <td>{name(p)}</td>
               <td><a href={pdfHref(p)} download data-goatcounter-click={clickName(p)} aria-label={label(p, 'original typesetting', p)}>{p.pages} pages<span class="mb"> · {megabytes(p.bytes)} MB</span></a></td>
               <td><a href={wideHref(p)} download data-goatcounter-click={`${clickName(p)}-wide`} aria-label={label(p, 'wider margins', p.wide)}>{p.wide.pages} pages<span class="mb"> · {megabytes(p.wide.bytes)} MB</span></a></td>
-              {hasEpubs && <td>{rowEpub(p) && <a {...epubLink(rowEpub(p), name(p))}>EPUB<span class="mb"> · {megabytes(rowEpub(p).bytes)} MB</span></a>}</td>}
+              {hasEpubs && <td>{rowEpub(p) && <a {...epubLink(rowEpub(p), name(p))}>EPUB<span class="mb"> · {epubSize(rowEpub(p).bytes)}</span></a>}</td>}
             </tr>
             {partsOf(p.volume).map((q) => (
               <tr class="part">
                 <td>{name(q)}</td>
                 <td><a href={pdfHref(q)} download data-goatcounter-click={clickName(q)} aria-label={label(q, 'original typesetting', q)}>{q.pages} pages<span class="mb"> · {megabytes(q.bytes)} MB</span></a></td>
                 <td><a href={wideHref(q)} download data-goatcounter-click={`${clickName(q)}-wide`} aria-label={label(q, 'wider margins', q.wide)}>{q.wide.pages} pages<span class="mb"> · {megabytes(q.wide.bytes)} MB</span></a></td>
-                {hasEpubs && <td>{rowEpub(q) && <a {...epubLink(rowEpub(q), name(q))}>EPUB<span class="mb"> · {megabytes(rowEpub(q).bytes)} MB</span></a>}</td>}
+                {hasEpubs && <td>{rowEpub(q) && <a {...epubLink(rowEpub(q), name(q))}>EPUB<span class="mb"> · {epubSize(rowEpub(q).bytes)}</span></a>}</td>}
               </tr>
             ))}
           </>
