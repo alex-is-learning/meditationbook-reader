@@ -93,6 +93,15 @@ Run 11, a contents page in each PDF (2026-12-21, budget 2 hours, lead Fable 5.2,
 - [x] Run 11: the owner's reMarkable has the 25 wider-margins files in a new subfolder, and each older file is still there (mechanical: the list of the tablet's folder)
 - [x] Run 11: the contents page is easy to read and to tap on the tablet page size (judgement: pictures of the pages, a fresh reviewer)
 
+Run 12, practices (2026-12-22, budget 2.5 hours, lead Fable 5.2, two Sonnet workers in separate worktrees, a fresh Sonnet reviewer). Goal: a reader can walk the small practices of appendix 2 one at a time with the arrow keys, star one, mark one as tried, open a random one, and find all of them with the main practices on one page, `/practices/`, which the home page, volume 3 and volume 4 link to at the top. The owner asked for the mode, a random button, stars, a "database" and the links, and said "go all" to a three-step plan. Each build and Chrome check runs on a server or a GitHub machine. Don't touch: Mark's text and its order, the About page words, the fields of the sync record, new sentences (labels only).
+- [ ] Run 12: on the page of the small practices, the mode shows one practice in each chunk, → and ← walk them, `r` opens a random one, a reload keeps the practice, a star and a tick of the practice on screen work, and on every section page the mode still misses no text (mechanical: npm run check:para)
+- [ ] Run 12: `/practices/` lists each main practice and each small practice once, in book order, each filter (starred, not tried, tag, length, name) only hides rows, and "Random practice" opens a practice that the filters show (mechanical: npm run check:pages)
+- [ ] Run 12: a star and a tick on a small practice are there after a reload, show on `/starred/`, reach a second browser with a sync code, and the count of read sections does not count them (mechanical: npm run check:pages and check:sync)
+- [ ] Run 12: the home page, volume 3 and volume 4 link to `/practices/` before their other links, and the home page still shows nine volumes and its last line of links at 1409 by 749 (mechanical: npm run check:pages)
+- [ ] Run 12: each check passes on a GitHub machine at the head of `main` (mechanical: checks.yml says RESULT: success)
+- [ ] Run 12: the live site serves `/practices/` and the mode on the page of the small practices (mechanical: Chrome on a server against the live address)
+- [ ] Run 12: a fresh reader at 1409 by 749 finds how to walk, star and pick a random practice with no instruction, and the site has no new sentence, only labels (judgement: a fresh reviewer with pictures)
+
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|

@@ -141,6 +141,8 @@ if (library) {
 }
 addEventListener('pageshow', (e) => { if (e.persisted) { paint(); lensNow(); } });
 addEventListener('hashchange', paint);
+// A script that changes a `data-id` (the practice on screen in the one-at-a-time mode) asks for a new paint with this event.
+document.addEventListener('mf:paint', paint);
 $('[data-share-copy]')?.addEventListener('click', async () => {
   const ids = $$('.row.is-starred', $('[data-starred-list]')).map((r) => encodeURIComponent(r.dataset.id));
   try {
@@ -447,7 +449,7 @@ document.addEventListener('keydown', (e) => {
     open('search');
   }
   // /highlights/ has its own r: a random highlight.
-  if (e.key === 'r' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !$('dialog[open]') && location.pathname !== '/highlights/') location.href = '/random/';
+  if (e.key === 'r' && !e.defaultPrevented && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !$('dialog[open]') && location.pathname !== '/highlights/') location.href = '/random/';
   const step = { ArrowRight: '.end .next', ArrowLeft: '.end .prev' }[e.key];
   if (step && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented && !$('dialog[open]') && !e.target.closest?.('[role=radiogroup]')) {
     const go = $(step);
