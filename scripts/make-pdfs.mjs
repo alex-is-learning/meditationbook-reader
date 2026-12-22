@@ -162,7 +162,7 @@ h1, h2, h3, h4 { break-after: avoid; }
 .pdf-contents a, .pdf-contents a:visited { display: flex; align-items: flex-end; padding: .13em 0 .13em calc(var(--d, 0) * 1.25em); color: inherit; text-decoration: none; line-height: 1.22; break-inside: avoid; }
 .pdf-contents .dots { flex: 1 1 1em; min-width: 1em; margin: 0 .35em .28em; border-bottom: 1px dotted #777; }
 .pdf-contents .n { flex: none; width: 2.3em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
-.pdf-out::before { content: "\\a0→\\a0" attr(data-out); font-size: .72em; font-style: normal; font-weight: normal; color: #555; white-space: nowrap; }
+.pdf-out::before { content: "\\a0→\\a0" attr(data-out); font-size: .82em; font-style: normal; font-weight: normal; color: #333; white-space: nowrap; }
 `;
 
 // The second layout, for the owner's reMarkable 2: 157.8 by 210.4 mm, margins 65 pt at the sides and 30 pt at the top and bottom, body text 10 pt.
