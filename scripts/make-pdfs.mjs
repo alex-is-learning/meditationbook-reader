@@ -49,6 +49,11 @@ const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(fir
 const authorCss = $('head style').toArray().map((e) => $(e).html()).join('\n');
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 $('body').contents().filter((_, n) => n.type === 'comment').remove();
+// A link of his with no “#” and no scheme (one now, “185h”) is an address on his site. In a file it otherwise points at the build machine.
+$('body a[href]').each((_, e) => {
+  const h = e.attribs.href;
+  if (h && !h.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(h)) e.attribs.href = new URL(h, upstream.canonicalUrl).href;
+});
 const nodes = $('body').contents().toArray();
 
 const pristine = nodes.map((n) => $.html(n));
