@@ -82,7 +82,7 @@ blockquote { margin: .8em 0 .8em .4em; padding-left: .8em; border-left: .15em so
 nav ol { list-style: none; padding-left: 0; }
 nav ol ol { margin: 0; padding-left: 1.2em; }
 nav li { margin: .3em 0; }
-.out { font-size: .75em; font-style: normal; font-weight: normal; color: #666; text-decoration: none; white-space: nowrap; }
+.out { font-size: .82em; font-style: normal; font-weight: normal; color: #333; text-decoration: none; white-space: nowrap; }
 `;
 
 // ---------- Links ----------
