@@ -5,13 +5,12 @@ import PracticeGroup from '../components/PracticeGroup.astro';
 import Row from '../components/Row.astro';
 import { bySection, titleHtml } from '../lib/book.js';
 import { aux, main, tags } from '../lib/practices.js';
-const about = bySection.get('preliminary-auxiliary-practices');
 const container = bySection.get('practices');
 ---
 <Base title="Practices" crumbs={[{ href: '/practices/', title: 'Practices' }]}>
   <div class="list" data-practices>
     <h1>Practices</h1>
-    <p class="lede">{main.length} main, {aux.length} preliminary/auxiliary{about && <>. <a href={about.route} set:html={titleHtml(about.title)} /></>}</p>
+    <p class="lede">{main.length > 0 && <a href="#main-practices">{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href="#small-practices">{aux.length} preliminary/auxiliary</a>}</p>
     <div class="filters">
       <div role="radiogroup" aria-label="Show">
         <button type="button" role="radio" aria-checked="true" data-show="all">All</button>
@@ -34,12 +33,12 @@ const container = bySection.get('practices');
     </div>
     <ol class="rows">
       {main.length > 0 && (
-        <li class="group" data-group="main">
+        <li class="group" id="main-practices" data-group="main">
           <h2 set:html={titleHtml(container.title)} />
           <ol>{main.map((s) => <Row s={s} />)}</ol>
         </li>
       )}
-      <PracticeGroup />
+      <PracticeGroup id="small-practices" />
     </ol>
     <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
   </div>

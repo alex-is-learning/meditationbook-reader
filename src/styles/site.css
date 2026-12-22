@@ -191,8 +191,7 @@ input[type=search], input[type=text], textarea { background: var(--lift); border
 .filters select, .filters input[type=search] { background: var(--lift); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; font: 13px/1.4 var(--sans); }
 .filters input[type=search] { width: 14em; } .filters [data-random-practice] { display: flex; align-items: center; gap: 6px; border-color: var(--rule); color: var(--ink); }
 [data-practices] :is(.filters select, .filters input) { margin-left: 10px; margin-right: -10px; }
-.group > h2 a { text-decoration-color: var(--rule); }
-.glossary-mark { margin: 22px 0 8px; padding: 16px 0 18px; border-block: 1px solid var(--rule); }
+.group > h2 a { text-decoration-color: var(--rule); }.glossary-mark { margin: 22px 0 8px; padding: 16px 0 18px; border-block: 1px solid var(--rule); }
 .glossary-mark h2 { font-size: 1.25rem; font-style: italic; margin: 0 0 6px; }
 .glossary-intro { margin: 0 0 10px; color: var(--mute); font-size: 1rem; }
 .glossary-mark ul { list-style: none; display: grid; gap: 6px; font-size: 1rem; line-height: 1.45; }
