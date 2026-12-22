@@ -3,6 +3,7 @@ import '../styles/site.css';
 import '../styles/para.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
+import { epubs } from '../lib/epubs.js';
 import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
 const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
@@ -68,7 +69,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       <a data-stars href="/starred/" data-tip="Starred" data-tip-end>★ <span data-star-total></span></a>
       <a data-hls href="/highlights/" aria-label="Highlights" data-tip="Highlights" data-tip-end><i class="hl-sq"></i> <span data-hl-total></span></a>
-      {pdfs.length > 0 && <a data-pdfs href="/pdf/">PDFs</a>}
+      {pdfs.length > 0 && <a data-pdfs href="/pdf/">{epubs.length ? 'PDFs & EPUBs' : 'PDFs'}</a>}
       <button type="button" data-open="look" aria-label="Text and colours" data-tip="Text and colours" data-tip-end>Aa</button>
     </div>
   </header>
