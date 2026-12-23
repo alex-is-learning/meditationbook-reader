@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'parse5';
+import * as cheerio from 'cheerio';
 
 export const upstreamDir = () => path.resolve(process.env.UPSTREAM_DIR || '.upstream');
 export const distDir = () => path.resolve(process.env.DIST_DIR || 'dist');
@@ -283,4 +284,156 @@ export function locateSections(oracle, dist) {
     return { index: i, pages: [...new Set(d.at.map((x) => pageAt(x + 1).rel))], inDist: d.c, inOracle: o.c };
   });
   return { result, bigD, secStr, pages, starts, pageAt, countIn };
+}
+
+// His page for the PDF and EPUB checks, read the way a browser reads it, with the hidden words made visible by the checks' own rule.
+const BROWSER_TAGS = new Set('a span br center em strong b i u s sub sup small p div blockquote ul ol li hr code pre table thead tbody tr th td h1 h2 h3 h4 h5 h6'.split(' '));
+export function shownPage(raw) {
+  const cut = raw.indexOf('<h1');
+  // His last </body> and </html> are real tags and not words of the book: a reviewer saw them as text at the end of the last file.
+  const last = raw.lastIndexOf('</body>');
+  const end = last > cut ? last : raw.length;
+  const $ = cheerio.load(raw.slice(0, cut) + raw.slice(cut, end).replace(/<(\/?)([a-zA-Z][\w-]*)(?!\w*:)/g, (m, _s, tag) => (BROWSER_TAGS.has(tag.toLowerCase()) ? m : '&lt;' + m.slice(1))) + raw.slice(end));
+  $('body script, body noscript, body #darkmode, body .paypal-button').remove();
+  return $;
+}
+
+// The lines of a contents page, worked out from the headings of a file and from book.json.
+export const TITLE_MAX = 90;
+const DEPTH_MAX = 6;
+export function contentsRule(bookJson, volumes) {
+  const sectionDepth = new Map(bookJson.front.sections.filter((x) => x.id).flatMap((x) => [x.id, ...(x.aliasIds ?? [])].map((id) => [id, 1])));
+  const markDepth = (it, d) => { for (const id of [it.id, ...(it.aliasIds ?? [])]) if (!sectionDepth.has(id)) sectionDepth.set(id, d); (it.children ?? []).forEach((c) => markDepth(c, d + 1)); };
+  bookJson.volumes.forEach((v) => v.items.forEach((it) => markDepth(it, 1)));
+  for (const v of volumes) if (v.anchorId && !v.anchorId.endsWith('*')) sectionDepth.set(v.anchorId, 0);
+  const squash = (s) => s.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
+  return (doc, { flat, sectionsOnly }) => {
+    const rows = [];
+    let sec = null;
+    doc('h1, h2, h3, h4, h5, h6').each((_, h) => {
+      const $h = doc(h);
+      if ($h.closest('.pdf-front, .pdf-contents').length) return;
+      const text = squash($h.text());
+      if (!/[\p{L}\p{N}]/u.test(text)) return;
+      const known = [h, ...$h.find('[id]').toArray()].map((e) => e.attribs.id).filter(Boolean).find((id) => sectionDepth.has(id));
+      const level = Number(h.name[1]);
+      if (known !== undefined || sec === null) { sec = { depth: known === undefined || flat ? 0 : sectionDepth.get(known), stack: [level] }; rows.push({ h, text, level, section: true, depth: sec.depth }); }
+      else if (!sectionsOnly) {
+        while (sec.stack.length && sec.stack.at(-1) >= level) sec.stack.pop();
+        rows.push({ h, text, level, section: false, depth: sec.depth + sec.stack.length });
+        sec.stack.push(level);
+      }
+    });
+    for (const r of rows) {
+      r.id = r.h.attribs.id;
+      r.title = r.text.replace(/\s*:$/, '');
+    }
+    const least = Math.min(...rows.map((r) => r.depth));
+    for (const r of rows) r.d = Math.min(r.depth - least, DEPTH_MAX);
+    return rows.length < 2 ? [] : rows;
+  };
+}
+
+export const fragmentOf = (href) => {
+  const f = href.slice(1);
+  try { return decodeURIComponent(f); } catch { return f; }
+};
+
+// The rule for a link that leaves a file: which ids his page has, which are lines of a list, and which file holds each.
+export function linkRule($, bookJson, volumes) {
+  const nodes = $('body').children().toArray();
+  const topOf = new Map();
+  nodes.forEach((n, i) => $(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); }));
+  const anchorOnly = (n) => n.name === 'p' && !$(n).text().replace(/[\s\u200b]/g, '') && $(n).find('span[id]').length > 0 && $(n).find('*').toArray().every((e) => e.name === 'span');
+  const startAt = (i) => { while (i > 0 && anchorOnly(nodes[i - 1])) i--; return i; };
+  const seen = new Set(), twice = new Set();
+  $('body [id]').each((_, e) => (seen.has(e.attribs.id) ? twice : seen).add(e.attribs.id));
+  const faults = [];
+  const volumeStarts = volumes.map((v) => {
+    const id = v.anchorId.endsWith('*') ? [...topOf.keys()].find((k) => k.startsWith(v.anchorId.slice(0, -1))) : v.anchorId;
+    if (!topOf.has(id)) faults.push(`his page has no id for the start of volume ${v.number}`);
+    return { number: v.number, at: startAt(topOf.get(id) ?? nodes.length) };
+  });
+  const parts = bookJson.volumes.find((v) => v.number === 9).items.map((it, i) => {
+    const found = [it.id, ...(it.aliasIds ?? [])].map((id) => topOf.get(id)).filter((j) => j !== undefined);
+    if (!found.length) faults.push(`his page has no heading id for appendix ${it.id}`);
+    return { at: startAt(Math.min(...found, nodes.length)), label: it.title.match(/^appendix \d+/i)?.[0].toLowerCase() ?? `vol. 9, part ${i + 1}` };
+  });
+  const listLines = new Map();
+  // An id that is on his page twice counts at its first place, so only the first element with an id can be a list line.
+  const met = new Set();
+  $('body [id]').each((_, a) => {
+    if (met.has(a.attribs.id)) return;
+    met.add(a.attribs.id);
+    if (a.name !== 'a' || !(a.attribs.href ?? '').startsWith('#')) return;
+    const to = fragmentOf(a.attribs.href);
+    if (to !== a.attribs.id && topOf.has(to)) listLines.set(a.attribs.id, to);
+  });
+  const labelOf = (id) => {
+    const i = topOf.get(id);
+    if (i < volumeStarts[0].at) return 'front matter';
+    const v = volumeStarts.filter((x) => x.at <= i).at(-1);
+    return v.number === 9 ? (parts.filter((x) => x.at <= i).at(-1) ?? parts[0]).label : `vol. ${v.number}`;
+  };
+  const nodeText = nodes.map((n) => compact($(n).text()));
+  return { nodes, nodeText, topOf, twice, ids: new Set(topOf.keys()), listLines, labelOf, startAt, faults };
+}
+
+// The row number (from 1) of each id that stands on or inside a heading with a contents line.
+export const lineOfId = (doc, rows) => {
+  const map = new Map();
+  rows.forEach((r, i) => { for (const e of [r.h, ...doc(r.h).find('[id]').toArray()]) if (e.attribs.id && !map.has(e.attribs.id)) map.set(e.attribs.id, i + 1); });
+  return map;
+};
+
+// What rule B wants for one of his links in one file.
+export function wantedLink(rule, href, idsInFile, lines) {
+  if (href === undefined) return { kind: 0, href };
+  // He wrote some links to a place in his own page as a full address: rule B covers them as it covers a “#” link.
+  if (href.startsWith('https://meditationbook.page/#')) href = href.slice('https://meditationbook.page/'.length);
+  // A link of his with no “#” and no scheme (one now, “185h”) is an address on his site, and a file must not point it at the machine that made the file.
+  if (!href.startsWith('#')) return { kind: 0, href: /^[a-z][a-z0-9+.-]*:/i.test(href) ? href : new URL(href, 'https://meditationbook.page/').href };
+  const id = fragmentOf(href);
+  if (idsInFile.has(id)) return { kind: 1, href, id };
+  const line = lines.get(rule.listLines.get(id));
+  if (line !== undefined) return { kind: 2, line, id };
+  const out = `https://meditationbook.page/${href}`;
+  return rule.ids.has(id) ? { kind: 3, href: out, label: rule.labelOf(id), id } : { kind: 4, href: out, id };
+}
+
+// pdftotext drops a hyphen at a line end, so the PDF check leaves hyphens out; white space never counts.
+export const compact = (s, hyphens = true) => s.normalize('NFKC').replace(/[\s\u200b\ufe0f\u00ad]+/g, '').replace(hyphens ? /$^/ : /[-‐]/g, '');
+
+// The guided tour: his own tour-list section, then each section of the built tour page once, in the order of that page. Sections are found from the heading ids in book.json and his page, not from the render script.
+export const tourExpected = (doc, bookJson, faults, bodyText) => {
+  const ns = doc('body').contents().toArray();
+  const topOf = new Map();
+  ns.forEach((n, i) => { if (n.type === 'tag') doc(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); }); });
+  const secs = bookJson.front.sections.filter((x) => x.id).map((x) => ({ id: x.id, ids: [x.id] }));
+  const walk = (it) => { secs.push({ id: it.id, ids: [it.id, ...(it.aliasIds ?? [])] }); it.children.forEach(walk); };
+  bookJson.volumes.forEach((v) => v.items.forEach(walk));
+  const at = new Map();
+  for (const x of secs) { const i = x.ids.map((id) => topOf.get(id)).filter((j) => j !== undefined).sort((a, b) => a - b)[0]; if (i !== undefined) at.set(x.id, i); }
+  const sorted = [...new Set(at.values())].sort((a, b) => a - b);
+  const range = (i) => [i, sorted[sorted.indexOf(i) + 1] ?? ns.length];
+  const front = sorted.filter((i) => i <= topOf.get('qq')).at(-1);
+  const page = fs.existsSync('dist/tour/index.html') ? cheerio.load(fs.readFileSync('dist/tour/index.html', 'utf8')) : null;
+  if (!page) return null;
+  const ids = [...new Set(page('li.row[data-id]').toArray().map((e) => e.attribs['data-id']))];
+  const missingIds = ids.filter((id) => !at.has(id));
+  if (missingIds.length) faults.push(`the built tour page lists sections that his page does not have: ${missingIds.join(' ')}`);
+  const starts = [front, ...ids.map((id) => at.get(id)).filter((i) => i !== undefined && i !== front)];
+  return { ids, text: bodyText(starts.map((i) => ns.slice(...range(i)))) };
+};
+
+// The ids of his page that a slice holds.
+export function idsOfSlice(doc, rule) {
+  const ids = new Set(doc('body [id]').toArray().filter((e) => !doc(e).closest('.pdf-front, .pdf-contents').length).map((e) => e.attribs.id).filter((id) => rule.ids.has(id)));
+  // His page has a few ids twice. A browser goes to the first one, so such an id counts as inside the file only if the file holds the first one.
+  const texts = `\u0001${doc('body').children().toArray().map((e) => compact(doc(e).text())).join('\u0001')}\u0001`;
+  for (const id of [...ids].filter((x) => rule.twice.has(x))) {
+    const j = rule.topOf.get(id);
+    if (![rule.nodeText.slice(j, j + 3), rule.nodeText.slice(Math.max(j - 2, 0), j + 1)].some((w) => texts.includes(`\u0001${w.join('\u0001')}\u0001`))) ids.delete(id);
+  }
+  return ids;
 }

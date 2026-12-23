@@ -15,7 +15,7 @@ concurrency: sync
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -37,6 +37,14 @@ jobs:
       - name: PDF tools, so that check:pdf runs every proof
         if: steps.compare.outputs.go
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: EPUBCheck, so that check:epub runs every proof
+        if: steps.compare.outputs.go
+        run: |
+          curl -sL -o /tmp/epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          unzip -q /tmp/epubcheck.zip -d /tmp
+          printf '#!/bin/sh\nexec java -jar /tmp/epubcheck-5.4.0/epubcheck.jar "$@"\n' | sudo tee /usr/local/bin/epubcheck > /dev/null
+          sudo chmod +x /usr/local/bin/epubcheck
+          epubcheck --version
       - id: build
         if: steps.compare.outputs.go
         continue-on-error: true

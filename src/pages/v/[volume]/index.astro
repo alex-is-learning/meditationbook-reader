@@ -5,6 +5,7 @@ import { book, duration, readable, withStates } from '../../../lib/book.js';
 import { glossaryMarker } from '../../../lib/glossary.js';
 import { aux, main } from '../../../lib/practices.js';
 import { pdfOf, clickName, pdfHref } from '../../../lib/pdfs.js';
+import { epubOf, epubClickName, epubHref } from '../../../lib/epubs.js';
 export const getStaticPaths = () => book.volumes.map((v) => ({ params: { volume: String(v.number) }, props: { v } }));
 const { v } = Astro.props;
 const mark = glossaryMarker();
@@ -14,13 +15,14 @@ const jumps = groups(v.items);
 const glossed = list.some((s) => s.glossBy === 'collaborator');
 const i = book.volumes.indexOf(v);
 const pdf = pdfOf(v.number);
+const epub = epubOf(v.number);
 const next = book.volumes[i + 1];
 ---
 <Base title={`${v.number}. ${v.title}`} canonical={v.canonicalUrl}>
   <div class:list={['list', { wide: jumps.length > 1 }]}>
     <div class="head">
       {v.introHtml ? <h1 data-book set:html={v.introHtml.headingHtml} /> : <h1>{v.title}</h1>}
-      <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}</p>
+      <p class="lede">Volume {v.number}, {duration(v.totalMinutes)}, <span data-count={list.map((s) => s.id).join(' ')} data-total={list.length}>{list.length} {list.length === 1 ? 'section' : 'sections'}</span>. <a href={v.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} pages</a></>}{epub && <> · <a href={epubHref(epub)} download data-goatcounter-click={epubClickName(epub)}>EPUB</a></>}</p>
       {v.number === 1 && <p class="lede"><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a></p>}
       {(v.number === 3 || v.number === 4) && <p class="lede"><a href="/practices/">Practices: {main.length} main, {aux.length} preliminary/auxiliary</a></p>}
       {v.introHtml?.html.trim() && <div class="prose intro" data-book set:html={mark(withStates(v.introHtml.html))} />}

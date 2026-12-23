@@ -15,6 +15,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: EPUBCheck, so that check:epub runs every proof
+        run: |
+          curl -sL -o /tmp/epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          unzip -q /tmp/epubcheck.zip -d /tmp
+          printf '#!/bin/sh\nexec java -jar /tmp/epubcheck-5.4.0/epubcheck.jar "$@"\n' | sudo tee /usr/local/bin/epubcheck > /dev/null
+          sudo chmod +x /usr/local/bin/epubcheck
+          epubcheck --version
       - id: gate
         continue-on-error: true
         run: |
@@ -22,5 +29,5 @@ jobs:
           { npm ci && npm run build && npm run check && npm run check:pages && npm run check:sync && npm run check:highlights && npm run check:para && node scripts/checks/self-test.mjs; } 2>&1 | tee gate.log
       - name: Result
         run: |
-          grep -E "^FAIL|ALL PASS|SELF-TEST|^PASS |failed|check:pdf passed" gate.log | tail -40 || true
+          grep -E "^FAIL|ALL PASS|SELF-TEST|^PASS |failed|check:pdf passed|check:epub passed" gate.log | tail -40 || true
           echo "RESULT: ${{ steps.gate.outcome }}"

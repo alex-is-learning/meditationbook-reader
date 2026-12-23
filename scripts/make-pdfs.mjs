@@ -5,10 +5,10 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import * as cheerio from 'cheerio';
-import puppeteer from 'puppeteer-core';
 import { keepAngleWords } from './lib/tags.mjs';
 import { codePointsOf } from './lib/cmap.mjs';
-import { longDate } from '../src/lib/book.js';
+import { NAME, BY, giveHtml, noticeHtml } from './lib/notice.mjs';
+import { launch } from './lib/chrome.mjs';
 
 const UP = process.env.UPSTREAM_DIR ?? '.upstream';
 const PDF_DIR = 'public/pdf';
@@ -19,10 +19,11 @@ const SEC_SLICE_DIR = join(SLICE_DIR, 's');
 const FONT_DIR = 'scripts/pdf-fonts';
 const LIST = 'src/generated/pdfs.json';
 const SEC_LIST = 'src/generated/section-pdfs.json';
-const NAME = 'Meditation from Cold Start to Complete Mastery';
+const EPUB_PARTS = 'src/generated/epub-parts.json';
 
 rmSync(LIST, { force: true });
 rmSync(SEC_LIST, { force: true });
+rmSync(EPUB_PARTS, { force: true });
 rmSync(PDF_DIR, { recursive: true, force: true });
 rmSync(SLICE_DIR, { recursive: true, force: true });
 // The PDF step starts Chrome, and the owner does not want that load on a Mac. On macOS the step is skipped unless LOCAL_CHROME_OK=1.
@@ -44,10 +45,21 @@ const raw = readFileSync(join(UP, 'index.html'), 'utf8');
 const firstHeading = raw.indexOf('<h1');
 if (firstHeading < 0) fail('his page has no h1 heading.');
 // The notes above the first heading hold his own markup (script, button, form), so only the book itself gets the hidden-words rule.
-const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(firstHeading), { markdown: false }));
+// The rule stops at his last </body>: that tag and </html> are real tags, and the rule showed them as words at the end of the last file.
+const bodyEnd = raw.lastIndexOf('</body>');
+const bookEnd = bodyEnd > firstHeading ? bodyEnd : raw.length;
+const $ = cheerio.load(raw.slice(0, firstHeading) + keepAngleWords(raw.slice(firstHeading, bookEnd), { markdown: false }) + raw.slice(bookEnd));
 const authorCss = $('head style').toArray().map((e) => $(e).html()).join('\n');
 $('body script, body noscript, body #darkmode, body .paypal-button').remove();
 $('body').contents().filter((_, n) => n.type === 'comment').remove();
+// He wrote about 30 links to a place in his own page as a full address. They get the rule of a “#” link, so that a file with the target does not send the reader to the web.
+// A link of his with no “#” and no scheme (one now, “185h”) is an address on his site. In a file it otherwise points at the build machine.
+$('body a[href]').each((_, e) => {
+  const h = e.attribs.href;
+  if (!h) return;
+  if (h.startsWith(`${upstream.canonicalUrl}#`)) e.attribs.href = h.slice(upstream.canonicalUrl.length);
+  else if (!h.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(h)) e.attribs.href = new URL(h, upstream.canonicalUrl).href;
+});
 const nodes = $('body').contents().toArray();
 
 const pristine = nodes.map((n) => $.html(n));
@@ -55,6 +67,19 @@ const topOf = new Map();
 nodes.forEach((n, i) => {
   if (n.type !== 'tag') return;
   $(n).find('[id]').addBack('[id]').each((_, e) => { if (!topOf.has(e.attribs.id)) topOf.set(e.attribs.id, i); });
+});
+
+// A line of one of his lists: an anchor with an id of its own that links to another id (a line of his table of contents, a name in the list of the small practices).
+// An id that his page has twice counts at its first place, as in a browser.
+const lineTo = new Map();
+const idSeen = new Set();
+$('body [id]').each((_, e) => {
+  if (idSeen.has(e.attribs.id)) return;
+  idSeen.add(e.attribs.id);
+  if (e.name !== 'a' || !(e.attribs.href ?? '').startsWith('#')) return;
+  let to = e.attribs.href.slice(1);
+  try { to = decodeURIComponent(to); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
+  if (to && to !== e.attribs.id && topOf.has(to)) lineTo.set(e.attribs.id, to);
 });
 
 const emptyBeacon = (n) => (n.type === 'text' ? !n.data.trim() : n.type === 'tag' && n.name === 'p' && !$(n).text().trim() && !$(n).find(':not(span)').length);
@@ -83,6 +108,14 @@ appendixStarts[0] = from9;
 for (let j = 1; j < appendixStarts.length; j++) if (appendixStarts[j] <= appendixStarts[j - 1] || appendixStarts[j] >= to9) fail(`the appendixes of volume ${lastVolume} are not in the order of his page, or one starts outside the volume (appendix ${j + 1}, #${vol9.items[j].id}).`);
 if (firstAt > from9) console.log(`Volume ${lastVolume} has ${firstAt - from9} nodes before its first appendix heading. They go in part 1.`);
 appendixStarts.push(to9);
+
+// The name of the file that holds a node of his page: “front matter”, “vol. 4”, “appendix 2”. A link that leaves a file shows it.
+const appendixLabel = (j) => vol9.items[j].title.match(/^appendix \d+/i)?.[0].toLowerCase() ?? `vol. ${lastVolume}, part ${j + 1}`;
+const places = [
+  ...starts.slice(0, lastVolume).map((from, k) => ({ from, label: k === 0 ? 'front matter' : `vol. ${volumes[k - 1].number}` })),
+  ...appendixStarts.slice(0, -1).map((from, j) => ({ from, label: appendixLabel(j) })),
+];
+const placeOf = (at) => places.findLast((p) => p.from <= at).label;
 
 // The guided tour: the section that holds his own tour list, then each tour section once, at its first place in the order of guidedTour.
 const everySection = bookData.front.sections.filter((s) => s.id).map((s) => ({ id: s.id, aliasIds: [] }));
@@ -145,6 +178,7 @@ h1, h2, h3, h4 { break-after: avoid; }
 .pdf-contents a, .pdf-contents a:visited { display: flex; align-items: flex-end; padding: .13em 0 .13em calc(var(--d, 0) * 1.25em); color: inherit; text-decoration: none; line-height: 1.22; break-inside: avoid; }
 .pdf-contents .dots { flex: 1 1 1em; min-width: 1em; margin: 0 .35em .28em; border-bottom: 1px dotted #777; }
 .pdf-contents .n { flex: none; width: 2.3em; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+.pdf-out::before { content: "\\a0→\\a0" attr(data-out); font-size: .82em; font-style: normal; font-weight: normal; color: #333; white-space: nowrap; }
 `;
 
 // The second layout, for the owner's reMarkable 2: 157.8 by 210.4 mm, margins 65 pt at the sides and 30 pt at the top and bottom, body text 10 pt.
@@ -168,20 +202,37 @@ const slug = (t) => {
   }
   return s.replace(/( (and|of|the|to))+$/, '').replace(/ /g, '-');
 };
-const commit = `${upstream.repoUrl}/commit/${upstream.commitSha}`;
+// A link to an id that is not in the file goes to the original. markOut() then reads data-to, the id that the link wants, and removes it.
 function rewriteLinks($links, idsIn) {
   let n = 0;
   $links.each((_, e) => {
     const frag = e.attribs.href.slice(1);
     let id = frag;
     try { id = decodeURIComponent(frag); } catch { /* an address that is not valid percent-encoding keeps its own text */ }
-    if (frag && !idsIn.has(id)) { e.attribs.href = `${upstream.canonicalUrl}#${frag}`; n++; }
+    if (frag && !idsIn.has(id)) {
+      e.attribs.href = `${upstream.canonicalUrl}#${frag}`;
+      n++;
+      if (topOf.has(id)) e.attribs['data-to'] = id;
+    }
   });
   return n;
 }
+// A link that leaves the file gets one of two things. If it wants a line of one of his lists, and that line is for a heading of this file, it opens the line for that heading on the contents page of the file (lineOf: an id in a heading → the id of its line).
+// Each other one gets a small mark after it with the name of the file that holds its target. The mark is an empty span, and CSS writes its words, so the text of a slice stays his text.
+function markOut($x, lineOf = new Map()) {
+  $x('a[data-to]').each((_, e) => {
+    const to = e.attribs['data-to'];
+    delete e.attribs['data-to'];
+    const line = lineOf.get(lineTo.get(to));
+    if (line) e.attribs.href = `#${line}`;
+    else $x(e).after(`<span class="pdf-out" data-out="${esc(placeOf(topOf.get(to)))}"></span>`);
+  });
+}
+// He has a few ids twice. A browser goes to the first one, so an id is in a file only when its first place is.
+const idsFirstIn = (ranges) => new Set([...topOf].filter(([, i]) => ranges.some(([a, b]) => i >= a && i < b)).map(([id]) => id));
 const cut = (a, b) => {
   const range = nodes.slice(a, b);
-  const ids = new Set([...topOf].filter(([, i]) => i >= a && i < b).map(([id]) => id));
+  const ids = idsFirstIn([[a, b]]);
   let rewritten = 0;
   for (const n of range) {
     if (n.type !== 'tag') continue;
@@ -212,13 +263,12 @@ const appendixParts = vol9.items.map((it, j) => {
   return p;
 });
 // A link to another appendix is rewritten in a part and stays in the whole volume, so the addresses are left out of the comparison.
-const noLinks = (h) => h.replace(/ href="[^"]*"/g, '');
+const noLinks = (h) => h.replace(/ (href|data-to)="[^"]*"/g, '');
 if (noLinks(parts[lastVolume].html) !== noLinks(appendixParts.map((p) => p.html).join(''))) fail(`the ${appendixParts.length} appendix parts are not exactly the nodes of volume ${lastVolume}.`);
 // His links to an id that is in the file stay links. The nodes are re-read from before any other file rewrote them.
 const tourHtml = tourRanges.map(([a, b]) => pristine.slice(a, b).join('')).join('');
 const $t = cheerio.load(tourHtml, null, false);
-const tourIdsIn = new Set($t('[id]').toArray().map((e) => e.attribs.id));
-const tourRewritten = rewriteLinks($t('a[href^="#"]'), tourIdsIn);
+const tourRewritten = rewriteLinks($t('a[href^="#"]'), idsFirstIn(tourRanges));
 const tour = { html: $t.html(), rewritten: tourRewritten, title: 'Guided tour', pdfTitle: `${NAME}, guided tour`, line: 'Guided tour: Mark’s own picks, in his order', short: 'guided tour', file: 'meditationbook-guided-tour.pdf', tour: true };
 const everyPart = [tour, ...parts, ...appendixParts];
 
@@ -260,18 +310,29 @@ function addContents(p, { flat = false, sectionsOnly = false } = {}) {
       depth += section.levels.length;
       section.levels.push(level);
     }
-    if (!h.attribs.id) h.attribs.id = `pdf-h-${n + 1}`;
-    rows.push({ id: h.attribs.id, title: inner ? cutTitle(title) : title, depth });
+    rows.push({ h, n, title: inner ? cutTitle(title) : title, depth });
   });
-  if (rows.length < 2) return;
-  const least = Math.min(...rows.map((r) => r.depth));
-  p.html = $c.html();
-  p.entries = rows.map((r) => r.id);
-  p.contents = `<div class="pdf-contents">
+  const lineOf = new Map();
+  if (rows.length >= 2) {
+    const least = Math.min(...rows.map((r) => r.depth));
+    rows.forEach((r, i) => {
+      if (!r.h.attribs.id) r.h.attribs.id = `pdf-h-${r.n + 1}`;
+      r.id = r.h.attribs.id;
+      r.d = Math.min(r.depth - least, DEPTH_MAX);
+      r.line = `pdf-c-${i + 1}`;
+      for (const e of $c(r.h).find('[id]').addBack('[id]').toArray()) if (!lineOf.has(e.attribs.id)) lineOf.set(e.attribs.id, r.line);
+    });
+    p.entries = rows.map((r) => r.id);
+    // n is the place of the heading among the headings of the file, for the EPUB step.
+    p.rows = rows.map((r) => ({ n: r.n, title: r.title, depth: r.d }));
+    p.contents = `<div class="pdf-contents">
 <p class="head">Contents</p>
-${rows.map((r) => `<a href="#${encodeURIComponent(r.id)}" style="--d:${Math.min(r.depth - least, DEPTH_MAX)}"><span class="t">${esc(r.title)}</span><span class="dots"></span><span class="n"></span></a>`).join('\n')}
+${rows.map((r) => `<a id="${r.line}" href="#${encodeURIComponent(r.id)}" style="--d:${r.d}"><span class="t">${esc(r.title)}</span><span class="dots"></span><span class="n"></span></a>`).join('\n')}
 </div>
 `;
+  }
+  markOut($c, lineOf);
+  p.html = $c.html();
 }
 // The whole file of the last volume lists only its appendixes: the list of every heading there has more than a thousand lines, and each appendix file has its own.
 for (const p of everyPart) addContents(p, { flat: p === tour, sectionsOnly: p === parts[lastVolume] });
@@ -290,8 +351,8 @@ const sectionParts = bookData.volumes.flatMap((v) => readable(v.items)).filter((
   if (at === undefined) fail(`section #${s.id}: his page has no element with that id.`);
   const [a, b] = ownRange(at);
   const $s = cheerio.load(pristine.slice(a, b).join(''), null, false);
-  const idsIn = new Set($s('[id]').toArray().map((e) => e.attribs.id));
-  rewriteLinks($s('a[href^="#"]'), idsIn);
+  rewriteLinks($s('a[href^="#"]'), idsFirstIn([[a, b]]));
+  markOut($s);
   return {
     html: $s.html(),
     section: s.id,
@@ -315,17 +376,30 @@ const doc = (p) => `<!doctype html>
 <body>
 <div class="pdf-front">
 <p class="name">${NAME}</p>
-<p>by “meditationstuff” and collaborators</p>
+<p>${BY}</p>
 <p class="part">${p.line}</p>
-<p class="give">Please consider donating to Mark: <a href="${donate.patreon}">${donate.patreon.replace(/^https:\/\/www\./, '')}</a> or <a href="${donate.paypal}">PayPal</a>.</p>
-<p class="notice">This is an unofficial, non-commercial copy of Mark’s book. The original lives at <a href="${upstream.canonicalUrl}">meditationbook.page</a> and may be newer than this PDF.
-Copied from <a href="${commit}">version ${upstream.commitShortSha}, ${longDate(upstream.commitDate)}</a>.
-All rights in the text belong to “meditationstuff” and collaborators.</p>
+<p class="give">${giveHtml(donate)}</p>
+<p class="notice">${noticeHtml(upstream, 'PDF')}</p>
 </div>
 ${p.contents ?? ''}${p.html}
 </body>
 </html>
 `;
+
+// The EPUB step (scripts/make-epubs.mjs) builds its files from the same nodes and the same cuts. This file is its only input from here.
+// nodes: each top-level node of his page as HTML, with his own links. idAt: an id → the index of its node. bounds: the node indexes where a section or a volume starts. places: the label of the file that holds a node (the last entry with from <= index). lineTo: the id of a line of one of his lists → the id that the line links to.
+// A file: ranges of node indexes ([from, to), in reading order) and rows, the lines of its contents page (n: the place of the heading among the h1 to h6 of the file, title, depth).
+const book = { html: pristine.join(''), file: 'meditationbook-whole-book.pdf', title: 'The whole book', pdfTitle: NAME, line: 'The whole book', short: 'the whole book' };
+addContents(book, { sectionsOnly: true });
+const epubFile = (p, ranges) => ({ file: p.file.replace(/\.pdf$/, '.epub'), title: p.title, fullTitle: p.pdfTitle, line: p.line, short: p.short, ...(p === book ? { book: true } : p.tour ? { tour: true } : { volume: p.number }), ...(p.part ? { part: p.part, of: p.of, section: p.section } : {}), ranges, rows: p.rows ?? [] });
+writeFileSync(EPUB_PARTS, JSON.stringify({
+  nodes: pristine,
+  idAt: Object.fromEntries(topOf),
+  bounds: sectionBounds.map((at, i) => beaconBack(at, sectionBounds[i - 1] ?? -1)),
+  places,
+  lineTo: Object.fromEntries(lineTo),
+  files: [epubFile(book, [[0, nodes.length]]), epubFile(tour, tourRanges), ...parts.map((p, k) => epubFile(p, [[starts[k], starts[k + 1]]])), ...appendixParts.map((p, j) => epubFile(p, [[appendixStarts[j], appendixStarts[j + 1]]]))],
+}));
 
 mkdirSync(SLICE_DIR, { recursive: true });
 mkdirSync(SEC_SLICE_DIR, { recursive: true });
@@ -346,14 +420,6 @@ for (const p of [tour, ...parts]) {
 for (const [cp, n] of missing) console.warn(`WARNING: no glyph in the bundled PDF fonts for U+${cp.toString(16).toUpperCase().padStart(4, '0')} “${String.fromCodePoint(cp)}” (${n} times). It shows as an empty box. Add it to a subset in scripts/pdf-fonts/.`);
 
 // ---------- Chrome ----------
-
-async function launch() {
-  const base = { headless: 'shell', args: process.env.CI ? ['--no-sandbox'] : [] };
-  const local = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((f) => f && existsSync(f));
-  if (local && !process.env.VERCEL) return puppeteer.launch({ ...base, executablePath: local });
-  const { default: chromium } = await import('@sparticuz/chromium');
-  return puppeteer.launch({ args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }), executablePath: await chromium.executablePath(), headless: 'shell' });
-}
 
 const types = { '.html': 'text/html; charset=utf-8', '.ttf': 'font/ttf' };
 const server = createServer((req, res) => {
