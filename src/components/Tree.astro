@@ -1,19 +1,20 @@
 ---
 import Row from './Row.astro';
 import { withStates } from '../lib/book.js';
-const { nodes, indent = 0, mark } = Astro.props;
+// `book` is false on a page that lists his sections a second time (/practices/): there a heading is not counted as text of the book, and the text under a heading is not shown.
+const { nodes, indent = 0, mark, book = true } = Astro.props;
 const level = Math.min(6, 2 + indent);
 const H = `h${level}`;
 ---
 {nodes.map((n) => n.isContainer ? (
   <li class="group" style={`--d:${indent}`}>
-    <H data-book set:html={n.headingHtml} />
-    {n.wordCount > 0 && <div class="prose intro" data-book set:html={mark(withStates(n.html))} />}
-    <ol><Astro.self nodes={n.children} indent={indent + 1} mark={mark} /></ol>
+    <H data-book={book || undefined} set:html={n.headingHtml} />
+    {book && n.wordCount > 0 && <div class="prose intro" data-book set:html={mark(withStates(n.html))} />}
+    <ol><Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} /></ol>
   </li>
 ) : (
   <>
     <Row s={n} indent={indent} />
-    {n.children.length > 0 && <Astro.self nodes={n.children} indent={indent + 1} mark={mark} />}
+    {n.children.length > 0 && <Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} />}
   </>
 ))}

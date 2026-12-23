@@ -4,9 +4,7 @@ import Die from '../components/Die.astro';
 import PracticeGroup from '../components/PracticeGroup.astro';
 import Tree from '../components/Tree.astro';
 import { titleHtml } from '../lib/book.js';
-import { glossaryMarker } from '../lib/glossary.js';
 import { aux, auxSection, guide, main, mainGroup, shares, tags, top } from '../lib/practices.js';
-const mark = glossaryMarker();
 // The right column, as on a volume page: one link for each of Mark's groups, with his own heading.
 const SMALL = 'small-practices';
 const jumps = [...top.filter((n) => n.isContainer), ...(auxSection ? [{ id: SMALL, title: auxSection.title }] : [])];
@@ -50,7 +48,7 @@ const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
       </nav>
     )}
     <ol class="rows">
-      <Tree nodes={top} mark={mark} />
+      <Tree nodes={top} book={false} />
       <PracticeGroup id={SMALL} />
     </ol>
     <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
