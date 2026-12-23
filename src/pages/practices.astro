@@ -4,13 +4,13 @@ import Die from '../components/Die.astro';
 import PracticeGroup from '../components/PracticeGroup.astro';
 import Row from '../components/Row.astro';
 import { bySection, titleHtml } from '../lib/book.js';
-import { aux, main, tags } from '../lib/practices.js';
+import { aux, guide, main, tags } from '../lib/practices.js';
 const container = bySection.get('practices');
 ---
 <Base title="Practices" crumbs={[{ href: '/practices/', title: 'Practices' }]}>
   <div class="list" data-practices>
     <h1>Practices</h1>
-    <p class="lede">{main.length > 0 && <a href="#main-practices">{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href="#small-practices">{aux.length} preliminary/auxiliary</a>}</p>
+    <p class="lede">{main.length > 0 && <a href="#main-practices">{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href="#small-practices">{aux.length} preliminary/auxiliary</a>}{guide && <> · <a href={guide.route} data-guide set:html={titleHtml(guide.title)} /></>}</p>
     <div class="filters">
       <div role="radiogroup" aria-label="Show">
         <button type="button" role="radio" aria-checked="true" data-show="all">All</button>

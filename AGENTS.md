@@ -168,7 +168,7 @@ A reader can star a section. The star is for this reader and goes with the sync 
 
 ## Practices
 
-`/practices/` (`src/pages/practices.astro`) lists the practices of the book: Mark's main practices (the sections under his heading "practices") and his small ones (`src/lib/practices.js`), each in his order with his own heading. It is not in the search index. The line under the title is two links, one to each group on the page. Mark's section about the small practices is linked from the first lines of the appendix page, which the heading of that group opens.
+`/practices/` (`src/pages/practices.astro`) lists the practices of the book: Mark's main practices (the sections under his heading "practices") and his small ones (`src/lib/practices.js`), each in his order with his own heading. It is not in the search index. The line under the title is two links, one to each group on the page, and then a link to Mark's section “what to do when” (`guide` in `src/lib/practices.js`, the owner asked for it on 23 Dec 2026). The text of that link is Mark's own title, so the site adds no word. If Mark removes the section, the link is gone. Mark's section about the small practices is linked from the first lines of the appendix page, which the heading of that group opens.
 
 - A small practice has no page, so it has a key: `aux:` and its anchor on the appendix page. Its star is in `mfcstcm_star_v1` and its "tried" tick is in `mfcstcm_read_v1`, both under that key. There is no new store and no new field in the sync record. `paint()` and the click handler work on it by `data-id`, as on a section.
 - "N of 296 read" leaves out each key that starts with `aux:`, because a tried practice is not a read section. The header star count includes starred practices.

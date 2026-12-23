@@ -873,12 +873,15 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const off = small.findIndex((r, i) => !subs[i] || r.id !== subs[i].id || r.text !== subs[i].title || r.href !== `${appendix}#${r.id.slice(4)}` || !subs[i].anchor);
   ok('the small practice rows are the practices of the appendix page, in its order, each with its title and an address that exists there', subs.length === small.length && off < 0, off < 0 ? `${small.length} rows, ${subs.length} practices` : JSON.stringify([small[off], subs[off]]));
   await ap.goto(`${base}/v/4/`, { waitUntil: 'load' });
+  const guideRow = await ap.$eval('li.row[data-id="what-to-do-when"] > a', (a) => [a.getAttribute('href'), a.querySelector('span').textContent.trim()].join(' ')).catch(() => null);
   const onVolume = await ap.$eval('li.row[data-id="p1"]', (r) => [...r.closest('.group').querySelectorAll('li.row[data-id]')].map((x) => x.dataset.id));
   ok('the main practice rows are the rows of the group of p1 on /v/4/, in the same order', same(main.map((r) => r.id), onVolume), `${main.length} and ${onVolume.length}`);
   await ap.close();
 
   const lede = await pr.$eval('[data-practices] p.lede', (p) => p.textContent.trim());
   ok('the line under the heading of /practices/ names the two row counts', lede.match(/^([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join() === `${main.length},${small.length}`, lede);
+  const guideLink = await pr.$eval('[data-practices] p.lede a[data-guide]', (a) => [a.getAttribute('href'), a.textContent.trim()].join(' ')).catch(() => null);
+  ok('the same line links to the section of Mark about what to do when, with the title of its row on /v/4/ (and has no such link when the book has no such section)', guideLink === guideRow && (guideRow === null || lede.endsWith(guideRow.split(' ').slice(1).join(' '))), JSON.stringify([guideLink, guideRow]));
 
   const withLink = [];
   for (const r of routes.filter((x) => /^\/v\/\d+\/$/.test(x))) {

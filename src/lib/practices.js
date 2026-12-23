@@ -31,3 +31,6 @@ export const auxOf = new Map(aux.map((p) => [p.n, p]));
 export const tags = [...aux.reduce((m, p) => (p.tag ? m.set(p.tag, (m.get(p.tag) ?? 0) + 1) : m), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
 export const main = readable(bySection.get('practices')?.children ?? []);
+
+// Mark's own section about which practice to do at which time. The first line of /practices/ links to it, with his title. If he removes it, the link is gone.
+export const guide = bySection.get('what-to-do-when') ?? null;
