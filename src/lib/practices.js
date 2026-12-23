@@ -42,14 +42,15 @@ export const top = bySection.get('top-level-practices-categories')?.children ?? 
 export const guide = bySection.get('what-to-do-when') ?? null;
 
 // His split of practice time in that section: the second level of its first list holds his words and his number for each kind of practice.
-// SHARE_AT gives the order of those lines on /practices/ and the place of each one there: the id of a heading of his under `top`, or '' for the small practices.
+// SHARE_AT gives the place of each of those lines on /practices/: the id of a heading of his under `top`, or '' for the small practices.
+// Its order is the order of those places on the page, so each line of the column jumps further down than the line before it.
 const SHARE_AT = [
   ['meta protocol', 'meta-practice-solo-and-otherwise'],
   ['meta meta protocol', 'meta-practice-solo-and-otherwise'],
-  ['preliminary/auxiliary practices', ''],
   ['main practices', 'main-practice-s'],
   ['creativity/unsticking practice', 'creativity-unsticking-protocol-solo-and-otherwise'],
   ['interpersonal practices', 'interpersonal-practice'],
+  ['preliminary/auxiliary practices', ''],
 ];
 const under = (nodes) => nodes.flatMap((n) => [n.id, ...under(n.children)]);
 function split() {
