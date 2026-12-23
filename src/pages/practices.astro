@@ -2,43 +2,56 @@
 import Base from '../layouts/Base.astro';
 import Die from '../components/Die.astro';
 import PracticeGroup from '../components/PracticeGroup.astro';
-import Row from '../components/Row.astro';
-import { bySection, titleHtml } from '../lib/book.js';
-import { aux, guide, main, tags } from '../lib/practices.js';
-const container = bySection.get('practices');
+import Tree from '../components/Tree.astro';
+import { titleHtml } from '../lib/book.js';
+import { glossaryMarker } from '../lib/glossary.js';
+import { aux, auxSection, guide, main, mainGroup, shares, tags, top } from '../lib/practices.js';
+const mark = glossaryMarker();
+// The right column, as on a volume page: one link for each of Mark's groups, with his own heading.
+const SMALL = 'small-practices';
+const jumps = [...top.filter((n) => n.isContainer), ...(auxSection ? [{ id: SMALL, title: auxSection.title }] : [])];
+// With Mark's shares, the column is his own split of practice time: each line jumps to its practices, and the bars have one scale.
+const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
 ---
 <Base title="Practices" crumbs={[{ href: '/practices/', title: 'Practices' }]}>
-  <div class="list" data-practices>
-    <h1>Practices</h1>
-    <p class="lede">{main.length > 0 && <a href="#main-practices">{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href="#small-practices">{aux.length} preliminary/auxiliary</a>}{guide && <> · <a href={guide.route} data-guide set:html={titleHtml(guide.title)} /></>}</p>
-    <div class="filters">
-      <div role="radiogroup" aria-label="Show">
-        <button type="button" role="radio" aria-checked="true" data-show="all">All</button>
-        <button type="button" role="radio" aria-checked="false" data-show="starred">Starred</button>
-        <button type="button" role="radio" aria-checked="false" data-show="untried">Not tried</button>
+  <div class:list={['list', { wide: shares || jumps.length > 1 }]} data-practices>
+    <div class="head">
+      <h1>Practices</h1>
+      <p class="lede">{main.length > 0 && <a href={`#${mainGroup.id}`}>{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href={`#${SMALL}`}>{aux.length} preliminary/auxiliary</a>}{guide && !shares && <> · <a href={guide.route} data-guide set:html={titleHtml(guide.title)} /></>}</p>
+      <div class="filters">
+        <div role="radiogroup" aria-label="Show">
+          <button type="button" role="radio" aria-checked="true" data-show="all">All</button>
+          <button type="button" role="radio" aria-checked="false" data-show="starred">Starred</button>
+          <button type="button" role="radio" aria-checked="false" data-show="untried">Not tried</button>
+        </div>
+        <div role="radiogroup" aria-label="Length">
+          <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
+          <button type="button" role="radio" aria-checked="false" data-len="0,0.08">Under 20 words</button>
+          <button type="button" role="radio" aria-checked="false" data-len="0.08,0.24">20 to 60</button>
+          <button type="button" role="radio" aria-checked="false" data-len="0.24,9999">Over 60</button>
+        </div>
+        <select data-tag aria-label="Any tag">
+          <option value="">Any tag</option>
+          {tags.map(([tag, n]) => <option value={tag}>[{tag}] · {n}</option>)}
+        </select>
+        <input type="search" data-name placeholder="Filter by name" aria-label="Filter by name">
+        <button type="button" data-random-practice><Die />Random practice</button>
+        <span class="left" role="status"></span>
       </div>
-      <div role="radiogroup" aria-label="Length">
-        <button type="button" role="radio" aria-checked="true" data-len="0,9999">Any length</button>
-        <button type="button" role="radio" aria-checked="false" data-len="0,0.08">Under 20 words</button>
-        <button type="button" role="radio" aria-checked="false" data-len="0.08,0.24">20 to 60</button>
-        <button type="button" role="radio" aria-checked="false" data-len="0.24,9999">Over 60</button>
-      </div>
-      <select data-tag aria-label="Any tag">
-        <option value="">Any tag</option>
-        {tags.map(([tag, n]) => <option value={tag}>[{tag}] · {n}</option>)}
-      </select>
-      <input type="search" data-name placeholder="Filter by name" aria-label="Filter by name">
-      <button type="button" data-random-practice><Die />Random practice</button>
-      <span class="left" role="status"></span>
     </div>
+    {shares ? (
+      <nav class="jumps split" aria-label="Groups on this page">
+        <a class="split-h" href={guide.route} data-guide set:html={titleHtml(guide.title)} />
+        {shares.map((x) => <a class="sp" href={`#${x.to || SMALL}`} style={`--w:${((100 * x.share) / most).toFixed(1)}%`}><span set:html={titleHtml(x.name)} /><b>{x.share}%</b><i></i></a>)}
+      </nav>
+    ) : jumps.length > 1 && (
+      <nav class="jumps" aria-label="Groups on this page">
+        {jumps.map((n) => <a href={`#${n.id}`} style="--d:0">{n.title}</a>)}
+      </nav>
+    )}
     <ol class="rows">
-      {main.length > 0 && (
-        <li class="group" id="main-practices" data-group="main">
-          <h2 set:html={titleHtml(container.title)} />
-          <ol>{main.map((s) => <Row s={s} />)}</ol>
-        </li>
-      )}
-      <PracticeGroup id="small-practices" />
+      <Tree nodes={top} mark={mark} />
+      <PracticeGroup id={SMALL} />
     </ol>
     <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
   </div>

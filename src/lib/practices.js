@@ -1,6 +1,7 @@
+import { load } from 'cheerio';
 import { bySection, inOrder, readable } from './book.js';
 
-// The practices of the book. Mark's main practices are the sections under his heading "practices".
+// The practices of the book. Mark's main practices are the sections under his heading "practices", and `top` holds each group of practices that he names.
 // His small practices are the parts of the one section that holds more than 100 of them, and a small practice has no page of its own.
 // So a star or a tick on a small practice uses a key: "aux:" and the slug of its name. A second practice with the same name gets "~2".
 // The same text after "aux:" is the address of the practice on its page (`anchor`).
@@ -30,7 +31,39 @@ export const auxOf = new Map(aux.map((p) => [p.n, p]));
 // Each tag with the number of practices that carry it, the largest first.
 export const tags = [...aux.reduce((m, p) => (p.tag ? m.set(p.tag, (m.get(p.tag) ?? 0) + 1) : m), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
-export const main = readable(bySection.get('practices')?.children ?? []);
+export const mainGroup = bySection.get('practices') ?? null;
+export const main = readable(mainGroup?.children ?? []);
 
-// Mark's own section about which practice to do at which time. The first line of /practices/ links to it, with his title. If he removes it, the link is gone.
+// Mark's heading for the practices in his table of contents. /practices/ lists each section under it, in his order and under his own headings.
+// If he removes that heading, the page lists his main practices only.
+export const top = bySection.get('top-level-practices-categories')?.children ?? (mainGroup ? [mainGroup] : []);
+
+// Mark's own section about which practice to do at which time. /practices/ links to it with his title. If he removes it, the link is gone.
 export const guide = bySection.get('what-to-do-when') ?? null;
+
+// His split of practice time in that section: the second level of its first list holds his words and his number for each kind of practice.
+// SHARE_AT gives the order of those lines on /practices/ and the place of each one there: the id of a heading of his under `top`, or '' for the small practices.
+const SHARE_AT = [
+  ['meta protocol', 'meta-practice-solo-and-otherwise'],
+  ['meta meta protocol', 'meta-practice-solo-and-otherwise'],
+  ['preliminary/auxiliary practices', ''],
+  ['main practices', 'main-practice-s'],
+  ['creativity/unsticking practice', 'creativity-unsticking-protocol-solo-and-otherwise'],
+  ['interpersonal practices', 'interpersonal-practice'],
+];
+const under = (nodes) => nodes.flatMap((n) => [n.id, ...under(n.children)]);
+function split() {
+  if (!guide) return null;
+  const $ = load(guide.html);
+  const lines = $('ul').first().children('li').first().children('ul').children('li').toArray().map((li) => /^\s*(.+?)\s+(\d+)%/.exec($(li).clone().children('ul').remove().end().text()));
+  const his = new Map(lines.filter(Boolean).map((m) => [m[1], Number(m[2])]));
+  const here = new Set(under(top));
+  const all = lines.length === SHARE_AT.length && his.size === SHARE_AT.length && SHARE_AT.every(([name, to]) => his.has(name) && (to ? here.has(to) : auxSection));
+  if (!all || [...his.values()].reduce((a, b) => a + b, 0) !== 100) {
+    // The page then shows the plain links to the groups, and the link to his section in the line under the title.
+    console.warn('WARNING: the list of shares in "what to do when" changed, so /practices/ shows no shares. See SHARE_AT in src/lib/practices.js.');
+    return null;
+  }
+  return SHARE_AT.map(([name, to]) => ({ name, share: his.get(name), to }));
+}
+export const shares = split();

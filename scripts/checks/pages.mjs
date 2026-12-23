@@ -859,12 +859,12 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const pr = await open('/practices/', { context: await fresh() });
   const rows = await pr.$$eval('ol.rows li.row', (r) => r.map((x) => {
     const a = x.querySelector(':scope > a');
-    return { id: x.dataset.id, small: x.classList.contains('prow'), group: x.closest('li.group')?.dataset.group, min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
+    return { id: x.dataset.id, small: x.classList.contains('prow'), aux: !!x.closest('li.group[data-group=aux]'), min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
   }));
   const ids = rows.map((r) => r.id), small = rows.filter((r) => r.small), main = rows.filter((r) => !r.small);
-  const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`).join(), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
-  ok('/practices/ has its heading, its two groups and its filters, with All and Any length checked', shape.h1 === 'Practices' && shape.root && shape.groups === 'main:true:true,aux:true:true' && shape.show === 'all:All:true,starred:Starred:false,untried:Not tried:false' && shape.len === '0,9999:Any length:true,0,0.08:Under 20 words:false,0.08,0.24:20 to 60:false,0.24,9999:Over 60:false' && shape.placeholder === 'Filter by name' && shape.random === 'Random practice', JSON.stringify(shape));
-  const badRow = rows.find((r) => !r.tick || !r.star || !r.text || !r.href || r.group !== (r.small ? 'aux' : 'main') || (r.small && (!r.practice || !r.id.startsWith('aux:') || !/^[\d,]+ words?$/.test(r.words) || Math.abs(r.min * 250 - Number(r.words.replace(/\D/g, ''))) > 0.01)));
+  const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group ?? ''}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
+  ok('/practices/ has its heading, its groups (those of Mark, then the one of the small practices) and its filters, with All and Any length checked', shape.h1 === 'Practices' && shape.root && shape.groups.length > 2 && shape.groups.slice(0, -1).every((g) => g === ':true:true') && shape.groups.at(-1) === 'aux:true:true' && shape.show === 'all:All:true,starred:Starred:false,untried:Not tried:false' && shape.len === '0,9999:Any length:true,0,0.08:Under 20 words:false,0.08,0.24:20 to 60:false,0.24,9999:Over 60:false' && shape.placeholder === 'Filter by name' && shape.random === 'Random practice', JSON.stringify(shape));
+  const badRow = rows.find((r) => !r.tick || !r.star || !r.text || !r.href || r.aux !== r.small || (r.small && (!r.practice || !r.id.startsWith('aux:') || !/^[\d,]+ words?$/.test(r.words) || Math.abs(r.min * 250 - Number(r.words.replace(/\D/g, ''))) > 0.01)));
   ok('each practice row has a tick, a link and a star, and a small one has its key and its number of words', main.length > 0 && small.length > 100 && !badRow && new Set(ids).size === ids.length, badRow ? JSON.stringify(badRow) : `${main.length} main, ${small.length} small`);
 
   const appendix = small[0].href.split('#')[0];
@@ -874,14 +874,48 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   ok('the small practice rows are the practices of the appendix page, in its order, each with its title and an address that exists there', subs.length === small.length && off < 0, off < 0 ? `${small.length} rows, ${subs.length} practices` : JSON.stringify([small[off], subs[off]]));
   await ap.goto(`${base}/v/4/`, { waitUntil: 'load' });
   const guideRow = await ap.$eval('li.row[data-id="what-to-do-when"] > a', (a) => [a.getAttribute('href'), a.querySelector('span').textContent.trim()].join(' ')).catch(() => null);
-  const onVolume = await ap.$eval('li.row[data-id="p1"]', (r) => [...r.closest('.group').querySelectorAll('li.row[data-id]')].map((x) => x.dataset.id));
-  ok('the main practice rows are the rows of the group of p1 on /v/4/, in the same order', same(main.map((r) => r.id), onVolume), `${main.length} and ${onVolume.length}`);
+  // Mark's heading for his practices in the table of contents, found by its words. The page lists each section under it.
+  const TOP = 'top-level practices/categories';
+  const onVolume = await ap.evaluate((top) => {
+    const words = (e) => e.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim().replace(/:$/, '').trim();
+    const heads = (g) => [...g.querySelectorAll('li.group > :is(h2, h3, h4, h5, h6)')];
+    const g = heads(document.querySelector('ol.rows')).find((h) => words(h) === top)?.closest('li.group');
+    return g ? { rows: [...g.querySelectorAll('li.row[data-id]')].map((x) => x.dataset.id), heads: heads(g).slice(1).map(words) } : null;
+  }, TOP);
+  const pGroup = await ap.$eval('li.row[data-id="p1"]', (r) => [...r.closest('.group').querySelectorAll('li.row[data-id]')].map((x) => x.dataset.id));
+  ok(`the section rows of /practices/ are the rows under the heading "${TOP}" on /v/4/, in the same order`, !!onVolume && same(main.map((r) => r.id), onVolume.rows), `${main.length} and ${onVolume?.rows.length}`);
+  ok('those rows hold each main practice (the rows of the group of p1 on /v/4/) and more rows than those', pGroup.length > 0 && pGroup.every((id) => ids.includes(id)) && main.length > pGroup.length, `${pGroup.length} main practices, ${main.length} section rows`);
+  const headsHere = await pr.$$eval('ol.rows > li.group:not([data-group=aux]) :is(h2, h3, h4, h5, h6)', (h) => h.map((e) => e.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim().replace(/:$/, '').trim()));
+  ok('the headings of those rows are the headings under it on /v/4/, with the same words in the same order', !!onVolume && onVolume.heads.length > 0 && same(headsHere, onVolume.heads), JSON.stringify([headsHere.slice(0, 3), onVolume?.heads.slice(0, 3)]));
+  // The column beside the list. With Mark's shares it is his own split of practice time, and without them it is one link for each group.
+  const col = await pr.evaluate(() => {
+    const words = (e) => e?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim().replace(/:$/, '').trim();
+    const tops = [...document.querySelectorAll('ol.rows > li.group')];
+    const nav = document.querySelector('nav.jumps');
+    const links = [...nav.querySelectorAll('a[href^="#"]')].map((a) => {
+      const g = document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('li.group');
+      return { top: tops.findIndex((x) => x.contains(g)), same: words(a) === words(g?.querySelector(':scope > h2')), seen: a.getClientRects().length > 0, name: words(a.querySelector('span')), share: Number(a.querySelector('b')?.textContent.replace('%', '')), pct: /^\d+%$/.test(a.querySelector('b')?.textContent.trim() ?? ''), bar: a.querySelector('i')?.getBoundingClientRect().width ?? 0 };
+    });
+    return { split: nav.classList.contains('split'), first: nav.firstElementChild.hasAttribute('data-guide'), all: nav.querySelectorAll('a').length, inLede: !!document.querySelector('p.lede a[data-guide]'), groups: tops.length, links };
+  });
+  if (col.split) {
+    // His lines are the second level of the first list of his section: a name, then a number with "%".
+    await ap.goto(`${base}${guideRow.split(' ')[0]}`, { waitUntil: 'load' });
+    const his = await ap.evaluate(() => [...(document.querySelector('.prose[data-book] ul > li > ul')?.children ?? [])].map((li) => [...li.childNodes].filter((n) => n.nodeName !== 'UL').map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim()));
+    const line = (l) => his.filter((t) => t === `${l.name} ${l.share}%` || t.startsWith(`${l.name} ${l.share}% `)).length === 1;
+    const most = Math.max(...col.links.map((l) => l.share)), widest = Math.max(...col.links.map((l) => l.bar));
+    ok('the column starts with the link to "what to do when", and then holds each line of the split in that section once, with his words and his number', col.first && !col.inLede && col.all === his.length + 1 && col.links.length === his.length && his.length > 1 && col.links.every((l) => l.pct && line(l)) && new Set(col.links.map((l) => l.name)).size === his.length, JSON.stringify([his, col.links.map((l) => `${l.name} ${l.share}%`)]));
+    ok('the numbers of the column add up to 100, each line opens a group of the page, and the bars have one scale', col.links.reduce((a, l) => a + l.share, 0) === 100 && col.links.every((l) => l.top >= 0 && l.seen && Math.abs(l.bar - Math.max(3, (widest * l.share) / most)) <= 1.5) && widest > 100, JSON.stringify(col.links));
+  } else {
+    console.log('  note: /practices/ shows no shares, so the column is one link for each group');
+    ok('the column has one link for each group of the page, in the order of the page, with the words of its heading, and the line under the title has the link to "what to do when"', col.links.length === col.groups && col.all === col.groups && col.links.every((l, i) => l.top === i && l.same && l.seen) && col.inLede === (guideRow !== null), JSON.stringify(col));
+  }
   await ap.close();
 
   const lede = await pr.$eval('[data-practices] p.lede', (p) => p.textContent.trim());
-  ok('the line under the heading of /practices/ names the two row counts', lede.match(/^([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join() === `${main.length},${small.length}`, lede);
-  const guideLink = await pr.$eval('[data-practices] p.lede a[data-guide]', (a) => [a.getAttribute('href'), a.textContent.trim()].join(' ')).catch(() => null);
-  ok('the same line links to the section of Mark about what to do when, with the title of its row on /v/4/ (and has no such link when the book has no such section)', guideLink === guideRow && (guideRow === null || lede.endsWith(guideRow.split(' ').slice(1).join(' '))), JSON.stringify([guideLink, guideRow]));
+  ok('the line under the heading of /practices/ names the two row counts', lede.match(/^([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join() === `${pGroup.length},${small.length}`, lede);
+  const guideLinks = await pr.$$eval('[data-practices] a[data-guide]', (as) => as.map((a) => [a.getAttribute('href'), a.textContent.trim()].join(' ')));
+  ok('/practices/ links once to the section of Mark about what to do when, with the title of its row on /v/4/ (and has no such link when the book has no such section)', guideRow === null ? guideLinks.length === 0 : guideLinks.length === 1 && guideLinks[0] === guideRow, JSON.stringify([guideLinks, guideRow]));
 
   const withLink = [];
   for (const r of routes.filter((x) => /^\/v\/\d+\/$/.test(x))) {
@@ -895,7 +929,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     await h.close();
   }
   const counts = (t) => t.match(/^Practices: ([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join();
-  ok('/v/3/ and /v/4/ link to the practices in a second line under the first, with the two row counts, and no other volume page does', withLink.map(([r]) => r).sort().join() === '/v/3/,/v/4/' && withLink.every(([, l]) => l.n === 1 && l.next && l.only && counts(l.text) === `${main.length},${small.length}`), JSON.stringify(withLink));
+  ok('/v/3/ and /v/4/ link to the practices in a second line under the first, with the two row counts, and no other volume page does', withLink.map(([r]) => r).sort().join() === '/v/3/,/v/4/' && withLink.every(([, l]) => l.n === 1 && l.next && l.only && counts(l.text) === `${pGroup.length},${small.length}`), JSON.stringify(withLink));
   const pHome = await open('/', { context: await fresh() });
   const first = await pHome.$eval('aside.begin p.also a', (a) => [a.getAttribute('href'), a.textContent.trim()].join(' '));
   ok('the first link under the tour on the home page goes to the practices', first === '/practices/ Practices', first);
@@ -905,9 +939,9 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     await wait(150);
     const v = await p.evaluate(() => {
       const all = [...document.querySelectorAll('ol.rows li.row')];
-      return { ids: all.map((r) => r.dataset.id), shown: all.filter((r) => r.getClientRects().length).map((r) => r.dataset.id), unhidden: all.filter((r) => !r.hidden).length, groups: [...document.querySelectorAll('ol.rows > li.group')].every((g) => g.hidden === !g.querySelector('li.row:not([hidden])')), empty: document.querySelector('p.empty').getClientRects().length > 0, left: document.querySelector('.filters span.left[role=status], span.left[role=status]').textContent.trim() };
+      return { ids: all.map((r) => r.dataset.id), shown: all.filter((r) => r.getClientRects().length).map((r) => r.dataset.id), unhidden: all.filter((r) => !r.hidden).length, groups: [...document.querySelectorAll('ol.rows li.group')].every((g) => g.hidden === !g.querySelector('li.row:not([hidden])')), jumps: [...document.querySelectorAll('nav.jumps a[href^="#"]')].every((a) => { const g = document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('li.group'); return !!g && a.hidden === g.hidden && (a.getClientRects().length > 0) === !g.hidden; }), empty: document.querySelector('p.empty').getClientRects().length > 0, left: document.querySelector('.filters span.left[role=status], span.left[role=status]').textContent.trim() };
     });
-    v.bad = [!same(v.ids, ids) && 'rows or order changed', v.shown.length !== v.unhidden && 'a hidden row shows, or a row is not shown and not hidden', !v.groups && 'a group is wrong', v.empty !== !v.shown.length && 'the empty line is wrong', v.left.replaceAll(',', '') !== (v.shown.length < ids.length ? `${v.shown.length} of ${ids.length}` : '') && `the count says "${v.left}"`].filter(Boolean).join();
+    v.bad = [!same(v.ids, ids) && 'rows or order changed', v.shown.length !== v.unhidden && 'a hidden row shows, or a row is not shown and not hidden', !v.groups && 'a group is wrong', !v.jumps && 'a group link is wrong', v.empty !== !v.shown.length && 'the empty line is wrong', v.left.replaceAll(',', '') !== (v.shown.length < ids.length ? `${v.shown.length} of ${ids.length}` : '') && `the count says "${v.left}"`].filter(Boolean).join();
     return v;
   };
   const leaves = async (name, p, want) => {
@@ -919,6 +953,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const where = (test) => rows.filter(test).map((r) => r.id);
 
   const target = small[Math.floor(small.length / 2)].id;
+  // A section row that is not one of his main practices: the rows that the page did not have before 23 Dec 2026.
+  const other = main.find((r) => !pGroup.includes(r.id)).id;
   const countsBefore = [await total(pr, '[data-read-total]'), await total(pr, '[data-star-total]')];
   await (await front(pr)).click(`${row('p1')} button.tick`);
   const afterMain = await total(pr, '[data-read-total]');
@@ -944,11 +980,19 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   await leaves('at first each row shows, with no count and no empty line', pr, ids);
   await pr.click(`${row('p2')} button.star`);
   await pr.click(`${row('p3')} button.tick`);
+  await pr.click(`${row(other)} button.star`);
   await pr.click('[data-show="starred"]');
-  await leaves('"Starred" leaves exactly the starred rows', pr, where((r) => r.id === 'p2' || r.id === target));
+  await leaves('"Starred" leaves exactly the starred rows, and one of them is a row outside the main practices', pr, where((r) => r.id === 'p2' || r.id === target || r.id === other));
+  const colNow = await pr.evaluate(() => [...document.querySelectorAll('nav.jumps a[href^="#"]')].map((a) => { const g = document.getElementById(decodeURIComponent(a.hash.slice(1)))?.closest('li.group'); return { seen: a.getClientRects().length > 0, rows: !!g?.querySelector('li.row:not([hidden])') }; }));
+  ok('a filter that leaves a group with no row hides the link to that group, and keeps the links to the others', colNow.some((l) => !l.seen) && colNow.some((l) => l.seen) && colNow.every((l) => l.seen === l.rows), JSON.stringify(colNow));
+  await pr.click('[data-show="all"]');
+  await pr.click(`${row(other)} button.tick`);
+  await pr.reload({ waitUntil: 'load' });
+  const otherHeld = await pr.$eval(row(other), (r) => r.classList.contains('is-read') && r.classList.contains('is-starred'));
+  ok('a star and a tick on such a row stay after a reload, and the tick counts as a section read', otherHeld && await total(pr, '[data-read-total]') === countsAfter[0] + 2, `${otherHeld}, ${await total(pr, '[data-read-total]')} after ${countsAfter[0]}`);
   await reset();
   await pr.click('[data-show="untried"]');
-  await leaves('"Not tried" hides exactly the ticked rows', pr, where((r) => !['p1', 'p3', target].includes(r.id)));
+  await leaves('"Not tried" hides exactly the ticked rows', pr, where((r) => !['p1', 'p3', target, other].includes(r.id)));
   await reset();
 
   const options = await pr.$$eval('select[data-tag] option', (o) => o.map((x) => ({ v: x.value, t: x.textContent.trim() })));
