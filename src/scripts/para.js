@@ -86,6 +86,7 @@ else {
   }
 
   const strip = (el) => { el.classList.remove(...MARKS); if (!el.classList.length) el.removeAttribute('class'); };
+  const named = (hash = location.hash) => { if (hash.length < 2) return null; try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; } };
   const bottomOf = (u, r) => (u.self && u.first.getClientRects().length ? u.first.getBoundingClientRect().top : r.bottom);
 
   // Measures every unit with all of them shown, in the layout of the mode, then cuts the section into chunks.
@@ -229,7 +230,16 @@ else {
     if (on || !wide()) { if (!on) root.classList.remove('pm'); return; }
     collect();
     // The reader's eyes are below the top edge: a paragraph with only its last lines under the header is behind them.
-    const top = (document.querySelector('.bar')?.offsetHeight ?? 0) + (scrollY > 0 ? innerHeight * 0.25 : 8);
+    const bar = document.querySelector('.bar')?.offsetHeight ?? 0;
+    let top = bar + (scrollY > 0 ? innerHeight * 0.25 : 8), linked = null;
+    if (small && !auto) {
+      // A practice is a few lines, so a quarter of the window is two practices on. The first practice under the filter box is the one to show,
+      // and the practice in the address wins while a part of it is on the screen: a link puts its name at the top edge, behind that box.
+      const box = article.querySelector('.filter')?.getBoundingClientRect();
+      if (box && box.top <= bar + 1) top = box.bottom + 12;
+      const sub = named()?.closest('.sub[data-p]'), r = sub?.getBoundingClientRect();
+      if (r && r.height > 0 && r.bottom > 0 && r.top < innerHeight) linked = sub;
+    }
     const seen = auto ? null : units.find((u) => { const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
     on = true;
     session(FLAG, '1');
@@ -258,15 +268,11 @@ else {
     }
     document.body.append(head, hud);
     build();
-    let k = seen ? chunkOf(seen) : 0;
+    let k = (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
     const kept = auto && small ? stored() : null;
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
-      else if (location.hash.length > 1) {
-        let target = null;
-        try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch {}
-        k = chunkOfEl(target) ?? 0;
-      }
+      else if (location.hash.length > 1) k = chunkOfEl(named()) ?? 0;
       else k = kept ?? byFrac(placed());
     }
     session(BACK, null);
@@ -338,8 +344,7 @@ else {
   });
   const toTarget = (hash) => {
     if (!on || hash.length < 2) return;
-    let target = null;
-    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch {}
+    const target = named(hash);
     const k = chunkOfEl(target);
     if (k === null) return;
     show(k);

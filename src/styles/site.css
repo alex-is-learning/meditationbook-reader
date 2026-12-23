@@ -245,6 +245,9 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .resume > span:first-child { grid-column: 1 / -1; margin-bottom: 8px; font: inherit; font-size: 1.2rem; font-style: italic; color: var(--ink); }
   .begin .resume > span:first-child::before { margin-right: 8px; }
   .resume b { font-size: inherit; line-height: 1.3; text-wrap: pretty; } .resume > span:last-child { white-space: nowrap; }
+  /* A long title takes two lines at most, and the links under the tour are small: so the last link is in a 749 px window for each returning reader. */
+  .resume b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .also { font-size: 15px; line-height: 1.35; gap: 4px 16px; }
   .begin:has(.resume:not([hidden])) ol li { padding-block: 5px; } .begin:has(.resume:not([hidden])) .also { margin-top: 6px; row-gap: 2px; }
 }
 .next kbd, .prev kbd { margin-left: 6px; }

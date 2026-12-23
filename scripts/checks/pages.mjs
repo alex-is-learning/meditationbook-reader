@@ -576,6 +576,19 @@ const wideR = await resumeOf(hc);
 ok('Continue reading is in view at 1409 x 749 with no scroll, and the nine volumes still are', !wideR.hidden && wideR.top >= 0 && wideR.bottom <= 749 && await hc.$$eval('.vol', (v) => Math.max(...v.map((x) => x.getBoundingClientRect().bottom)) <= 749), `${wideR.top}-${wideR.bottom}`);
 const alsoEnd = await hc.$$eval('.begin .also a', (a) => Math.max(...a.map((x) => x.getBoundingClientRect().bottom)));
 ok('with Continue reading, each link under the tour is still in view at 1409 x 749', alsoEnd <= 749, `${alsoEnd}`);
+{
+  // The reader with the tallest right column: the section with the longest title, and a star and a highlight in the header.
+  const longest = secs.reduce((a, b) => (b.title.length > a.title.length ? b : a));
+  const wc = await open('/', { context: await fresh() });
+  await wc.evaluate(() => {
+    localStorage.setItem('mfcstcm_star_v1', JSON.stringify({ star: { p3: '2026-12-01T10:00:00.000Z' }, unstar: {} }));
+    localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} }));
+  });
+  await seed(wc, { place: { id: longest.id, at: 0.4, time: '2026-12-03T10:00:00Z' } });
+  const worst = await wc.evaluate(() => { const b = document.querySelector('[data-resume] b'); return { lines: Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)), end: Math.round(Math.max(...[...document.querySelectorAll('.begin .also a')].map((a) => a.getBoundingClientRect().bottom))), vols: Math.round(Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom))) }; });
+  ok('with the longest title in Continue reading, a star and a highlight, the title is two lines at most and each link under the tour is in view at 1409 x 749', worst.lines >= 1 && worst.lines <= 2 && worst.end <= 749 && worst.vols <= 749, JSON.stringify({ title: longest.title.length, ...worst }));
+  await wc.close();
+}
 const panel = await hc.evaluate(() => { const b = document.querySelector('.begin'), r = b.getBoundingClientRect(), h = getComputedStyle(document.querySelector('[data-resume] span')), t = getComputedStyle(b.querySelector('h2')); const rgb = (c) => (c.startsWith('rgb(') ? c.match(/\d+/g).map(Number) : [-99, -99, -99]), bg = rgb(getComputedStyle(b).backgroundColor), page = rgb(getComputedStyle(document.body).backgroundColor); return { bg: getComputedStyle(b).backgroundColor, page: getComputedStyle(document.body).backgroundColor, near: bg.every((v, k) => page[k] - v >= 4 && page[k] - v <= 30), right: Math.round(r.right), band: Math.round(document.querySelector('.map').getBoundingClientRect().right), apart: Math.round(r.left - document.querySelector('.library').getBoundingClientRect().right), same: ['fontSize', 'fontStyle', 'fontFamily', 'color'].every((k) => h[k] === t[k]) }; });
 ok('at 1409 px the right column is a panel in its own shade, apart from the list and in line with the top band, and Continue reading has the heading of the tour', panel.near && panel.right === panel.band && panel.apart >= 20 && panel.same, JSON.stringify(panel));
 const hp = await open('/', { w: 390, h: 844, touch: true, context: cx });
@@ -992,7 +1005,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const rp = await open('/practices/', { context: await fresh() });
   const unset = await flag(rp);
   const any = await arrive(rp, () => rp.click('[data-random-practice]'));
-  ok('"Random practice" at 1409 x 749 opens a small practice in the one-at-a-time mode', unset === null && landedOn(any), JSON.stringify([unset, any]));
+  const mainPage = (g, id) => main.some((r) => r.href === g.path && (!id || r.id === id)) && g.flag === null && !g.on;
+  ok('"Random practice" at 1409 x 749 opens a practice of the page: a small one in the one-at-a-time mode, or the page of a main one', unset === null && (landedOn(any) || mainPage(any)), JSON.stringify([unset, any]));
   await rp.goto(`${base}/practices/`, { waitUntil: 'load' });
   const lone = small.at(-3).id;
   await rp.click(`${row(lone)} button.star`);
@@ -1000,6 +1014,14 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const starredOne = await arrive(rp, () => rp.click('[data-random-practice]'));
   ok('with "Starred" on, "Random practice" opens the starred practice', landedOn(starredOne, lone), JSON.stringify([lone, starredOne]));
   await rp.close();
+  // A reviewer found that the button did nothing while the filters showed only main practices.
+  const mp = await open('/practices/', { context: await fresh() });
+  const head = main[Math.min(2, main.length - 1)];
+  await mp.click(`${row(head.id)} button.star`);
+  await mp.click('[data-show="starred"]');
+  const mainOne = await arrive(mp, () => mp.click('[data-random-practice]'));
+  ok('with only a main practice in view, "Random practice" opens the page of that practice, with the mode off', mainPage(mainOne, head.id), JSON.stringify([head.id, mainOne]));
+  await mp.close();
   // A second practice with one name has no id of its own on its heading, so it is the harder address.
   const linked = (small.find((r) => r.id.includes('~')) ?? small[Math.floor(small.length / 3)]).id;
   const lp2 = await open('/practices/', { context: await fresh() });

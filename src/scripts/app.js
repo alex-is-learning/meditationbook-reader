@@ -128,10 +128,12 @@ document.addEventListener('click', (e) => {
   const practice = e.target.closest?.('a[data-practice]');
   if (practice && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onePerScreen();
   if (e.target.closest?.('[data-random-practice]')) {
-    const shown = $$('.prow:not([hidden]) a[data-practice]');
+    // Each practice that the filters show has the same chance. A main practice opens its section, and a small one opens alone on the screen.
+    const shown = $$('[data-practices] .row:not([hidden]) > a');
     if (!shown.length) return;
-    onePerScreen();
-    location.href = shown[Math.floor(Math.random() * shown.length)].href;
+    const pick = shown[Math.floor(Math.random() * shown.length)];
+    if (pick.matches('[data-practice]')) onePerScreen();
+    location.href = pick.href;
   }
 });
 // On a wide screen with a mouse the page of small practices then opens with one practice on the screen (para.js).

@@ -498,6 +498,34 @@ if (small) {
   }, last);
   ok('practices: Esc leaves no pm class and no bar, with the practice in view', left.classes === 0 && left.inView, JSON.stringify(left));
   await sp.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  // With the mode off, p shows the practice that the reader looks at. A practice is a few lines, and a reviewer got the practice two further on.
+  const settle = () => new Promise((r) => setTimeout(r, 400));
+  const started = async () => { await sp.keyboard.press('p'); const got = (await inMode(sp)) ? await key() : null; await sp.keyboard.press('Escape'); await off(sp); await sp.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); return got; };
+  const spots = [0, 1, 20, 100, 300, 480, 700, keys.length - 5, keys.length - 1].filter((n, k, all) => n >= 0 && n < keys.length && all.indexOf(n) === k);
+  const wrongLink = [];
+  for (const n of spots) {
+    await sp.goto(`${base}/`, { waitUntil: 'load' });
+    await sp.goto(`${base}${small.path}#${encodeURIComponent(keys[n].slice(4))}`, { waitUntil: 'load' });
+    await ready(sp);
+    await settle();
+    const got = await started();
+    if (got !== keys[n]) wrongLink.push(`${n}: ${got}`);
+  }
+  ok(`practices: with the mode off, p on a link to a practice shows that practice (${spots.length} links)`, wrongLink.length === 0, wrongLink.join(', '));
+  const wrongScroll = [];
+  for (const n of spots.slice(1, 6)) {
+    await sp.goto(`${base}/`, { waitUntil: 'load' });
+    await sp.goto(base + small.path, { waitUntil: 'load' });
+    await ready(sp);
+    // The name of the practice goes just under the filter box, twice, because the heights of the practices above it settle after the first jump.
+    for (let k = 0; k < 2; k++) {
+      await sp.evaluate((want) => { const h = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`); h.scrollIntoView(); scrollBy(0, h.getBoundingClientRect().top - document.querySelector('.filter').getBoundingClientRect().bottom - 4); }, keys[n]);
+      await settle();
+    }
+    const got = await started();
+    if (got !== keys[n]) wrongScroll.push(`${n}: ${got}`);
+  }
+  ok('practices: with the mode off and no # part, p shows the first practice under the filter box', wrongScroll.length === 0, wrongScroll.join(', '));
   await sp.close();
 }
 
