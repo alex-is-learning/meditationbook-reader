@@ -9,6 +9,7 @@ import { PAGE, ROW, SMALL, aux, auxSection, guide, main, mainGroup, shares, tags
 const jumps = [...top.filter((n) => n.isContainer), ...(auxSection ? [{ id: SMALL, title: auxSection.title }] : [])];
 // With Mark's shares, the column is his own split of practice time: each line jumps to its practices, and the bars have one scale.
 const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
+// The button "Random practice" has the id "random", so the address /practices/#random is a real place on the page for a browser with no script.
 // The script in the head: "Random practice" on a section page opens this page with #random, and app.js then opens a row that the filters show. Until then the page stays hidden.
 ---
 <Base title={PAGE} crumbs={[{ href: '/practices/', title: PAGE }]}>
@@ -34,7 +35,7 @@ const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
           {tags.map(([tag, n]) => <option value={tag}>[{tag}] · {n}</option>)}
         </select>
         <input type="search" data-name placeholder="Filter by name" aria-label="Filter by name">
-        <button type="button" data-random-practice><Die />Random practice</button>
+        <button type="button" id="random" data-random-practice><Die />Random practice</button>
         <span class="left" role="status"></span>
       </div>
     </div>
