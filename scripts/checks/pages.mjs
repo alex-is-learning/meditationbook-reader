@@ -1032,6 +1032,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const checked = () => ln.$eval('[data-lens][aria-checked=true]', (b) => b.dataset.lens);
   await (await front(ln)).click('[data-show="starred"]');
   const k0 = await lensKey();
+  // The page keeps "Show" for the tab, so the choice goes back to All before the reader leaves: this line is about the lens.
+  await ln.click('[data-show="all"]');
   await ln.goto(`${base}/`, { waitUntil: 'load' });
   const home0 = await checked();
   await ln.click('[data-lens=tour]');
@@ -1128,7 +1130,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
 
   const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/#random"]'), await linksOf(pHome, '.also a[href^="/practices/"]')];
   ok('the home page has a block with the name of the practice page and "Random practice", and the other links under the tour have none to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/#random Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
-  const volLines = ['/v/3/', '/v/4/'].map((r) => [...htmlOf(r).matchAll(/<a\b[^>]*href="\/practices\/"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => plain(m[1].replace(/<[^>]*>/g, ''))).filter((t) => t.startsWith(NAME)));
+  // The header link has the name too, so the line is read from the first lines of the page (`p.lede`).
+  const volLines = ['/v/3/', '/v/4/'].map((r) => [...htmlOf(r).matchAll(/<p class="lede"[^>]*>([\s\S]*?)<\/p>/g)].flatMap((p) => [...p[1].matchAll(/<a\b[^>]*href="\/practices\/"[^>]*>([\s\S]*?)<\/a>/g)]).map((m) => plain(m[1].replace(/<[^>]*>/g, ''))).filter((t) => t.startsWith(NAME)));
   ok('/v/3/ and /v/4/ each have a link with the name of the practice page and the two counts', volLines.every((l) => l.length === 1 && l[0].replaceAll(',', '') === `${NAME}: ${pGroup.length} main ${small.length} preliminary/auxiliary`), JSON.stringify(volLines));
   const oldName = ['/', '/practices/', '/v/3/', '/v/4/'].filter((r) => /<a\b[^>]*href="\/practices\/(#[^"]*)?"[^>]*>\s*Practices\s*<\/a>/.test(htmlOf(r)));
   ok('on the home page, the practice page and volumes 3 and 4 no link to the practice page reads "Practices"', oldName.length === 0, oldName.join());
