@@ -850,6 +850,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
 // Every count comes from the built pages, because Mark adds practices each week.
 {
   const errorsBefore = errors.length;
+  const NAME = 'The .beauty practice page';
   const READ_KEY = 'mfcstcm_read_v1';
   const readOf = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}'), READ_KEY);
   const total = (p, s) => p.$eval(s, (e) => Number(e.textContent.replace(/\D/g, '')));
@@ -863,7 +864,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   }));
   const ids = rows.map((r) => r.id), small = rows.filter((r) => r.small), main = rows.filter((r) => !r.small);
   const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group ?? ''}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
-  ok('/practices/ has its heading, its groups (those of Mark, then the one of the small practices) and its filters, with All and Any length checked', shape.h1 === 'Practices' && shape.root && shape.groups.length > 2 && shape.groups.slice(0, -1).every((g) => g === ':true:true') && shape.groups.at(-1) === 'aux:true:true' && shape.show === 'all:All:true,starred:Starred:false,untried:Not tried:false' && shape.len === '0,9999:Any length:true,0,0.08:Under 20 words:false,0.08,0.24:20 to 60:false,0.24,9999:Over 60:false' && shape.placeholder === 'Filter by name' && shape.random === 'Random practice', JSON.stringify(shape));
+  ok('/practices/ has its heading, its groups (those of Mark, then the one of the small practices) and its filters, with All and Any length checked', shape.h1 === NAME && shape.root && shape.groups.length > 2 && shape.groups.slice(0, -1).every((g) => g === ':true:true') && shape.groups.at(-1) === 'aux:true:true' && shape.show === 'all:All:true,starred:Starred:false,untried:Not tried:false' && shape.len === '0,9999:Any length:true,0,0.08:Under 20 words:false,0.08,0.24:20 to 60:false,0.24,9999:Over 60:false' && shape.placeholder === 'Filter by name' && shape.random === 'Random practice', JSON.stringify(shape));
   const badRow = rows.find((r) => !r.tick || !r.star || !r.text || !r.href || r.aux !== r.small || (r.small && (!r.practice || !r.id.startsWith('aux:') || !/^[\d,]+ words?$/.test(r.words) || Math.abs(r.min * 250 - Number(r.words.replace(/\D/g, ''))) > 0.01)));
   ok('each practice row has a tick, a link and a star, and a small one has its key and its number of words', main.length > 0 && small.length > 100 && !badRow && new Set(ids).size === ids.length, badRow ? JSON.stringify(badRow) : `${main.length} main, ${small.length} small`);
 
@@ -928,11 +929,15 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     if (link) withLink.push([r, link]);
     await h.close();
   }
-  const counts = (t) => t.match(/^Practices: ([\d,]+) main\D+?([\d,]+) /)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join();
+  const counts = (t) => t.match(/^The \.beauty practice page: ([\d,]+) main, ([\d,]+) preliminary\/auxiliary$/)?.slice(1).map((x) => Number(x.replaceAll(',', ''))).join();
   ok('/v/3/ and /v/4/ link to the practices in a second line under the first, with the two row counts, and no other volume page does', withLink.map(([r]) => r).sort().join() === '/v/3/,/v/4/' && withLink.every(([, l]) => l.n === 1 && l.next && l.only && counts(l.text) === `${pGroup.length},${small.length}`), JSON.stringify(withLink));
   const pHome = await open('/', { context: await fresh() });
-  const first = await pHome.$eval('aside.begin p.also a', (a) => [a.getAttribute('href'), a.textContent.trim()].join(' '));
-  ok('the first link under the tour on the home page goes to the practices', first === '/practices/ Practices', first);
+  const block = await pHome.evaluate(() => {
+    const [tour, pp, also] = ['aside.begin > ol', 'aside.begin .pp', 'aside.begin .also'].map((s) => document.querySelector(s));
+    const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return after(tour, pp) && after(pp, also);
+  });
+  ok('on the home page the block of the practice page comes after the tour list and before the other links', block);
 
   // What the reader sees after a choice. "bad" says what is wrong with the list itself, whatever the choice was.
   const view = async (p) => {
@@ -1107,6 +1112,206 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     });
     ok(`/practices/ at ${w} px has no sideways scroll${touch ? ', and no tick, name or star covers another' : ''}`, geo.over <= 0 && (!touch || !geo.bad), JSON.stringify(geo));
     await p.close();
+  }
+  // the name, the link back, the return and the random practice (run 15)
+  const BACK = `← ${NAME}`;
+  const plain = (t) => t.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim();
+  const htmlOf = (r) => readFileSync(join(DIST, r, 'index.html'), 'utf8');
+  const linksOf = (p, s) => p.$$eval(s, (a) => a.map((x) => [x.getAttribute('href'), x.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim()].join(' ')));
+
+  const nm = await open('/practices/', { context: await fresh() });
+  const named = await nm.evaluate(() => { const c = document.querySelector('.bar nav a:last-child'); return { title: document.title, h1: document.querySelector('h1').textContent.trim(), crumb: [c?.getAttribute('href'), c?.textContent.trim()].join(' ') }; });
+  ok('/practices/ has the name of the page in its title, its heading and the last link of the header path', named.title.startsWith(NAME) && named.h1 === NAME && named.crumb === `/practices/ ${NAME}`, JSON.stringify(named));
+  const rowIds = await nm.$$eval('ol.rows li.row', (r) => r.filter((x) => x.id !== `row-${x.dataset.id}`).map((x) => x.dataset.id));
+  ok('each row of /practices/ has the id "row-" and its key', rowIds.length === 0, rowIds.slice(0, 3).join());
+  await nm.close();
+
+  const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/#random"]'), await linksOf(pHome, '.also a[href^="/practices/"]')];
+  ok('the home page has a block with the name of the practice page and "Random practice", and the other links under the tour have none to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/#random Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
+  const volLines = ['/v/3/', '/v/4/'].map((r) => [...htmlOf(r).matchAll(/<a\b[^>]*href="\/practices\/"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => plain(m[1].replace(/<[^>]*>/g, ''))).filter((t) => t.startsWith(NAME)));
+  ok('/v/3/ and /v/4/ each have a link with the name of the practice page and the two counts', volLines.every((l) => l.length === 1 && l[0].replaceAll(',', '') === `${NAME}: ${pGroup.length} main ${small.length} preliminary/auxiliary`), JSON.stringify(volLines));
+  const oldName = ['/', '/practices/', '/v/3/', '/v/4/'].filter((r) => /<a\b[^>]*href="\/practices\/(#[^"]*)?"[^>]*>\s*Practices\s*<\/a>/.test(htmlOf(r)));
+  ok('on the home page, the practice page and volumes 3 and 4 no link to the practice page reads "Practices"', oldName.length === 0, oldName.join());
+
+  const guidePath = guideRow ? decodeURIComponent(guideRow.split(' ')[0]) : null;
+  const appendixPath = decodeURIComponent(appendix);
+  const bp = await open(null, { context: await fresh() });
+  const backOf = async (r) => {
+    await bp.goto(base + r, { waitUntil: 'load' });
+    return bp.evaluate(() => {
+      const words = (e) => e.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim();
+      const f = document.querySelector('article.page')?.firstElementChild;
+      const link = (s) => { const a = f?.querySelector(s); return a ? [a.getAttribute('href'), words(a)].join(' ') : null; };
+      const lede = document.querySelector('article.page p.lede:not(.back)');
+      return { first: !!f?.matches('p.back'), one: document.querySelectorAll('p.back').length === 1, ignore: !!f?.hasAttribute('data-pagefind-ignore'), inBook: !!f?.closest('[data-book]'), back: link('a[data-back]'), roll: link('a[data-roll]'), pp: document.querySelector('.tools a[data-pp]')?.getAttribute('href') ?? null, ledeLink: !!lede?.querySelector('a[href^="/practices/"]') };
+    });
+  };
+  const rightBack = (g, href, roll) => g.first && g.one && g.ignore && !g.inBook && g.back === `${href} ${BACK}` && g.roll === (roll ? '/practices/#random Random practice' : null) && g.pp === href;
+  const wrongBack = [];
+  for (const r of main) {
+    const g = await backOf(r.href);
+    if (!rightBack(g, `/practices/#row-${r.id}`, true)) wrongBack.push(`${r.href} ${JSON.stringify(g)}`);
+  }
+  ok('each section page of a row starts with the link back to that row and "Random practice", outside the book text and the search index, and its header link goes to the same row', main.length > 0 && !wrongBack.length, wrongBack.slice(0, 2).join(' | '));
+  if (guidePath) {
+    const g = await backOf(guidePath);
+    ok('the section about what to do when starts with the link back to /practices/ and "Random practice", and its header link goes there too', rightBack(g, '/practices/', true), JSON.stringify(g));
+  }
+  const sm = await backOf(appendixPath);
+  ok('the page of small practices starts with the link back to its group and no second random link, and its first line has no link to the practice page', rightBack(sm, '/practices/#small-practices', false) && !sm.ledeLink, JSON.stringify(sm));
+  await bp.close();
+
+  const wantBack = new Set([...main.map((r) => decodeURIComponent(r.href)), guidePath, appendixPath].filter(Boolean));
+  const sectionPages = routes.filter((r) => /^\/v\/[^/]+\/[^/]+\/$/.test(r));
+  const haveBack = sectionPages.filter((r) => /<p\b[^>]*\sclass="(?:[^"]*\s)?back(?:\s[^"]*)?"/.test(htmlOf(r)));
+  const tooMany = haveBack.filter((r) => !wantBack.has(r)), tooFew = [...wantBack].filter((r) => !haveBack.includes(r));
+  ok('no other section page has a link back', sectionPages.length > 250 && !tooMany.length && !tooFew.length, `${haveBack.length} of ${sectionPages.length}; extra ${tooMany.slice(0, 3)}; lost ${tooFew.slice(0, 3)}`);
+
+  const noLink = [];
+  for (const f of readdirSync(DIST, { recursive: true }).filter((x) => x.endsWith('.html') && x !== 'index.html' && x !== 'practices/index.html')) {
+    const h = readFileSync(join(DIST, f), 'utf8');
+    if (/http-equiv="refresh"/i.test(h)) continue;
+    const a = h.match(/<a\b([^>]*\sdata-pp\b[^>]*)>([\s\S]*?)<\/a>/);
+    const inTools = !!a && a.index > h.indexOf('class="tools"') && a.index < h.indexOf('</header>');
+    const hrefFits = !!a && (haveBack.includes(`/${f.slice(0, -10)}`) || /\shref="\/practices\/"/.test(a[1]));
+    if (!inTools || !hrefFits || plain(a[2].replace(/<[^>]*>/g, '')) !== NAME) noLink.push(f);
+  }
+  ok('each page but the home page and the practice page has the name of the practice page in its header, as a link to /practices/ where the page has no link back', noLink.length === 0, `${noLink.length}: ${noLink.slice(0, 3).join(', ')}`);
+
+  const headHtml = htmlOf('/practices/').split('</head>')[0];
+  ok('/practices/ has an inline script in its head that sets pp-roll', [...headHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].some((m) => !/\ssrc=/.test(m[1]) && m[2].includes('pp-roll')));
+
+  const goBy = async (p, sel) => {
+    await front(p);
+    await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click(sel)]);
+    await wait(300);
+  };
+  const stateOf = (p, id) => p.evaluate((id) => {
+    const r = document.getElementById(`row-${id}`), b = r?.getBoundingClientRect();
+    return {
+      path: location.pathname, show: document.querySelector('[data-show][aria-checked=true]')?.dataset.show, len: document.querySelector('[data-len][aria-checked=true]')?.dataset.len,
+      tag: document.querySelector('select[data-tag]')?.value, word: document.querySelector('input[data-name]')?.value, shown: [...document.querySelectorAll('ol.rows li.row')].filter((x) => x.getClientRects().length).length,
+      at: !!r?.classList.contains('at'), marked: document.querySelectorAll('ol.rows li.row.at').length, seen: !!b && r.getClientRects().length > 0 && b.top >= 0 && b.bottom <= innerHeight, top: Math.round(b?.top ?? NaN),
+    };
+  }, id);
+  const link = (id) => `ol.rows li.row[data-id="${id}"] > a`;
+  const wordsOf = (t) => [...new Set(t.match(/\p{L}{3,}/gu) ?? [])];
+  const picks = main.flatMap((r, i) => wordsOf(r.text).map((w) => ({ r, i, w, set: rows.filter((x) => x.text.toLowerCase().includes(w.toLowerCase())) })));
+
+  const pick = picks.filter((x) => x.set.length < rows.length).sort((a, b) => b.set.length - a.set.length || b.i - a.i)[0];
+  const ja = await open('/practices/', { context: await fresh() });
+  await (await front(ja)).click('[data-show="untried"]');
+  await ja.click('input[data-name]');
+  await ja.keyboard.type(pick.w);
+  await wait(150);
+  const before = await stateOf(ja, pick.r.id);
+  const returned = (s) => s.path === '/practices/' && s.show === 'untried' && s.word === pick.w && s.shown === before.shown && s.at && s.marked === 1 && s.seen;
+  await goBy(ja, link(pick.r.id));
+  await goBy(ja, 'p.back a[data-back]');
+  const viaBack = await stateOf(ja, pick.r.id);
+  ok('the link back on a section page returns to the same filters and to the row, which is marked and in the window', before.shown > 0 && before.shown < rows.length && returned(viaBack), JSON.stringify([pick.w, pick.r.id, before.shown, viaBack]));
+  await goBy(ja, link(pick.r.id));
+  await goBy(ja, '.tools a[data-pp]');
+  const viaHead = await stateOf(ja, pick.r.id);
+  ok('the header link on that section page returns to the same filters and row too', returned(viaHead), JSON.stringify(viaHead));
+  await ja.close();
+
+  const atDefault = (s) => s.show === 'all' && s.len === '0,9999' && s.tag === '' && s.word === '' && s.shown === rows.length;
+  for (const [kind, deep] of [['section', main.at(-3)], ['small practice', small.at(-20)]]) {
+    const jc = await open(`/practices/#row-${deep.id}`, { context: await fresh() });
+    await wait(400);
+    const s = await stateOf(jc, deep.id);
+    ok(`a first load of /practices/ with the address of a ${kind} row marks it and shows it in the window, with each filter at its default`, atDefault(s) && s.at && s.marked === 1 && s.seen, JSON.stringify([deep.id, s]));
+    await jc.close();
+  }
+
+  const jd = await open('/practices/', { context: await fresh() });
+  await (await front(jd)).click('[data-show="starred"]');
+  await jd.goto(`${base}/v/4/`, { waitUntil: 'load' });
+  await jd.goto(`${base}/practices/#row-${main.at(-3).id}`, { waitUntil: 'load' });
+  await wait(400);
+  const hiddenRow = await stateOf(jd, main.at(-3).id);
+  ok('when the kept filters hide the row of the address, the filters stay as they were and no row is marked', hiddenRow.show === 'starred' && hiddenRow.shown === 0 && hiddenRow.marked === 0, JSON.stringify(hiddenRow));
+  await jd.close();
+
+  const je = await open('/practices/', { context: await fresh() });
+  const begun = small[5];
+  const inOne = await arrive(je, () => je.click(link(begun.id)));
+  const keyNow = () => je.evaluate(() => window.mfPara?.key ?? null);
+  for (let i = 0; i < 2; i++) {
+    const was = await keyNow();
+    await je.keyboard.press('ArrowRight');
+    await je.waitForFunction((was) => window.mfPara?.key !== was, { timeout: 3000 }, was).catch(() => {});
+  }
+  const onScreen = await keyNow();
+  const backSeen = await je.evaluate(() => { const a = document.querySelector('p.back a[data-back]'); if (!a) return false; const b = a.getBoundingClientRect(); return a.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && b.width > 0 && b.top >= 0 && b.bottom <= innerHeight; });
+  ok('in the one-at-a-time mode at 1409 x 749 the link back is visible', inOne.on && backSeen, JSON.stringify([inOne.on, onScreen, backSeen]));
+  if (backSeen) {
+    await goBy(je, 'p.back a[data-back]');
+    const s = await stateOf(je, onScreen);
+    ok('the link back from the one-at-a-time mode marks the row of the practice on the screen, not of the one that the reader opened', onScreen?.startsWith('aux:') && onScreen !== begun.id && s.path === '/practices/' && s.at && s.marked === 1 && s.seen, JSON.stringify([begun.id, onScreen, s]));
+  }
+  await je.close();
+
+  const some = picks.filter((x) => x.set.length >= 2 && x.set.length <= 30).sort((a, b) => Number(b.set.some((y) => y.small)) - Number(a.set.some((y) => y.small)) || b.set.length - a.set.length)[0];
+  const filtered = async (word) => {
+    const p = await open('/practices/', { context: await fresh() });
+    await (await front(p)).click('input[data-name]');
+    await p.keyboard.type(word);
+    await wait(150);
+    return p;
+  };
+  const jr = await filtered(some.w);
+  const targets = (await jr.$$eval('ol.rows li.row', (r) => r.filter((x) => x.getClientRects().length).map((x) => x.querySelector(':scope > a').getAttribute('href')))).map((h) => decodeURIComponent(h));
+  const from = decodeURIComponent(some.r.href);
+  const rolled = async (p) => {
+    await front(p);
+    await p.evaluate(() => { window.stale = true; });
+    await p.click('p.back a[data-roll]');
+    await p.waitForFunction(() => !window.stale && location.pathname !== '/practices/' && document.readyState === 'complete', { timeout: 5000 }).catch(() => {});
+    await wait(200);
+    const [path, hash] = await p.evaluate(() => [decodeURIComponent(location.pathname), decodeURIComponent(location.hash)]);
+    return path === appendixPath ? path + hash : path;
+  };
+  await jr.goto(base + some.r.href, { waitUntil: 'load' });
+  const firstRoll = await rolled(jr);
+  await Promise.all([jr.waitForNavigation({ waitUntil: 'load' }), jr.goBack()]);
+  const backAt = decodeURIComponent(new URL(jr.url()).pathname);
+  ok('"Random practice" on a section page opens a practice that the kept filters show, and Back goes to the section page, not to /practices/', targets.length >= 2 && targets.length <= 30 && targets.includes(firstRoll) && firstRoll !== from && backAt === from, JSON.stringify([some.w, targets.length, from, firstRoll, backAt]));
+  const rolls = [];
+  for (let i = 0; i < 12; i++) {
+    await jr.evaluate(() => sessionStorage.removeItem('mfcstcm_para_v1'));
+    await jr.goto(base + some.r.href, { waitUntil: 'load' });
+    rolls.push(await rolled(jr));
+  }
+  const others = targets.filter((t) => t !== from).length;
+  ok('12 random practices from one page stay in the filtered rows, are never that page, and are not all the same', rolls.every((r) => targets.includes(r) && r !== from) && new Set(rolls).size >= Math.min(2, others), JSON.stringify([others, [...new Set(rolls)]]));
+  await jr.close();
+
+  const jn = await filtered('zzzzqqqq');
+  await jn.goto(base + some.r.href, { waitUntil: 'load' });
+  await jn.evaluate(() => { window.stale = true; });
+  await jn.click('p.back a[data-roll]');
+  await jn.waitForFunction(() => !window.stale && location.pathname === '/practices/' && document.readyState === 'complete', { timeout: 5000 }).catch(() => {});
+  await wait(500);
+  const none = await jn.evaluate(() => ({ path: location.pathname, roll: document.documentElement.classList.contains('pp-roll'), empty: (document.querySelector('p.empty')?.getClientRects().length ?? 0) > 0 }));
+  ok('when the kept filters show no row, "Random practice" ends on /practices/ with the empty line in view', none.path === '/practices/' && !none.roll && none.empty, JSON.stringify(none));
+  await jn.close();
+
+  for (const [w, h, touch] of [[1409, 749, false], [1061, 749, false], [390, 844, true]]) {
+    for (const path of ['/v/4/', main[0].href, ...(w < 1409 ? ['/', '/practices/'] : [])]) {
+      const p = await open(null, { w, h, touch, context: await fresh() });
+      await seedStars(p, ['p3']);
+      await p.evaluateOnNewDocument(() => { localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} })); });
+      await p.goto(base + path, { waitUntil: 'load' });
+      const g = await p.evaluate(() => {
+        const a = document.querySelector('.tools a[data-pp]'), boxes = [...document.querySelectorAll('.tools > *')].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+        const hit = boxes.some((x, i) => boxes.slice(i + 1).some((y) => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5));
+        return { over: document.documentElement.scrollWidth - innerWidth, shown: !!a && a.getClientRects().length > 0 && getComputedStyle(a).visibility === 'visible' && a.getBoundingClientRect().right <= innerWidth, hit };
+      });
+      ok(w === 1409 ? `with a star and a highlight, the header of ${path} at 1409 px shows the link to the practice page, with no sideways scroll and no tool over another` : `with a star and a highlight, ${path} has no sideways scroll at ${w} px`, g.over <= 0 && (w !== 1409 || (g.shown && !g.hit)), JSON.stringify(g));
+      await p.close();
+    }
   }
   ok('no script error came from the practices', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
   await pr.close();
