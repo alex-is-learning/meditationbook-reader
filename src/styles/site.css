@@ -161,7 +161,11 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .back { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; margin: 0 0 18px; font: 13px/1.4 var(--sans); color: var(--mute); }
 .back a { text-decoration: none; white-space: nowrap; } .back a:hover { color: var(--link); } .back [data-back] { color: var(--ink); }
 /* /practices/: the row that the reader came back to. A shade of the page colour, not a hue: a hue means the state of a section. */
-.row.at { background: var(--aside); box-shadow: -10px 0 0 var(--aside), 10px 0 0 var(--aside); }
+.row.at { background: var(--aside); box-shadow: -10px 0 0 var(--aside), 10px 0 0 var(--aside), -13px 0 0 var(--ink); }
+/* The home page: /practices/ has a line of its own in the panel, with the look of a heading, and "Random practice" at the right end, where a tour row has its time. */
+.pp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-top: 16px; }
+.begin .pp h2 { margin: 0; padding: 0; } .pp h2 a { text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.pp .roll { font: 13px/1.4 var(--sans); color: var(--mute); text-decoration: none; white-space: nowrap; } .pp .roll:hover { color: var(--link); }
 /* /practices/#random opens a row at once: the page stays hidden until then. If the script never runs, the page shows after two seconds. */
 html.pp-roll body { visibility: hidden; animation: pm-reveal 0s 2s forwards; }
 /* /practices/: Mark's own split of practice time. Ink, not a hue: a hue means the state of a section. */
@@ -260,7 +264,8 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   /* A long title takes two lines at most, and the links under the tour are small: so the last link is in a 749 px window for each returning reader. */
   .resume b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .also { font-size: 15px; line-height: 1.35; gap: 4px 14px; }
-  .begin:has(.resume:not([hidden])) ol li { padding-block: 5px; } .begin:has(.resume:not([hidden])) .also { margin-top: 6px; row-gap: 2px; }
+  .begin:has(.resume:not([hidden])) ol li { padding-block: 4px; } .begin:has(.resume:not([hidden])) .also { margin-top: 6px; row-gap: 2px; }
+  .begin:has(.resume:not([hidden])) .pp { margin-top: 8px; } .begin:has(.resume:not([hidden])) .resume { margin-bottom: 8px; }
 }
 .next kbd, .prev kbd { margin-left: 6px; }
 
@@ -269,6 +274,7 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .begin :is(h2:nth-of-type(2), .changes) { display: none; }
 }
 @media (max-width: 760px) { .look-row[data-look=width] { display: none; } }
+@media (max-width: 1339px) { .tools [data-pp] { display: none; } }
 @media (max-width: 900px) { .bar:not(.home) :is([data-sync-open], [data-pdfs], [data-stars], [data-hls]) { display: none !important; } }
 @media (max-width: 700px) {
   [data-pdfs], [data-stars], [data-hls], .head-star, [data-random] { display: none !important; }

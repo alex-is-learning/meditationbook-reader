@@ -183,8 +183,15 @@ function ppArrive() {
     history.replaceState(history.state, '', location.pathname);
   }
   document.documentElement.classList.remove('pp-roll');
-  const id = hash.startsWith(ROW) ? hash.slice(ROW.length) : hash ? '' : s.at;
+  ppShow(s.at);
+  addEventListener('hashchange', () => ppShow());
+}
+// The row of the address (#row- and its key) or, with no row in the address, the row `last`: it gets the mark and goes to the middle of the window.
+function ppShow(last) {
+  const hash = decode(location.hash.slice(1));
+  const id = hash.startsWith(ROW) ? hash.slice(ROW.length) : hash ? '' : last;
   const row = typeof id === 'string' && id ? document.getElementById(ROW + id) : null;
+  $('.row.at', ppage)?.classList.remove('at');
   if (!row?.matches('.row')) return;
   // The filters win: a row that they hide stays hidden, and the page then shows the next row that they leave, with no mark.
   const rows = $$('.row', ppage), k = rows.indexOf(row);
