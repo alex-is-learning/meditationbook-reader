@@ -6,6 +6,11 @@ import { bySection, inOrder, readable } from './book.js';
 // So a star or a tick on a small practice uses a key: "aux:" and the slug of its name. A second practice with the same name gets "~2".
 // The same text after "aux:" is the address of the practice on its page (`anchor`).
 export const AUX = 'aux:';
+// The name of /practices/, the same on each page of the site. The owner chose it on 24 Dec 2026: the word "practices" alone is Mark's own heading.
+export const PAGE = 'The .beauty practice page';
+// On /practices/ each row has an id, "row-" and its key, so that a link can show one row. The group of the small practices has the id SMALL.
+export const ROW = 'row-';
+export const SMALL = 'small-practices';
 export const auxSection = inOrder.find((s) => s.subItems.length > 100) ?? null;
 
 const seen = new Map();
@@ -53,6 +58,10 @@ const SHARE_AT = [
   ['preliminary/auxiliary practices', ''],
 ];
 const under = (nodes) => nodes.flatMap((n) => [n.id, ...under(n.children)]);
+// The link back to /practices/ from a page that it opens, or null for each other page. A section with a row there names its row, so the link shows that row.
+const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children)]);
+const rowIds = new Set(flat(top).filter((n) => !n.isContainer).map((n) => n.id));
+export const backOf = (s) => (rowIds.has(s.id) ? `/practices/#${ROW}${s.id}` : s.id === auxSection?.id ? `/practices/#${SMALL}` : s.id === guide?.id ? '/practices/' : null);
 function split() {
   if (!guide) return null;
   const $ = load(guide.html);

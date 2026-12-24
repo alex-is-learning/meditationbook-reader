@@ -15,6 +15,12 @@ const RESUME = 'mfcstcm_resume';
 const LENS = 'mfcstcm_lens_v1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// /practices/ keeps its filters and the row that the reader opened last, for this tab, so that a link back shows the same list at the same row.
+// { show, len, tag, name, at, from }: `at` is the key of that row, and `from` is the page that asked for a random practice.
+const PPAGE = 'mfcstcm_ppage_v1';
+const ROW = 'row-';
+const ppage = $('[data-practices]');
+let ppReady = false;
 
 const plainObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
@@ -127,15 +133,71 @@ document.addEventListener('click', (e) => {
   if (starBtn) toggleStar(starBtn.dataset.star);
   const practice = e.target.closest?.('a[data-practice]');
   if (practice && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onePerScreen();
-  if (e.target.closest?.('[data-random-practice]')) {
-    // Each practice that the filters show has the same chance. A main practice opens its section, and a small one opens alone on the screen.
-    const shown = $$('[data-practices] .row:not([hidden]) > a');
-    if (!shown.length) return;
-    const pick = shown[Math.floor(Math.random() * shown.length)];
-    if (pick.matches('[data-practice]')) onePerScreen();
-    location.href = pick.href;
+  const opened = ppage && e.target.closest?.('.row > a');
+  if (opened) ppKeep({ at: opened.closest('.row').dataset.id });
+  if (e.target.closest?.('[data-random-practice]')) ppRoll(false);
+  if (e.target.closest?.('a[data-roll]')) ppKeep({ from: location.pathname });
+  // On the page of the small practices a link to /practices/ shows the row of the practice on the screen (in the one-at-a-time mode) or in the address.
+  const toPp = e.target.closest?.('a[data-back], a[data-pp]');
+  if (toPp && $('article.directory .sub[data-p]')) {
+    const named = `aux:${decode(location.hash.slice(1))}`;
+    const key = (window.mfPara?.on && window.mfPara.key) || ($(`.sub[data-p="${CSS.escape(named)}"]`) ? named : '');
+    if (key) toPp.hash = ROW + key;
   }
 });
+function ppState() {
+  try { return plainObj(JSON.parse(sessionStorage.getItem(PPAGE) ?? '{}')); } catch { return {}; }
+}
+function ppKeep(patch) {
+  try { sessionStorage.setItem(PPAGE, JSON.stringify({ ...ppState(), ...patch })); } catch {}
+}
+// "Random practice": each row that the filters show has the same chance. A section row opens its section, and a small practice opens alone on the screen.
+// With `replace` a section page asked, through /practices/#random: that page is never the pick, and it stays the page before the new one, so Back returns to it.
+function ppRoll(replace) {
+  let shown = $$('.row:not([hidden]) > a', ppage);
+  if (replace) {
+    let from = ppState().from;
+    if (typeof from !== 'string') try { const u = new URL(document.referrer); from = u.origin === location.origin ? u.pathname : ''; } catch { from = ''; }
+    ppKeep({ from: undefined });
+    shown = shown.filter((a) => a.matches('[data-practice]') || a.pathname !== from);
+  }
+  if (!shown.length) return false;
+  const pick = shown[Math.floor(Math.random() * shown.length)];
+  ppKeep({ at: pick.closest('.row').dataset.id });
+  if (pick.matches('[data-practice]')) onePerScreen();
+  if (replace) location.replace(pick.href); else location.href = pick.href;
+  return true;
+}
+// The page shows the filters of this tab, and then the row of the link (#row- and its key) or, with no row in the address, the row that the reader opened last.
+function ppArrive() {
+  const s = ppState(), bar = $('.filters', ppage);
+  for (const b of [$$('[data-show]', bar).find((x) => x.dataset.show === s.show), $$('[data-len]', bar).find((x) => x.dataset.len === s.len)]) if (b) choose(b);
+  const tag = $('select[data-tag]', bar);
+  if (typeof s.tag === 'string' && $$('option', tag).some((o) => o.value === s.tag)) tag.value = s.tag;
+  if (typeof s.name === 'string') $('[data-name]', bar).value = s.name.slice(0, 80);
+  ppReady = true;
+  filterRows();
+  const hash = decode(location.hash.slice(1));
+  if (hash === 'random') {
+    if (ppRoll(true)) return;
+    history.replaceState(history.state, '', location.pathname);
+  }
+  document.documentElement.classList.remove('pp-roll');
+  const id = hash.startsWith(ROW) ? hash.slice(ROW.length) : hash ? '' : s.at;
+  const row = typeof id === 'string' && id ? document.getElementById(ROW + id) : null;
+  if (!row?.matches('.row')) return;
+  // The filters win: a row that they hide stays hidden, and the page then shows the next row that they leave, with no mark.
+  const rows = $$('.row', ppage), k = rows.indexOf(row);
+  const to = row.hidden ? rows.slice(k).find((r) => !r.hidden) ?? rows.slice(0, k).reverse().find((r) => !r.hidden) : row;
+  if (!to) return;
+  if (to === row) row.classList.add('at');
+  // A late font changes where a line breaks, so the row goes to the middle again, unless the reader moved the page first.
+  const centre = () => to.scrollIntoView({ block: 'center' });
+  let moved = false;
+  for (const type of ['wheel', 'touchstart', 'keydown', 'mousedown']) addEventListener(type, () => { moved = true; }, { once: true, passive: true });
+  centre();
+  document.fonts?.ready.then(() => { if (!moved) centre(); });
+}
 // On a wide screen with a mouse the page of small practices then opens with one practice on the screen (para.js).
 function onePerScreen() {
   if (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) try { sessionStorage.setItem('mfcstcm_para_v1', '1'); } catch {}
@@ -264,7 +326,7 @@ for (const group of $$('[role=radiogroup]')) {
 }
 // A lens hides on a volume page the rows that it fades on the home page.
 const LENS_OUT = { tour: (r) => !r.hasAttribute('data-tour'), done: (r) => !r.classList.contains('done'), unread: (r) => r.classList.contains('is-read') };
-// The "Show" buttons of /practices/ are not a lens: they are not stored.
+// The "Show" buttons of /practices/ are not a lens: they do not touch the lens of the home page and the volume pages. The page keeps them with its other filters (PPAGE).
 Object.assign(LENS_OUT, { starred: (r) => !r.classList.contains('is-starred'), untried: LENS_OUT.unread });
 function filterRows() {
   const bar = $('.filters');
@@ -287,6 +349,7 @@ function filterRows() {
   for (const g of $$('.group', list)) g.hidden = !$('.row:not([hidden])', g);
   for (const a of $$('.jumps a')) a.hidden = !!document.getElementById(decode(a.hash.slice(1)))?.closest('.group')?.hidden;
   $('.empty').hidden = n > 0;
+  if (ppage && ppReady) ppKeep({ show: on?.show ?? 'all', len: $('[data-len][aria-checked=true]', bar)?.dataset.len ?? '', tag: tag ?? '', name: $('[data-name]', bar)?.value ?? '' });
 }
 // The tag list and the name field of /practices/.
 $('.filters')?.addEventListener('input', filterRows);
@@ -716,3 +779,4 @@ if (wanted && !document.getElementById(wanted)) {
 
 paint();
 lensNow();
+if (ppage) ppArrive();

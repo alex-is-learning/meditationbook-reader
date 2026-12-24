@@ -2,7 +2,8 @@
 import Row from './Row.astro';
 import { withStates } from '../lib/book.js';
 // `book` is false on a page that lists his sections a second time (/practices/): there a heading is not counted as text of the book, and the text under a heading is not shown.
-const { nodes, indent = 0, mark, book = true } = Astro.props;
+// `rowIds` is a prefix: with it each row gets an id, the prefix and the id of its section.
+const { nodes, indent = 0, mark, book = true, rowIds } = Astro.props;
 const level = Math.min(6, 2 + indent);
 const H = `h${level}`;
 ---
@@ -10,11 +11,11 @@ const H = `h${level}`;
   <li class="group" style={`--d:${indent}`}>
     <H data-book={book || undefined} set:html={n.headingHtml} />
     {book && n.wordCount > 0 && <div class="prose intro" data-book set:html={mark(withStates(n.html))} />}
-    <ol><Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} /></ol>
+    <ol><Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} rowIds={rowIds} /></ol>
   </li>
 ) : (
   <>
-    <Row s={n} indent={indent} />
-    {n.children.length > 0 && <Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} />}
+    <Row s={n} indent={indent} anchor={rowIds ? rowIds + n.id : undefined} />
+    {n.children.length > 0 && <Astro.self nodes={n.children} indent={indent + 1} mark={mark} book={book} rowIds={rowIds} />}
   </>
 ))}

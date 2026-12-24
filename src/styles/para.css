@@ -25,6 +25,10 @@ html.pm .pm-first { margin-top: 0 !important; }
 :where(html.pm) .pm-ctx { color: var(--mute); }
 :where(html.pm) .pm-on { color: var(--ink); }
 html.pm-end .page { display: none; }
+/* The link back to /practices/ stays at the top of each chunk, above the running title. It scrolls with the page, so it covers no text. */
+html.pm .page { position: relative; }
+html.pm .page .back { position: absolute; top: 14px; margin: 0; }
+@media (max-height: 620px) { html.pm .page .back { display: none; } }
 html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 
 .pm-hud { position: fixed; right: 16px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; background: var(--bg); font: 13px/1.4 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; }

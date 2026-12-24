@@ -1,9 +1,10 @@
 ---
 import { duration, kindOf, onTour, titleHtml } from '../lib/book.js';
-const { s, indent = 0 } = Astro.props;
+// `anchor` is the id of the row on a page where a link can show one row (/practices/).
+const { s, indent = 0, anchor } = Astro.props;
 const width = Math.min(100, Math.max(2, (100 * s.wordCount) / 250 / 25));
 ---
-<li class:list={['row', kindOf(s)]} data-id={s.id} data-tour={onTour(s) ? '' : undefined} data-min={s.wordCount / 250} style={indent ? `--d:${indent}` : undefined}>
+<li class:list={['row', kindOf(s)]} id={anchor} data-id={s.id} data-tour={onTour(s) ? '' : undefined} data-min={s.wordCount / 250} style={indent ? `--d:${indent}` : undefined}>
   <button class="tick" type="button" aria-pressed="false" aria-label={`Read: ${s.title}`}></button>
   <a href={s.route} data-pre={s.id}><span set:html={titleHtml(s.title)} />{s.gloss && <i class="gloss">{s.gloss}</i>}</a>
   <span class="len" aria-hidden="true"><i style={`width:${width.toFixed(1)}%`}></i></span>

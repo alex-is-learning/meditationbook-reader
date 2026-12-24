@@ -4,17 +4,18 @@ import Die from '../components/Die.astro';
 import PracticeGroup from '../components/PracticeGroup.astro';
 import Tree from '../components/Tree.astro';
 import { titleHtml } from '../lib/book.js';
-import { aux, auxSection, guide, main, mainGroup, shares, tags, top } from '../lib/practices.js';
+import { PAGE, ROW, SMALL, aux, auxSection, guide, main, mainGroup, shares, tags, top } from '../lib/practices.js';
 // The right column, as on a volume page: one link for each of Mark's groups, with his own heading.
-const SMALL = 'small-practices';
 const jumps = [...top.filter((n) => n.isContainer), ...(auxSection ? [{ id: SMALL, title: auxSection.title }] : [])];
 // With Mark's shares, the column is his own split of practice time: each line jumps to its practices, and the bars have one scale.
 const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
+// The script in the head: "Random practice" on a section page opens this page with #random, and app.js then opens a row that the filters show. Until then the page stays hidden.
 ---
-<Base title="Practices" crumbs={[{ href: '/practices/', title: 'Practices' }]}>
+<Base title={PAGE} crumbs={[{ href: '/practices/', title: PAGE }]}>
+  <script is:inline slot="head">if (location.hash === '#random') document.documentElement.classList.add('pp-roll');</script>
   <div class:list={['list', { wide: shares || jumps.length > 1 }]} data-practices>
     <div class="head">
-      <h1>Practices</h1>
+      <h1>{PAGE}</h1>
       <p class="lede">{main.length > 0 && <a href={`#${mainGroup.id}`}>{main.length} main</a>}{main.length > 0 && aux.length > 0 && ', '}{aux.length > 0 && <a href={`#${SMALL}`}>{aux.length} preliminary/auxiliary</a>}{guide && !shares && <> · <a href={guide.route} data-guide set:html={titleHtml(guide.title)} /></>}</p>
       <div class="filters">
         <div role="radiogroup" aria-label="Show">
@@ -48,8 +49,8 @@ const most = Math.max(1, ...(shares ?? []).map((x) => x.share));
       </nav>
     )}
     <ol class="rows">
-      <Tree nodes={top} book={false} />
-      <PracticeGroup id={SMALL} />
+      <Tree nodes={top} book={false} rowIds={ROW} />
+      <PracticeGroup id={SMALL} rowIds={ROW} />
     </ol>
     <p class="empty" hidden>Nothing matches. Try loosening the filters above.</p>
   </div>

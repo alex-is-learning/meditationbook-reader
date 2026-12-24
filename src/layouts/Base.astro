@@ -6,7 +6,9 @@ import { pdfs } from '../lib/pdfs.js';
 import { epubs } from '../lib/epubs.js';
 import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
-const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [] } = Astro.props;
+import { PAGE } from '../lib/practices.js';
+// `pp` is the address of the header link to /practices/: a page that /practices/ opens gives the address of its own row.
+const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [], pp = '/practices/' } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
@@ -67,6 +69,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
       {!home && <a data-random href="/random/" aria-label="Random section" data-tip="Random section (r)"><Die /></a>}
       <button type="button" data-open="progress" data-read-button><span data-read-total>0</span> of {book.stats.sectionCount} read<span data-tick role="img" aria-label="Progress saved">✓</span></button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
+      {!home && title !== PAGE && <a data-pp href={pp}>{PAGE}</a>}
       <a data-stars href="/starred/" data-tip="Starred" data-tip-end>★ <span data-star-total></span></a>
       <a data-hls href="/highlights/" aria-label="Highlights" data-tip="Highlights" data-tip-end><i class="hl-sq"></i> <span data-hl-total></span></a>
       {pdfs.length > 0 && <a data-pdfs href="/pdf/">{epubs.length ? 'PDFs & EPUBs' : 'PDFs'}</a>}
