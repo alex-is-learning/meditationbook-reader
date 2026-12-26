@@ -205,9 +205,9 @@ function ppShow(last) {
   centre();
   document.fonts?.ready.then(() => { if (!moved) centre(); });
 }
-// On a wide screen with a mouse the page of small practices then opens with one practice on the screen (para.js).
+// The page of small practices then opens with one practice on the screen, at each width (para.js).
 function onePerScreen() {
-  if (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) try { sessionStorage.setItem('mfcstcm_para_v1', '1'); } catch {}
+  try { sessionStorage.setItem('mfcstcm_para_v1', '1'); } catch {}
 }
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === STAR) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.

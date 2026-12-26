@@ -1061,6 +1061,10 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const any = await arrive(rp, () => rp.click('[data-random-practice]'));
   const mainPage = (g, id) => main.some((r) => r.href === g.path && (!id || r.id === id)) && g.flag === null && !g.on;
   ok('"Random practice" at 1409 x 749 opens a practice of the page: a small one in the one-at-a-time mode, or the page of a main one', unset === null && (landedOn(any) || mainPage(any)), JSON.stringify([unset, any]));
+  const hand = await open('/practices/', { context: await fresh(), w: 390, h: 844, touch: true });
+  const touched = small[Math.floor(small.length / 2)].id;
+  ok('at 390 x 844 with touch, a tap on a small practice of /practices/ lands on it in the one-at-a-time mode', landedOn(await arrive(hand, () => hand.tap(`${row(touched)} a[data-practice]`)), touched), touched);
+  await hand.close();
   await rp.goto(`${base}/practices/`, { waitUntil: 'load' });
   const lone = small.at(-3).id;
   await rp.click(`${row(lone)} button.star`);

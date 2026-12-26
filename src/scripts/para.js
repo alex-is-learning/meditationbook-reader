@@ -1,4 +1,5 @@
 // Paragraph mode: on a wide screen a reader sees one chunk of a section at a time and walks the chunks with the arrow keys.
+// On the page of small practices the mode also runs on a phone, with a bar of buttons under the thumb and a swipe.
 // The owner's hard rule: the mode never makes a reader miss a part of a section. Each element of Mark's text is a unit, each unit is in one chunk,
 // and the mode only adds and removes classes. The one change to the tree is a span around a bare text node, which goes again when the mode ends.
 const FLAG = 'mfcstcm_para_v1';
@@ -29,6 +30,9 @@ else {
   const end = document.querySelector('nav.end');
   const here = document.querySelector('[data-mark]')?.dataset.mark;
   const small = article.matches('.directory') && !!article.querySelector('.sub[data-p]');
+  // The page of small practices has the mode at each width. On a narrow or touch screen its controls are a bar under the thumb.
+  const able = () => small || wide();
+  const thumb = () => small && !wide();
   let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
 
   const leaf = (el, ctx) => {
@@ -156,10 +160,13 @@ else {
     try { if (key) localStorage.setItem(PPLACE, key); else if (i === 0) localStorage.removeItem(PPLACE); } catch {}
   }
 
+  // lay() moves some controls between the corner bar and the title row, so a control is found in both.
+  const ui = (sel) => hud.querySelector(sel) ?? head.querySelector(sel);
+
   function paintBar() {
     if (!hud) return;
     const list = walkOnly(), key = chunks[i]?.key;
-    const group = head.querySelector('.pm-practice');
+    const group = ui('.pm-practice');
     if (group) {
       group.hidden = !key;
       if (key) {
@@ -171,7 +178,20 @@ else {
       }
     }
     const count = !chunks[i] ? '' : list ? `${list.filter((k) => k <= i).length} / ${list.length} ★` : `${i + 1} / ${chunks.length}`;
-    hud.querySelector('[data-para-count]').textContent = count;
+    ui('[data-para-count]').textContent = count;
+    // Under the thumb an arrow never opens another section, so it is off at each end.
+    ui('[data-para-prev]').disabled = thumb() && i === 0;
+    ui('[data-para-next]').disabled = thumb() && i >= chunks.length;
+  }
+
+  // Under the thumb: "Tried" and "Star" are one row of the bar, and "Random" stands between the two arrows.
+  // The counter and the close button go to the top corner, where a thumb does not hit them by accident.
+  function lay() {
+    if (!small) return;
+    const t = thumb(), group = ui('.pm-practice'), dice = ui('[data-para-random]'), count = ui('[data-para-count]'), off = ui('[data-para-off]');
+    root.classList.toggle('pm-thumb', t);
+    if (t) { hud.prepend(group); hud.querySelector('[data-para-next]').before(dice); head.append(count, off); off.setAttribute('aria-label', 'Close'); }
+    else { head.append(group); group.querySelector('[data-para-only]').before(dice); hud.querySelector('[data-para-next]').before(count); hud.append(off); off.removeAttribute('aria-label'); }
   }
 
   function randomPractice() {
@@ -213,7 +233,7 @@ else {
     root.classList.toggle('pm-end', i === chunks.length);
     if (small && !starredChunks().length) session(ONLY, null);
     paintBar();
-    head.hidden = i === 0;
+    head.hidden = i === 0 && !thumb();
     scrollTo(0, 0);
     at = fracOf(i);
     if (here) try { localStorage.setItem(PLACE, JSON.stringify({ id: here, at, time: new Date().toISOString() })); } catch {}
@@ -227,7 +247,7 @@ else {
   }
 
   function start(auto = false) {
-    if (on || !wide()) { if (!on) root.classList.remove('pm'); return; }
+    if (on || !able()) { if (!on) root.classList.remove('pm'); return; }
     collect();
     // The reader's eyes are below the top edge: a paragraph with only its last lines under the header is behind them.
     const bar = document.querySelector('.bar')?.offsetHeight ?? 0;
@@ -250,7 +270,7 @@ else {
     hud.querySelector('[data-para-prev]').addEventListener('click', () => prev());
     hud.querySelector('[data-para-next]').addEventListener('click', () => next());
     // A mouse click leaves the focus where it was, so Space still goes on after a click on the left arrow.
-    hud.addEventListener('mousedown', (e) => { if (e.target.closest('[data-para-prev], [data-para-next]')) e.preventDefault(); });
+    hud.addEventListener('mousedown', (e) => { if (e.target.closest('button:not([data-para-off])')) e.preventDefault(); });
     hud.querySelector('[data-para-off]').addEventListener('click', stop);
     // From the second chunk on the title is out of view, so a small copy of it stays above the text.
     head = document.createElement('div');
@@ -267,6 +287,7 @@ else {
       head.querySelector('[data-star]').addEventListener('click', () => setTimeout(paintBar));
     }
     document.body.append(head, hud);
+    lay();
     build();
     let k = (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
     const kept = auto && small ? stored() : null;
@@ -288,7 +309,7 @@ else {
     on = false;
     session(FLAG, null);
     for (const el of toggles) strip(el);
-    root.classList.remove('pm', 'pm-end', 'pm-ready');
+    root.classList.remove('pm', 'pm-end', 'pm-ready', 'pm-thumb');
     if (!root.classList.length) root.removeAttribute('class');
     hud.remove();
     head.remove();
@@ -299,11 +320,19 @@ else {
     units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
   }
 
-  const leave = (link, back) => { if (!link) return; if (back) session(BACK, '1'); location.href = link.href; };
-  const more = () => root.scrollHeight - scrollY - innerHeight > 12;
+  const leave = (link, back) => { if (!link || thumb()) return; if (back) session(BACK, '1'); location.href = link.href; };
+  // Under the thumb the bar covers the foot of the window, and a phone can scroll a page that is as tall as the window.
+  // So the test there is the text of the chunk: its last line against the top of the bar, and its first line against the top of the window.
+  const edge = () => hud.getBoundingClientRect().top;
+  const rects = () => chunks[i].units.map((u) => u.el.getBoundingClientRect()).filter((r) => r.height > 0);
+  const more = () => (thumb()
+    ? Math.max(0, ...rects().map((r) => r.bottom)) > edge() && root.scrollHeight - scrollY - innerHeight > 1
+    : root.scrollHeight - scrollY - innerHeight > 12);
+  const above = () => (thumb() ? Math.min(0, ...rects().map((r) => r.top)) < 0 : scrollY > 12);
+  const step = () => (thumb() ? edge() : innerHeight) * 0.8;
   // A chunk that is taller than the window scrolls first, so its lower part is never skipped.
-  const next = () => { if (i < chunks.length && more()) scrollBy(0, innerHeight * 0.8); else if (i < chunks.length) show(after()); else leave(document.querySelector('.end .next'), false); };
-  const prev = () => { if (i < chunks.length && scrollY > 12) scrollBy(0, -innerHeight * 0.8); else if (i > 0) show(before()); else leave(document.querySelector('.end .prev'), true); };
+  const next = () => { if (i < chunks.length && more()) scrollBy(0, step()); else if (i < chunks.length) show(after()); else leave(document.querySelector('.end .next'), false); };
+  const prev = () => { if (i < chunks.length && above()) scrollBy(0, -step()); else if (i > 0) show(before()); else leave(document.querySelector('.end .prev'), true); };
 
   // In the capture phase, so that this runs before the arrow keys of app.js, which leave a prevented key alone.
   document.addEventListener('keydown', (e) => {
@@ -316,32 +345,38 @@ else {
     if (small && key === 'r') { e.preventDefault(); e.stopPropagation(); randomPractice(); return; }
     if (small && (key === 's' || key === 't') && chunks[i]?.key) {
       e.preventDefault();
-      if (!e.repeat) head.querySelector(key === 's' ? '[data-star]' : '.tick').click();
+      if (!e.repeat) ui(key === 's' ? '[data-star]' : '.tick').click();
       return;
     }
     if (key === ' ' && t?.closest('button, a, summary')) return;
-    const step = { ArrowRight: next, PageDown: next, ArrowLeft: prev, PageUp: prev, Escape: stop, ' ': e.shiftKey ? prev : next }[key];
-    if (!step || (e.shiftKey && key !== ' ')) return;
+    const move = { ArrowRight: next, PageDown: next, ArrowLeft: prev, PageUp: prev, Escape: stop, ' ': e.shiftKey ? prev : next }[key];
+    if (!move || (e.shiftKey && key !== ' ')) return;
     e.preventDefault();
-    step();
+    move();
   }, true);
+
+  // Under the thumb a swipe does what an arrow does. It starts away from the two edges of the screen, which belong to the browser's own Back and Forward,
+  // and it is not a swipe while text is selected or inside a block that scrolls sideways.
+  let from = null;
+  addEventListener('touchstart', (e) => {
+    const t = e.touches.length === 1 ? e.touches[0] : null;
+    const own = t && t.clientX > 24 && t.clientX < innerWidth - 24 && !(e.target instanceof Element && e.target.closest('pre, table, input, textarea, select'));
+    from = own ? { x: t.clientX, y: t.clientY, time: e.timeStamp } : null;
+  }, { passive: true });
+  addEventListener('touchend', (e) => {
+    const was = from, t = e.changedTouches[0];
+    from = null;
+    if (!was || !on || !thumb() || e.touches.length || String(getSelection() ?? '')) return;
+    const dx = t.clientX - was.x, dy = t.clientY - was.y;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < 2 * Math.abs(dy) || e.timeStamp - was.time > 700) return;
+    if (dx < 0) next(); else prev();
+  }, { passive: true });
 
   // A click leaves the focus on the button, and Space on a focused button is a click, so the first Space would end the mode.
   button.addEventListener('click', () => { button.blur(); if (on) stop(); else start(); });
-  // The button in the first line of the page of small practices. Where the mode cannot run, it scrolls to the practice.
+  // The button in the first line of the page of small practices, which has the mode at each width.
   const dice = article.querySelector('[data-practice-random]');
-  dice?.addEventListener('click', () => {
-    dice.blur();
-    if (wide()) { start(); randomPractice(); return; }
-    const pool = [...article.querySelectorAll('.sub[data-p]')].filter((s) => !s.hidden);
-    if (!pool.length) return;
-    const anchor = pool[Math.floor(Math.random() * pool.length)].dataset.p.slice(4);
-    history.replaceState(history.state, '', `#${anchor}`);
-    const target = document.getElementById(anchor);
-    target.scrollIntoView();
-    // The filter box stays under the header, and a plain jump leaves the name of the practice behind it.
-    scrollBy(0, target.getBoundingClientRect().top - (article.querySelector('.filter')?.getBoundingClientRect().bottom ?? 0) - 12);
-  });
+  dice?.addEventListener('click', () => { dice.blur(); start(); randomPractice(); });
   const toTarget = (hash) => {
     if (!on || hash.length < 2) return;
     const target = named(hash);
@@ -354,9 +389,16 @@ else {
   // A second click on the same link changes no address, so no hashchange comes.
   article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) toTarget(a.getAttribute('href')); });
   addEventListener('storage', (e) => { if (on && small && e.key === STAR) paintBar(); });
-  let resized = null;
-  addEventListener('resize', () => { clearTimeout(resized); resized = setTimeout(() => { if (on) rebuild(); }, 150); });
-  const onMedia = () => { if (on && !wide()) stop(); };
+  let resized = null, width = innerWidth;
+  addEventListener('resize', () => {
+    // A phone changes the height of its window each time its address bar hides or shows, and a new cut puts the page at its top again.
+    // A practice is one chunk at each height, so on that page only a new width needs a new cut.
+    if (small && innerWidth === width) return;
+    width = innerWidth;
+    clearTimeout(resized);
+    resized = setTimeout(() => { if (on) rebuild(); }, 150);
+  });
+  const onMedia = () => { if (!on) return; if (!able()) stop(); else if (small) { lay(); rebuild(); } };
   broad.addEventListener('change', onMedia);
   touch.addEventListener('change', onMedia);
 

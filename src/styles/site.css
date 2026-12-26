@@ -290,6 +290,8 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .list, .page { padding: 24px 18px 32px; } .list h1, .page h1 { font-size: 1.7rem; } .end, .notice, body:has(.front) .notice { padding-inline: 18px; }
   .row { grid-template-columns: 24px minmax(0, 1fr) 3.4rem 24px; padding: 9px 0 9px calc(var(--d, 0) * .5rem); } .row .len { display: none; } .gloss { display: block; margin: 0; } .group > :is(h2, h3, h4, h5, h6) { padding-left: calc(var(--d, 0) * .5rem); } .tick { width: 22px; height: 22px; } .tick[aria-pressed=true]::after { left: 6px; top: 2.5px; }
   .filters { margin-left: -8px; } .filters button { padding: 7px 8px; }
+  /* On a phone /practices/ is a very long list, so the one button that shows a single practice is the clear first step: full width and in ink, as "Random" under the thumb is. */
+  .filters [data-random-practice], .filters [data-random-practice]:hover { flex: 1 0 calc(100% - 8px); justify-content: center; min-height: 48px; margin-left: 8px; background: var(--ink); border-color: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; }
   .directory .sub { grid-template-columns: minmax(0, 1fr); } .prose { font-size: calc(1.1rem * var(--r)); }
   .filter { top: 46px; } .glossary-filter { position: static; } .glossary-cats { margin-left: -8px; } .glossary-cats button { padding: 7px 8px; } .glossary .sub[id] { scroll-margin-top: 64px; }
 }
