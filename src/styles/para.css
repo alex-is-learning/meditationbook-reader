@@ -1,13 +1,12 @@
-.lede .para { display: none; }
-@media (min-width: 900px) {
-  .lede .para { display: inline; margin-left: .35em; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 2px; cursor: pointer; }
-  .lede .para:hover { color: var(--link); }
-  .lede .para kbd { display: inline-block; margin-left: 6px; }
-}
+.lede .para { display: none; margin-left: .35em; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 2px; cursor: pointer; }
+.lede .para:hover { color: var(--link); }
+.lede .para kbd { display: inline-block; margin-left: 6px; }
+@media (min-width: 900px) { .lede .para { display: inline; } }
 @media (pointer: coarse) { .lede .para { display: none; } }
-/* The random practice button shows at each width, because it also works where the mode cannot run. */
-.lede .para[data-practice-random] { display: inline; margin-left: .8em; padding: 0; border: 0; background: none; font: inherit; color: inherit; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--mute); text-underline-offset: 2px; cursor: pointer; }
-.lede .para[data-practice-random]:hover { color: var(--link); }
+/* The page of small practices (data-one) has the mode at each width, so its two buttons show on a phone too. A screen with no keys shows no key. */
+html[data-one] .lede .para, .lede .para[data-practice-random] { display: inline; }
+@media (max-width: 899px), (pointer: coarse) { .lede .para kbd { display: none; } }
+.lede .para[data-practice-random] { margin-left: .8em; white-space: nowrap; }
 .lede [data-practice-random] .die { width: .9em; height: .9em; margin-right: .3em; vertical-align: -.08em; }
 
 html.pm { --pm-top: clamp(64px, 15vh, 150px); }
@@ -51,3 +50,23 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 .pm-practice [data-star]::after { content: "S"; }
 .pm-practice [data-para-random]::after { content: "R"; }
 .pm-practice [data-para-random] .die { display: inline-block; vertical-align: -.2em; margin-right: 5px; }
+
+/* Under the thumb (the page of small practices on a narrow or touch screen, class pm-thumb from para.js):
+   a bar at the foot of the window with "Tried" and "Star" in one row and previous, "Random", next in the row below it.
+   The counter and the close button are in the top corner, beside the link back. */
+html.pm-thumb { --pm-top: 64px; }
+html.pm-thumb .page { min-height: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+html.pm-thumb .pm-hud { left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--rule); border-radius: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html.pm-thumb .pm-hud > button { height: 52px; padding: 0; border-radius: 6px; font: 22px/1 var(--sans); color: var(--ink); touch-action: manipulation; }
+html.pm-thumb .pm-hud > button:disabled { color: var(--rule); }
+html.pm-thumb .pm-hud > [data-para-random] { display: flex; align-items: center; justify-content: center; font: 600 16px/1 var(--sans); color: var(--bg); background: var(--ink); border-color: var(--ink); }
+html.pm-thumb .pm-hud > [data-para-random] .die { margin-right: 8px; }
+html.pm-thumb .pm-hud .pm-practice { grid-column: 1 / -1; justify-content: center; margin: 0; }
+html.pm-thumb .pm-practice button, html.pm-thumb .pm-practice .tick, html.pm-thumb .pm-practice .tick[aria-pressed=true] { min-height: 40px; padding: 6px 14px; font-size: 14px; border-radius: 6px; touch-action: manipulation; }
+html.pm-thumb .pm-practice :is(.tick, [data-star])::after { content: none !important; }
+html.pm-thumb .pm-head { top: 2px; height: 44px; align-items: center; justify-content: flex-end; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+html.pm-thumb .pm-head[hidden] { display: flex; }
+html.pm-thumb .pm-head > span:first-child { display: none; }
+html.pm-thumb .pm-head [data-para-off] { pointer-events: auto; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; font-size: 0; color: var(--mute); cursor: pointer; touch-action: manipulation; }
+html.pm-thumb .pm-head [data-para-off]::before { content: "×"; font: 26px/1 var(--sans); }
+@media (max-width: 349px) { html.pm-thumb .pm-head [data-para-count] { display: none; } }

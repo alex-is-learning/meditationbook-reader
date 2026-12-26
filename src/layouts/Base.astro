@@ -8,7 +8,8 @@ import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
 import { PAGE } from '../lib/practices.js';
 // `pp` is the address of the header link to /practices/: a page that /practices/ opens gives the address of its own row.
-const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [], pp = '/practices/' } = Astro.props;
+// `one` marks the page of the small practices, where the one-at-a-time mode runs at each width (para.js).
+const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [], pp = '/practices/', one = false } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
@@ -17,7 +18,7 @@ const counter = process.env.GOATCOUNTER;
 const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-one={one ? '' : undefined}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,7 +49,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     };
     try { mfLook(JSON.parse(localStorage.getItem('mfcstcm_look_v1'))); } catch {}
     try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
-    try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('pm'); } catch {}
+    try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && (document.documentElement.hasAttribute('data-one') || (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches))) document.documentElement.classList.add('pm'); } catch {}
     try { if (JSON.parse(localStorage.getItem('mfcstcm_sync_v1')).code) document.documentElement.setAttribute('data-saved', ''); } catch {}
     try { const h = JSON.parse(localStorage.getItem('mfcstcm_hl_v1')); if (h && h.hl && Object.keys(h.hl).length) document.documentElement.setAttribute('data-highlighted', ''); } catch {}
   </script>

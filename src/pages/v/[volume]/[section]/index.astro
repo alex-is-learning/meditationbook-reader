@@ -22,7 +22,7 @@ const pdf = pdfOfSection(s.id);
 const epub = epubOfSection(s.id);
 const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
 ---
-<Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs} pp={back ?? undefined}>
+<Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs} pp={back ?? undefined} one={small}>
   <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
   <button slot="tools" class="mark head-star" type="button" data-star={s.id} aria-pressed="false">☆ Star</button>
   <article class:list={['page', { directory }]} data-pagefind-body data-previews={`${s.route}previews.json`}>
