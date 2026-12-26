@@ -75,7 +75,7 @@ html.pm-thumb .pm-practice :is(.tick, [data-star])::after { content: none !impor
 html.pm-thumb .lede .para { display: none; }
 /* The link back is one line of small text: under the thumb its touch area is 44 px high, with the text where it was. */
 html.pm-thumb .page .back { top: 2px; }
-html.pm-thumb .page .back a { padding: 12px 16px 12px 0; }
+html.pm-thumb .page .back a { padding: 13px 16px 13px 0; }
 html.pm-thumb .pm-head { top: 2px; height: 44px; align-items: center; justify-content: flex-end; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
 html.pm-thumb .pm-head > span:first-child { display: none; }
 html.pm-thumb .pm-head [data-para-off] { pointer-events: auto; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; font-size: 0; color: var(--mute); cursor: pointer; touch-action: manipulation; }

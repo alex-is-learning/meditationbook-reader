@@ -666,6 +666,9 @@ if (small) {
   await go(0);
   const isOff = (sel) => tp.evaluate((sel) => { const e = document.querySelector(sel); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true'); }, sel);
   const prevOff = await isOff(PREV), rollThere = await rendered(tp, RANDOM);
+  const firstLine = { para: await rendered(tp, 'button[data-para]'), random: await rendered(tp, '[data-practice-random]') };
+  const backLink = await tp.evaluate(() => { const r = document.querySelector('article.page p.back a')?.getBoundingClientRect(); return r ? { t: Math.round(r.top), h: Math.round(r.height) } : null; });
+  ok('phone: on the first step the two buttons of the first line do not show, and the link back has a touch area 44 px high or more, inside the window', !firstLine.para && !firstLine.random && !!backLink && backLink.h >= 44 && backLink.t >= 0, JSON.stringify([firstLine, backLink]));
   let url = await tp.evaluate(() => location.pathname);
   await tap(PREV);
   await pause(600);
