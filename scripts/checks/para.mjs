@@ -604,11 +604,14 @@ if (small) {
   }
   ok('phone: each tap on "Random" shows another practice, alone', rolls.length === 0, rolls.join(' | '));
 
-  // The handle ends its own finger. `touchscreen.touchEnd()` leaves it down, and the next drag then has two fingers.
+  // The protocol's own touch events, with an empty list at the end. The touch end of puppeteer leaves a finger down after
+  // a drag that the browser takes for a scroll, and each later drag then has two fingers and proves nothing.
+  const finger = await tp.createCDPSession();
+  const touch = (type, touchPoints) => finger.send('Input.dispatchTouchEvent', { type, touchPoints });
   const swipe = async (x, y, dx, dy) => {
-    const finger = await tp.touchscreen.touchStart(x, y);
-    for (let k = 1; k <= 6; k++) await finger.move(x + (dx * k) / 6, y + (dy * k) / 6);
-    await finger.end();
+    await touch('touchStart', [{ x, y }]);
+    for (let k = 1; k <= 6; k++) await touch('touchMove', [{ x: x + (dx * k) / 6, y: y + (dy * k) / 6 }]);
+    await touch('touchEnd', []);
   };
   // The height of the name of the practice on the screen: a drag there is over the text and not over the bar.
   const textY = () => tp.evaluate((want) => { const r = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`).getClientRects()[0]; return r.top + r.height / 2; }, keys[cur]);
@@ -631,6 +634,10 @@ if (small) {
     await pause(500);
     if ((await key()) !== keys[cur]) still.push(`${name}: ${await counted(tp)}`);
   }
+  // One good swipe after them, so that a finger that no longer reaches the page cannot pass the line.
+  await go(cur + 1);
+  await swipe(260, await textY(), -120, 4);
+  if (!(await becomes(keys[cur + 1]))) still.push('the swipe after these drags did nothing');
   ok('phone: a short drag, a drag up or down and a drag from the edge of the window keep the practice', still.length === 0, still.join(' | '));
 
   await go(cur + 1);
