@@ -223,12 +223,19 @@ export function resolveHref(dist, href, fromRoute) {
   let p;
   try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
   let frag = u.hash ? u.hash.slice(1) : '';
+  // A text fragment (#:~:text=words) names no id: it names words that the target page must hold.
+  let text;
+  if (frag.startsWith(':~:')) {
+    const words = frag.match(/[:&]text=([^&]*)/)?.[1];
+    if (words !== undefined) try { text = decodeURIComponent(words); } catch { text = words; }
+    frag = '';
+  }
   try { frag = decodeURIComponent(frag); } catch {}
   const rel = p.replace(/^\//, '');
   const cands = p.endsWith('/') ? [rel + 'index.html'] : [rel, rel + '.html', rel + '/index.html'];
   const file = cands.find((c) => dist.fileSet.has(c));
   if (!file) return { frag, error: 'no file ' + p };
-  return { file, frag, page: dist.byRel.get(file) };
+  return { file, frag, page: dist.byRel.get(file), ...(text === undefined ? {} : { text }) };
 }
 
 export function gitInfo(dir = upstreamDir()) {

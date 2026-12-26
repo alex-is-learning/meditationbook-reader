@@ -26,7 +26,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          { npm ci && npm run build && npm run check && npm run check:pages && npm run check:sync && npm run check:highlights && npm run check:para && node scripts/checks/self-test.mjs; } 2>&1 | tee gate.log
+          { npm ci && npm run build && npm run check && npm run check:pages && npm run check:guide && npm run check:sync && npm run check:highlights && npm run check:para && node scripts/checks/self-test.mjs; } 2>&1 | tee gate.log
       - name: Result
         run: |
           grep -E "^FAIL|ALL PASS|SELF-TEST|^PASS |failed|check:pdf passed|check:epub passed" gate.log | tail -40 || true

@@ -1,4 +1,4 @@
-import { loadOracle, loadDist, resolveHref, report } from './lib.mjs';
+import { loadOracle, loadDist, resolveHref, splitWords, report } from './lib.mjs';
 
 const oracle = loadOracle();
 const dist = loadDist();
@@ -17,6 +17,7 @@ for (const p of dist.pages) {
     checked++;
     if (r.error) { faults.push(`(a) ${p.route} ${l.tag} ${JSON.stringify(l.value)}: ${r.error}`); continue; }
     if (r.frag && r.frag !== 'top' && r.page && !r.page.ids.has(r.frag)) faults.push(`(a) ${p.route} link ${JSON.stringify(l.value)}: no id "${r.frag}" in ${r.file}`);
+    if (r.text !== undefined && !` ${r.page?.book.tokens.join(' ')} `.includes(` ${splitWords(r.text).join(' ')} `)) faults.push(`(a) ${p.route} link ${JSON.stringify(l.value)}: ${r.file} does not hold the words "${r.text}"`);
   }
 }
 notes.push(`(a) ${checked} internal references checked, ${external} external skipped`);
