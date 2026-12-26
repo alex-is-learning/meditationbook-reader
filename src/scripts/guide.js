@@ -24,7 +24,7 @@ if (svg) {
   const NS = 'http://www.w3.org/2000/svg';
   const CX = 220, CY = 220, R0 = 44, R1 = 200, TURNS = 4;
   const num = $('[data-dial-n]'), turn = $('[data-dial-turn]'), play = $('[data-dial-count]');
-  let timer = null;
+  let timer = null, want = Number(num.value);
   const add = (name, attrs, text) => {
     const e = document.createElementNS(NS, name);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -47,7 +47,7 @@ if (svg) {
     const n = Number(turn.value);
     const max = TURNS * n - 1;
     num.max = max;
-    if (Number(num.value) > max) num.value = max;
+    num.value = Math.min(want, max);
     const N = Number(num.value);
     const q = Math.floor(N / n), r = N % n;
     $('[data-dial-n-out]').textContent = N;
@@ -75,20 +75,22 @@ if (svg) {
   const stop = () => { clearInterval(timer); timer = null; play.textContent = WORDS.count; };
   play.addEventListener('click', () => {
     if (timer) { stop(); return; }
-    num.value = 0;
+    want = 0;
     draw();
     play.textContent = WORDS.stop;
     timer = setInterval(() => {
       if (Number(num.value) >= Number(num.max)) { stop(); return; }
-      num.value = Number(num.value) + 1;
+      want = Number(num.value) + 1;
       draw();
     }, 320);
   });
-  for (const input of [num, turn]) input.addEventListener('input', () => { if (timer) stop(); draw(); });
+  // `want` is the count that the reader asked for. A short turn shows less of it, and a longer turn brings it back.
+  num.addEventListener('input', () => { if (timer) stop(); want = Number(num.value); draw(); });
+  turn.addEventListener('input', () => { if (timer) stop(); draw(); });
   draw();
 }
 
-// ---------- swap the word in one of Mark's sentences. The best fit shows only after the reader's first swap ----------
+// ---------- swap the word in one of Mark's sentences. Claude's pick shows only after the reader's first swap ----------
 for (const li of $$('[data-swap]')) {
   const word = $('[data-swap-word]', li);
   const was = word.dataset.was;

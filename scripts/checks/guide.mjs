@@ -76,6 +76,8 @@ await slide('[data-dial-turn]', 2);
 d = await dial();
 ok('with 2 steps in a turn the count comes down to 7 or less', d.n <= 7, `${d.n}`);
 await slide('[data-dial-turn]', 12);
+d = await dial();
+ok('with 12 steps again the count is back at 24', d.n === 24 && d.out === '24 = 2 whole turns of 12 + 0', JSON.stringify(d));
 await p.click('[data-dial-count]');
 const start = await dial();
 await wait(1500);
@@ -91,7 +93,7 @@ ok('a second click stops the count and brings the label back', halted.button ===
 const items = await p.$$('li[data-swap]');
 const faults = [];
 for (const [i, li] of items.entries()) {
-  const state = () => li.evaluate((li) => ({ word: li.querySelector('[data-swap-word]').textContent, was: li.querySelector('[data-swap-word]').dataset.was, want: li.dataset.best, shown: li.querySelector('[data-swap-best]').checkVisibility(), said: li.innerText.includes('Best fit'), best: [...li.querySelectorAll('button.best')].map((b) => b.dataset.swapTo), labels: [...li.querySelectorAll('button[data-swap-to]')].map((b) => b.dataset.swapTo) }));
+  const state = () => li.evaluate((li) => ({ word: li.querySelector('[data-swap-word]').textContent, was: li.querySelector('[data-swap-word]').dataset.was, want: li.dataset.best, shown: li.querySelector('[data-swap-best]').checkVisibility(), said: li.innerText.includes('Claude’s pick'), best: [...li.querySelectorAll('button.best')].map((b) => b.dataset.swapTo), labels: [...li.querySelectorAll('button[data-swap-to]')].map((b) => b.dataset.swapTo) }));
   const before = await state();
   if (before.labels.join() !== 'modulo,apart from,depending on,subject to' || before.shown || before.said || before.best.length) faults.push(`${i + 1} before: ${JSON.stringify({ ...before, word: undefined, was: undefined })}`);
   const to = before.labels.find((l) => l !== 'modulo' && l !== before.want);
@@ -101,7 +103,7 @@ for (const [i, li] of items.entries()) {
   await (await li.$('[data-swap-to="modulo"]')).click();
   if ((await state()).word !== before.was) faults.push(`${i + 1}: "modulo" does not bring his own word back`);
 }
-ok('each sentence hides the best fit until the reader swaps the word, then marks it, and "modulo" brings Mark’s word back', items.length > 0 && !faults.length, faults.length ? faults.slice(0, 3).join(' | ') : `${items.length} sentences`);
+ok('each sentence hides Claude’s pick until the reader swaps the word, then marks it, and "modulo" brings Mark’s word back', items.length > 0 && !faults.length, faults.length ? faults.slice(0, 3).join(' | ') : `${items.length} sentences`);
 
 // ---------- the note tool ----------
 if (await p.$('[data-note-tool]')) {

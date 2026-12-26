@@ -19,9 +19,9 @@ const piece = (p) => {
 };
 const slang = piece({ section: 'sketching-alternatives-to-straw-realism-internation', before: 5, after: 12, sha: '8d24773be549' });
 const ways = [
-  { as: AS[0], y: 'Y is an exception.', ex: piece({ section: 'eternity-suffering-death', before: 4, after: 14, sha: '1a62735bde92' }) },
-  { as: AS[1], y: 'Y moves the answer up or down.', ex: piece({ section: 'crappy-timeline-guidelines', before: 4, after: 8, sha: 'd4ee8199316e', cut: true }) },
-  { as: AS[2], y: 'Y is a condition on the whole claim. For Mark, that’s most often emptiness, nebulosity or groundlessness.', ex: piece({ section: 'character-personality-ego-virtue-sovereignty-outsid', before: 4, after: 7, sha: '91878ec5f96c' }) },
+  { as: AS[0], y: 'Y is an exception.', ex: piece({ section: 'theory-driven-theory-harmonizing-equilibriating-int', before: 12, after: 8, sha: '8f101880fed7' }) },
+  { as: AS[1], y: 'Y moves the answer up or down.', ex: piece({ section: 'crappy-timeline-guidelines', before: 4, after: 23, sha: '40297b5dab6e' }) },
+  { as: AS[2], y: 'Y is a condition on the whole claim. “Given” works too. In the book, Y here is often emptiness, nebulosity or groundlessness.', ex: piece({ section: 'character-personality-ego-virtue-sovereignty-outsid', before: 4, after: 7, sha: '91878ec5f96c' }) },
 ];
 const swaps = [
   { best: AS[0], section: 'calling-word-salad-phenomenon', before: 11, after: 8, sha: 'f261d9d325b4', open: true },
@@ -45,8 +45,8 @@ const draft = process.env.VERCEL_ENV !== 'production';
 <Base title="modulo" crumbs={[{ href: '/glossary/', title: 'Glossary' }, { href: '/glossary/modulo/', title: 'modulo' }]}>
   <article class="page guide" data-guide={WORD}>
     <h1>Modulo</h1>
-    <p class="guide-def">“X, modulo Y” means “X, apart from Y”.</p>
-    <p class="lede">Y is a caveat that Mark names quickly and moves on from. He uses the word {uses} times in the book.</p>
+    <p class="guide-def">“X, modulo Y” usually means “X, apart from Y”.</p>
+    <p class="lede">Mark uses the word {uses} times in the book and doesn’t define it.</p>
     <p class="lede guide-note" data-guide-note><a href="/about/">I</a><span data-note-text>{notes[0]}</span></p>
     {draft && (
       <p class="guide-pick" data-note-tool data-notes={JSON.stringify(notes)}>
@@ -60,7 +60,7 @@ const draft = process.env.VERCEL_ENV !== 'production';
     <div class="dial">
       <svg data-dial viewBox="0 0 440 440" role="img" aria-label="The numbers from 0 up, on a spiral"></svg>
       <div class="prose dial-text">
-        <p>On a 12-hour clock, 14 o’clock is 2 o’clock. You throw away the whole turns of 12 and keep what’s left. Mathematicians write that “14 modulo 12 = 2”. Numbers on the same spoke of the dial are “equal, modulo 12” because they only differ by whole turns.</p>
+        <p>On a 12-hour clock, 14 o’clock is 2 o’clock. You throw away the whole turns of 12 and keep what’s left. You can write that as “14 modulo 12 = 2”. Numbers on the same spoke of the dial are “equal, modulo 12” because they only differ by whole turns.</p>
       </div>
       <div class="dial-read">
         <p class="dial-eq" data-dial-out></p>
@@ -77,7 +77,7 @@ const draft = process.env.VERCEL_ENV !== 'production';
 
     <h2 class="big">How it’s used outside maths</h2>
     <div class="prose">
-      <p>Mathematicians and programmers started using it in everyday speech to mean “except for”. The Jargon File, an old dictionary of hacker slang, defines it in two words: “Except for.”</p>
+      <p>Mathematicians and programmers also use it in everyday speech to mean “except for”. The Jargon File, an old dictionary of hacker slang, defines it in two words: “Except for.”</p>
       <div class="scroll">
         <table class="guide-table">
           <thead><tr><th></th><th>With “modulo”</th><th>In plain English</th></tr></thead>
@@ -96,8 +96,9 @@ const draft = process.env.VERCEL_ENV !== 'production';
       </div>
     </div>
 
-    <h2 class="big">Mark uses it in three ways</h2>
+    <h2 class="big">Three ways to read it</h2>
     <div class="prose">
+      <p>“Apart from” is the standard meaning. In the book, some uses read better as “depending on” or “subject to”. That sorting is Claude’s reading of the {uses} uses, not Mark’s.</p>
       <div class="scroll">
         <table class="guide-table">
           <thead><tr><th>Read it as</th><th>In the book</th></tr></thead>
@@ -111,7 +112,6 @@ const draft = process.env.VERCEL_ENV !== 'production';
           </tbody>
         </table>
       </div>
-      <p class="guide-small">These three groups are Claude’s reading of the {uses} uses. Mark doesn’t define the word.</p>
     </div>
 
     {swaps.length > 0 && (
@@ -123,7 +123,7 @@ const draft = process.env.VERCEL_ENV !== 'production';
               <p class="swap-said"><span data-piece-text>{s.open && '… '}{s.pre}<b data-swap-word data-was={s.word}>{s.word}</b>{s.post}{s.cut && ' …'}</span></p>
               <p class="swap-chips">
                 {[s.word.toLowerCase(), ...AS].map((w, i) => <button type="button" data-swap-to={w} aria-pressed={i === 0 ? 'true' : 'false'}>{w}</button>)}
-                <span class="swap-best" data-swap-best hidden>Best fit: <b>{s.best}</b></span>
+                <span class="swap-best" data-swap-best hidden>Claude’s pick: <b>{s.best}</b></span>
               </p>
               <p class="swap-from"><a class="guide-from" href={s.href} {...to(s.from)}>{s.from.title}</a></p>
             </li>
@@ -135,9 +135,9 @@ const draft = process.env.VERCEL_ENV !== 'production';
     <h2 class="big">When it comes up in the book</h2>
     <div class="prose">
       <ol class="guide-rule">
-        <li>First, read it as “apart from”.</li>
+        <li>If Y is a condition on the whole claim (often emptiness, nebulosity or groundlessness), read it as “subject to” or “given”.</li>
+        <li>Otherwise, read it as “apart from”.</li>
         <li>If that sounds wrong, try “depending on”.</li>
-        <li>If the next words are emptiness, nebulosity or groundlessness, read it as “subject to”.</li>
       </ol>
       <p class="guide-small">The slang meaning comes from the <a href="http://www.catb.org/jargon/html/M/modulo.html">Jargon File entry for “modulo”</a>. Back to the <a href="/glossary/#modulo">Glossary</a>.</p>
     </div>
