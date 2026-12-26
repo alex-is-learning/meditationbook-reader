@@ -1,4 +1,5 @@
 import glossary from '../config/glossary.json';
+import { inOrder } from './book.js';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isUpper = (f) => f === f.toUpperCase() && f !== f.toLowerCase();
@@ -102,3 +103,17 @@ export const glossaryMarker = () => {
     return out;
   };
 };
+
+// How often the book has a term: the term and its `also` forms, a plain word match in the text of each section.
+const texts = inOrder.map((s) => [s.html, ...(s.subItems ?? []).map((x) => x.html)].filter(Boolean).join(' ').replace(/<[^>]+>/g, ' '));
+export function countsOf(t) {
+  // Longest form first: "over-reify" counts once, and not a second time as "reify".
+  const list = [...t.term.split(' / '), ...(t.also ?? [])].sort((a, b) => b.length - a.length).map(esc);
+  const word = new RegExp(`(?<![A-Za-z])(?:${list.join('|')})(?![A-Za-z])`, 'gi');
+  const hits = texts.map((x) => x.match(word)?.length ?? 0).filter(Boolean);
+  return { sections: hits.length, uses: hits.reduce((a, b) => a + b, 0) };
+}
+
+// A term with `"guide": true` has a longer page of its own, src/pages/glossary/<id>.astro.
+export const guideOf = (t) => (t.guide ? `/glossary/${t.id}/` : undefined);
+export const guides = glossary.terms.filter((t) => t.guide).map((t) => ({ term: t.term, href: guideOf(t) }));

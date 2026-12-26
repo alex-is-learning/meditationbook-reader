@@ -565,6 +565,7 @@
       "id": "modulo",
       "term": "modulo",
       "cat": "math",
+      "guide": true,
       "def": "Borrowed from math, where it means \"ignoring multiples of.\" In prose, \"X modulo Y\" means \"X, setting aside Y\" or \"X, up to minor adjustments for Y\"—for example, \"it's the same practice, modulo wording.\""
     },
     {

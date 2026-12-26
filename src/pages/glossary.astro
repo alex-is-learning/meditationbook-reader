@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import glossary from '../config/glossary.json';
-import { bySection, inOrder, to } from '../lib/book.js';
+import { bySection, to } from '../lib/book.js';
+import { countsOf, guideOf, guides } from '../lib/glossary.js';
 
 const catLabel = new Map(glossary.categories.map((c) => [c.id, c.label]));
 const markLinks = glossary.markSections
@@ -10,16 +11,8 @@ const markLinks = glossary.markSections
 const TOP = 25;
 // Each reader knows these two, so they stay in the A to Z part.
 const everyday = ['eg', 'ie'];
-const texts = inOrder.map((s) => [s.html, ...(s.subItems ?? []).map((x) => x.html)].filter(Boolean).join(' ').replace(/<[^>]+>/g, ' '));
-const literal = (f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const byName = (a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' });
-const terms = glossary.terms.map((t) => {
-  // Longest form first: "over-reify" counts once, and not a second time as "reify".
-  const forms = [...t.term.split(' / '), ...(t.also ?? [])].sort((a, b) => b.length - a.length).map(literal);
-  const word = new RegExp(`(?<![A-Za-z])(?:${forms.join('|')})(?![A-Za-z])`, 'gi');
-  const hits = texts.map((x) => x.match(word)?.length ?? 0).filter(Boolean);
-  return { ...t, sections: hits.length, uses: hits.reduce((a, b) => a + b, 0) };
-});
+const terms = glossary.terms.map((t) => ({ ...t, ...countsOf(t) }));
 const top = terms.filter((t) => !everyday.includes(t.id)).sort((a, b) => b.sections - a.sections || b.uses - a.uses).slice(0, TOP);
 const topSet = new Set(top);
 const groups = [
@@ -35,6 +28,15 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
     <p class="lede">
       Plain-English definitions for the math, philosophy, Latin, medical, and contemplative words that come up a lot in the book. This page was prepared by Claude — it isn’t part of Mark’s text, and it sticks to standard meanings rather than trying to interpret his framework.
     </p>
+
+    {guides.length > 0 && (
+      <p class="glossary-guides" data-glossary-guides>
+        Longer guides:{' '}
+        {guides.map((g, i) => (
+          <>{i > 0 && ', '}<a href={g.href}>{g.term}</a></>
+        ))}
+      </p>
+    )}
 
     {markLinks.length > 0 && (
       <section class="glossary-mark" aria-labelledby="mark-glossaries">
@@ -83,6 +85,7 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
                 </div>
                 <div class="prose">
                   <p>{t.def}</p>
+                  {guideOf(t) && <p class="glossary-see"><a data-guide-link href={guideOf(t)}>A longer guide to this word</a></p>}
                   {sees.length > 0 && (
                     <p class="glossary-see">
                       In the book:{' '}

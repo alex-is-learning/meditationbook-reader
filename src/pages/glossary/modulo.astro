@@ -1,0 +1,146 @@
+---
+import Base from '../../layouts/Base.astro';
+import '../../styles/guide.css';
+import glossary from '../../config/glossary.json';
+import { to } from '../../lib/book.js';
+import { countsOf } from '../../lib/glossary.js';
+import { pieceOf } from '../../lib/pieces.js';
+
+const WORD = 'modulo';
+const { uses } = countsOf(glossary.terms.find((t) => t.id === WORD));
+const AS = ['apart from', 'depending on', 'subject to'];
+
+// Each piece of Mark's text is named by its section, the words on each side of the word, and a hash (src/lib/pieces.js,
+// `node scripts/guide-piece.mjs`). `open` and `cut` say that the piece starts or ends inside his sentence.
+const piece = (p) => {
+  const found = pieceOf({ word: WORD, ...p });
+  if (!found) console.warn(`WARNING: the guide to "${WORD}" leaves out the piece ${p.sha} of "${p.section}": that sentence is not in the book now`);
+  return found && { ...p, ...found, href: `${found.from.route}#:~:text=${encodeURIComponent(found.text).replace(/-/g, '%2D')}` };
+};
+const slang = piece({ section: 'sketching-alternatives-to-straw-realism-internation', before: 5, after: 12, sha: '8d24773be549' });
+const ways = [
+  { as: AS[0], y: 'Y is an exception.', ex: piece({ section: 'eternity-suffering-death', before: 4, after: 14, sha: '1a62735bde92' }) },
+  { as: AS[1], y: 'Y moves the answer up or down.', ex: piece({ section: 'crappy-timeline-guidelines', before: 4, after: 8, sha: 'd4ee8199316e', cut: true }) },
+  { as: AS[2], y: 'Y is a condition on the whole claim. For Mark, that’s most often emptiness, nebulosity or groundlessness.', ex: piece({ section: 'character-personality-ego-virtue-sovereignty-outsid', before: 4, after: 7, sha: '91878ec5f96c' }) },
+];
+const swaps = [
+  { best: AS[0], section: 'calling-word-salad-phenomenon', before: 11, after: 8, sha: 'f261d9d325b4', open: true },
+  { best: AS[1], section: 'worse-for-no-reason-more-x-in-general-and-wisdom', before: 6, after: 13, sha: 'a69f0db2b5e4' },
+  { best: AS[0], section: 'a-note-on-making-progress-regression-and-redo-to-un', before: 9, after: 8, sha: '808ffb64d7fb', cut: true },
+  { best: AS[2], section: 'meditation-is-concrete-problem-solving', before: 9, after: 4, sha: 'b91cdda1274f' },
+  { best: AS[2], section: 'when-if-things-are-bad-not-your-fault-determinism', before: 3, after: 10, sha: '30902699a146', cut: true },
+].map(piece).filter(Boolean);
+const count = ['', 'one', 'two', 'three', 'four', 'five'][swaps.length];
+
+// The note under the first lines is the owner's to write. Until he picks one, a build that is not the live site shows
+// these drafts with a switch, so that he reads each one in its place. Each starts with "I", which links to the About page.
+const notes = [
+  ' didn’t understand this word, so I asked Claude (an AI) to write this guide for me. It’s not Mark’s, and he hasn’t checked it.',
+  ' never really got this word, so I had Claude (an AI) make this guide for me. Mark didn’t write it and he hasn’t checked it.',
+  ' didn’t get what this word meant, so I had Claude (an AI) make this guide for me. It isn’t Mark’s, and Mark hasn’t checked it.',
+  ' didn’t get this word myself, so I had Claude (an AI) make this guide for me. It’s not Mark’s, and he hasn’t checked it.',
+];
+const draft = process.env.VERCEL_ENV !== 'production';
+---
+<Base title="modulo" crumbs={[{ href: '/glossary/', title: 'Glossary' }, { href: '/glossary/modulo/', title: 'modulo' }]}>
+  <article class="page guide" data-guide={WORD}>
+    <h1>Modulo</h1>
+    <p class="guide-def">“X, modulo Y” means “X, apart from Y”.</p>
+    <p class="lede">Y is a caveat that Mark names quickly and moves on from. He uses the word {uses} times in the book.</p>
+    <p class="lede guide-note" data-guide-note><a href="/about/">I</a><span data-note-text>{notes[0]}</span></p>
+    {draft && (
+      <p class="guide-pick" data-note-tool data-notes={JSON.stringify(notes)}>
+        Preview only, pick a note or type in it:
+        {notes.map((_, i) => <button type="button" data-note-pick={i} aria-pressed={i === 0 ? 'true' : 'false'}>{i + 1}</button>)}
+        <button type="button" data-note-copy>Copy this note</button>
+      </p>
+    )}
+
+    <h2 class="big">It comes from clock arithmetic</h2>
+    <div class="dial">
+      <svg data-dial viewBox="0 0 440 440" role="img" aria-label="The numbers from 0 up, on a spiral"></svg>
+      <div class="prose dial-text">
+        <p>On a 12-hour clock, 14 o’clock is 2 o’clock. You throw away the whole turns of 12 and keep what’s left. Mathematicians write that “14 modulo 12 = 2”. Numbers on the same spoke of the dial are “equal, modulo 12” because they only differ by whole turns.</p>
+      </div>
+      <div class="dial-read">
+        <p class="dial-eq" data-dial-out></p>
+        <p class="dial-mod" data-dial-mod></p>
+        <p class="dial-spoke" data-dial-spoke></p>
+        <div class="dial-set">
+          <label><span>Count to</span><input type="range" data-dial-n min="0" max="47" value="14"><output data-dial-n-out>14</output></label>
+          <label><span>Steps in one whole turn</span><input type="range" data-dial-turn min="2" max="12" value="12"><output data-dial-turn-out>12</output></label>
+          <button type="button" data-dial-count>Count up from 0</button>
+        </div>
+        <p class="dial-key"><span><i class="key-turns"></i>whole turns, thrown away</span><span><i class="key-left"></i>what’s left</span></p>
+      </div>
+    </div>
+
+    <h2 class="big">How it’s used outside maths</h2>
+    <div class="prose">
+      <p>Mathematicians and programmers started using it in everyday speech to mean “except for”. The Jargon File, an old dictionary of hacker slang, defines it in two words: “Except for.”</p>
+      <div class="scroll">
+        <table class="guide-table">
+          <thead><tr><th></th><th>With “modulo”</th><th>In plain English</th></tr></thead>
+          <tbody>
+            <tr><td class="guide-key">Maths</td><td>14 = 2, <b>modulo</b> 12</td><td>14 and 2 are the same, <b>apart from</b> whole turns of 12</td></tr>
+            <tr><td class="guide-key">Hacker slang</td><td>I feel fine today <b>modulo</b> a slight headache.</td><td>I feel fine today, <b>apart from</b> a slight headache.</td></tr>
+            {slang && (
+              <tr data-piece={slang.sha}>
+                <td class="guide-key">Mark</td>
+                <td><span data-piece-text>{slang.pre}<b>{slang.word}</b>{slang.post}</span> <a class="guide-from" href={slang.href} {...to(slang.from)}>{slang.from.title}</a></td>
+                <td>{slang.pre}<b>apart from</b>{slang.post}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h2 class="big">Mark uses it in three ways</h2>
+    <div class="prose">
+      <div class="scroll">
+        <table class="guide-table">
+          <thead><tr><th>Read it as</th><th>In the book</th></tr></thead>
+          <tbody>
+            {ways.map((w) => (
+              <tr>
+                <td class="guide-key"><b>{w.as}</b><span>{w.y}</span></td>
+                <td data-piece={w.ex?.sha}>{w.ex && <><span data-piece-text>{w.ex.open && '… '}{w.ex.pre}<b>{w.ex.word}</b>{w.ex.post}{w.ex.cut && ' …'}</span> <a class="guide-from" href={w.ex.href} {...to(w.ex.from)}>{w.ex.from.title}</a></>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="guide-small">These three groups are Claude’s reading of the {uses} uses. Mark doesn’t define the word.</p>
+    </div>
+
+    {swaps.length > 0 && (
+      <>
+        <h2 class="big">Try it in {count} of Mark’s sentences</h2>
+        <div class="prose"><ol class="swaps">
+          {swaps.map((s) => (
+            <li data-swap data-best={s.best} data-piece={s.sha}>
+              <p class="swap-said"><span data-piece-text>{s.open && '… '}{s.pre}<b data-swap-word data-was={s.word}>{s.word}</b>{s.post}{s.cut && ' …'}</span></p>
+              <p class="swap-chips">
+                {[s.word.toLowerCase(), ...AS].map((w, i) => <button type="button" data-swap-to={w} aria-pressed={i === 0 ? 'true' : 'false'}>{w}</button>)}
+                <span class="swap-best" data-swap-best hidden>Best fit: <b>{s.best}</b></span>
+              </p>
+              <p class="swap-from"><a class="guide-from" href={s.href} {...to(s.from)}>{s.from.title}</a></p>
+            </li>
+          ))}
+        </ol></div>
+      </>
+    )}
+
+    <h2 class="big">When it comes up in the book</h2>
+    <div class="prose">
+      <ol class="guide-rule">
+        <li>First, read it as “apart from”.</li>
+        <li>If that sounds wrong, try “depending on”.</li>
+        <li>If the next words are emptiness, nebulosity or groundlessness, read it as “subject to”.</li>
+      </ol>
+      <p class="guide-small">The slang meaning comes from the <a href="http://www.catb.org/jargon/html/M/modulo.html">Jargon File entry for “modulo”</a>. Back to the <a href="/glossary/#modulo">Glossary</a>.</p>
+    </div>
+  </article>
+  <script>import '../../scripts/guide.js';</script>
+</Base>

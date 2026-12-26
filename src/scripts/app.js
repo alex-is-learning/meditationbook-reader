@@ -432,7 +432,7 @@ const quiet = () => getSelection().isCollapsed;
 async function cardFor(a) {
   if (a.classList.contains('gl')) {
     const g = (await glossData())[a.dataset.gl];
-    return g ? { title: g.term, text: g.def, gl: a.dataset.gl, see: g.see } : null;
+    return g ? { title: g.term, text: g.def, gl: a.dataset.gl, see: g.see, guide: g.guide } : null;
   }
   if (a.dataset.card) return JSON.parse(a.dataset.card);
   const p = (await previewData())[a.dataset.preview];
@@ -452,6 +452,7 @@ async function show(a, touch) {
     const more = document.createElement('p');
     more.className = 'gl-links';
     more.append(link(`/glossary/#${encodeURIComponent(data.gl)}`, 'Glossary'));
+    if (data.guide) more.append(' · ', link(data.guide, 'Guide'));
     card.append(more);
     if (data.see?.length) {
       const book = document.createElement('p');

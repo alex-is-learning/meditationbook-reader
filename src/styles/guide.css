@@ -1,0 +1,58 @@
+/* A glossary guide (src/pages/glossary/<id>.astro). No hue here: on this site green, amber and red mean the state of a section,
+   and a link to a section carries that colour. The guide uses ink for the thing to read and grey for the rest. */
+.guide { max-width: 900px; }
+.guide-def { font-size: 1.7rem; line-height: 1.25; margin: 14px 0 0; text-wrap: balance; }
+.guide .lede { margin: 6px 0 0; } .guide-note a { color: var(--link); }
+.guide-note [contenteditable]:focus { outline: 1px dashed var(--mute); outline-offset: 2px; }
+.guide-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--mute); border-radius: 4px; font: 13px/1.6 var(--sans); color: var(--mute); }
+.guide button { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; font: 13px/1.4 var(--sans); }
+.guide button:hover { border-color: var(--mute); }
+.guide button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.guide .guide-small { font: 13.5px/1.5 var(--sans); color: var(--mute); margin: 12px 0 0; }
+
+/* Wide: the dial at the left, with the text and then the numbers beside it, so the dial and its sliders are in one window. Narrow: text, dial, numbers. */
+.dial { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "dial text" "dial read"; gap: 0 44px; margin: 4px 0 0; }
+.dial svg { grid-area: dial; width: 100%; height: auto; aspect-ratio: 1; } .dial-text { grid-area: text; } .dial-read { grid-area: read; min-width: 0; }
+.dial text { font: 14px var(--sans); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; fill: var(--mute); }
+.dial text.same { fill: var(--ink); font-weight: 700; } .dial text.now { fill: var(--bg); font-weight: 700; stroke: none; }
+.dial .spoke { stroke: var(--rule); stroke-width: 1; } .dial .spoke.on { stroke: var(--ink); stroke-width: 1.4; }
+.dial .track, .dial .turns, .dial .left { fill: none; stroke-linecap: round; }
+.dial .track { stroke: var(--rule); stroke-width: 1; } .dial .turns { stroke: var(--plain-un); stroke-width: 10; } .dial .left { stroke: var(--ink); stroke-width: 2.6; }
+.dial .at, .dial .hub { fill: var(--ink); }
+.dial-eq, .dial-mod, .dial-spoke, .dial-set output { font-variant-numeric: tabular-nums; }
+.dial-eq { font-size: 1.6rem; line-height: 1.3; margin: 0 0 4px; } .dial-eq span { background: var(--plain-un); padding: 1px 6px; border-radius: 2px; }
+.dial-mod { font-size: 1.25rem; margin: 0 0 8px; } .dial-spoke { margin: 0 0 18px; }
+.dial-set { font: 14px/1.4 var(--sans); }
+.dial-set label { display: grid; grid-template-columns: minmax(0, 158px) minmax(0, 1fr) 24px; gap: 10px; align-items: center; margin-bottom: 8px; }
+.dial-set output { font-weight: 700; text-align: right; } .dial-set input { width: 100%; margin: 0; accent-color: var(--ink); }
+.dial-key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 0; font: 13px/1.5 var(--sans); color: var(--mute); }
+.dial-key i { display: inline-block; width: 24px; margin-right: 7px; vertical-align: middle; border-radius: 4px; } .key-turns { border-top: 8px solid var(--plain-un); } .key-left { border-top: 3px solid var(--ink); }
+
+.guide .guide-table { width: 100%; } .guide .guide-table b { font-weight: 700; }
+.guide .guide-key { font: calc(.86rem * var(--r))/1.4 var(--sans); white-space: nowrap; padding-top: 11px; }
+.guide .guide-key b { display: block; font-size: 1.12em; } .guide .guide-key span { display: block; max-width: 26ch; white-space: normal; color: var(--mute); }
+.guide .guide-from { display: block; width: fit-content; margin-top: 4px; font: 13px/1.4 var(--sans); color: var(--mute); }
+
+.guide .swaps { list-style: none; margin: 0; padding: 0; counter-reset: swap; }
+.guide .swaps > li { counter-increment: swap; display: grid; grid-template-columns: 28px minmax(0, 1fr); margin: 0; padding: 14px 0 12px; border-bottom: 1px solid var(--rule); }
+.guide .swaps > li::before { content: counter(swap); grid-row: 1 / span 3; padding-top: 4px; font: 14px var(--sans); color: var(--mute); }
+.guide .swaps p { grid-column: 2; margin: 0; }
+.guide .swap-said b { font-weight: 400; border-bottom: 2px solid var(--ink); } .guide .swap-said b.plain { font-weight: 700; }
+.guide .swap-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 9px 0 2px; }
+.swap-chips button.best { border-color: var(--ink); font-weight: 700; } .swap-chips button.best::after { content: " ✓"; }
+.swap-best { font: 14px/1.4 var(--sans); margin-left: 6px; }
+.guide .guide-rule { font-size: 1.12em; }
+
+@media (max-width: 860px) {
+  .dial { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "text" "dial" "read"; } .dial svg { max-width: 380px; justify-self: center; margin-bottom: 10px; }
+}
+:root[data-width=narrow] .dial { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "text" "dial" "read"; } :root[data-width=narrow] .dial svg { max-width: 380px; justify-self: center; margin-bottom: 10px; }
+@media (max-width: 700px) {
+  .guide-def { font-size: 1.4rem; }
+  .guide .swaps > li { grid-template-columns: 20px minmax(0, 1fr); } .guide .swap-chips { gap: 6px; } .swap-chips button { padding-inline: 7px; } .swap-best { margin-left: 0; }
+  .guide .guide-table thead { display: none; } .guide .guide-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .guide .guide-table td { display: block; padding: 2px 0; border: 0; } .guide .guide-key { white-space: normal; padding-top: 2px; } .guide .guide-key span { max-width: none; }
+  .guide .guide-table tr:first-child { padding-top: 0; }
+}
+@media (pointer: coarse) { .guide button { min-height: 40px; } .dial-set input { min-height: 32px; } }
+@media print { .guide-pick, .dial-set { display: none; } }

@@ -210,6 +210,7 @@ input[type=search], input[type=text], textarea { background: var(--lift); border
 .group > h2 a { text-decoration-color: var(--rule); }.glossary-mark { margin: 22px 0 8px; padding: 16px 0 18px; border-block: 1px solid var(--rule); }
 .glossary-mark h2 { font-size: 1.25rem; font-style: italic; margin: 0 0 6px; }
 .glossary-intro { margin: 0 0 10px; color: var(--mute); font-size: 1rem; }
+.glossary-guides { margin: 18px 0 0; }
 .glossary-mark ul { list-style: none; display: grid; gap: 6px; font-size: 1rem; line-height: 1.45; }
 .glossary-mark li span { color: var(--mute); }
 .glossary-filter { flex-direction: column; align-items: stretch; gap: 8px; }
