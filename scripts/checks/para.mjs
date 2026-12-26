@@ -410,21 +410,6 @@ if (small) {
   await sp.keyboard.press('Escape');
   await off(sp);
   await sp.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  {
-    const np = await open(small.path, { w: 390, h: 800, touch: true });
-    await ready(np);
-    const was = await np.evaluate(() => location.hash);
-    await np.click('[data-practice-random]');
-    const jumped = await waitFn(np, (was) => {
-      const el = location.hash !== was && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      if (!el) return false;
-      const top = el.getBoundingClientRect().top;
-      return top >= document.querySelector('.filter').getBoundingClientRect().bottom && top < innerHeight;
-    }, was);
-    ok('practices: on a narrow touch screen "Random practice" scrolls to a practice, below the filter, and the mode stays off', jumped && !(await modeOn(np)), await np.evaluate(() => location.hash));
-    await np.evaluate(() => localStorage.clear());
-    await np.close();
-  }
   await sp.goto(base + small.path, { waitUntil: 'load' });
   await ready(sp);
   await sp.keyboard.press('p');
@@ -433,6 +418,8 @@ if (small) {
   ok('practices: the first practice is on the screen, and the second is not', String(await shown()) === keys[0] && (await key()) === keys[0], String((await shown()).slice(0, 3)));
   const barH = await sp.evaluate(() => document.querySelector('.pm-practice').getBoundingClientRect().height);
   ok('practices: the controls are one line', barH > 0 && barH < 40, `${barH}px`);
+  const wideLayout = await sp.evaluate(() => ({ thumb: document.documentElement.classList.contains('pm-thumb'), random: !!document.querySelector('.pm-head .pm-practice [data-para-random]'), count: !!document.querySelector('.pm-hud [data-para-count]'), off: !!document.querySelector('.pm-hud [data-para-off]') }));
+  ok('practices: a wide screen keeps its layout, with "Random" beside the name and the counter and "Esc" in the corner', !wideLayout.thumb && wideLayout.random && wideLayout.count && wideLayout.off, JSON.stringify(wideLayout));
   // The controls that are on the screen, and those that lie on a line of the text.
   const controls = () => sp.evaluate((src) => {
     const rects = [];
@@ -527,6 +514,284 @@ if (small) {
   }
   ok('practices: with the mode off and no # part, p shows the first practice under the filter box', wrongScroll.length === 0, wrongScroll.join(', '));
   await sp.close();
+}
+
+// ---------- Part D: the page of small practices under the thumb ----------
+// A phone: one practice on the screen, a bar at the foot of the window, taps and swipes. The ids and counts come from the page.
+if (small) {
+  const PHONE = { w: 390, h: 844, touch: true };
+  const phone = await browser.createBrowserContext();
+  const tp = await open('/practices/', { ...PHONE, context: phone });
+  const frames = () => tp.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res))));
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const key = () => tp.evaluate(() => window.mfPara?.key ?? null);
+  const becomes = (want) => waitFn(tp, (want) => window.mfPara.key === want, want);
+  const go = async (i) => { await tp.evaluate((i) => window.mfPara.go(i), i); await settle(tp); await frames(); };
+  const shownKeys = () => tp.evaluate(() => [...document.querySelectorAll('article.page .sub')].filter((s) => { const h = s.querySelector('h2'); return h.getClientRects().length > 0 && h.getBoundingClientRect().height > 0; }).map((s) => s.dataset.p));
+  const centre = (sel) => tp.evaluate((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, sel);
+  // A finger on the middle of the control, so that whatever lies over it gets the tap.
+  const tap = async (sel) => { const c = await centre(sel); if (!c) return false; await tp.touchscreen.tap(c.x, c.y); return true; };
+  const PREV = '.pm-hud > [data-para-prev]', NEXT = '.pm-hud > [data-para-next]', RANDOM = '.pm-hud > [data-para-random]';
+  const overflow = () => tp.evaluate(() => document.documentElement.scrollWidth);
+
+  const link = await tp.evaluate(() => {
+    const links = [...document.querySelectorAll('li.prow a[data-practice]')];
+    const a = links[Math.floor(links.length / 2)];
+    return a ? a.getAttribute('href') : null;
+  });
+  await Promise.all([tp.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), tp.tap(`li.prow a[data-practice][href="${link}"]`)]);
+  await ready(tp);
+  await inMode(tp);
+  await settle(tp);
+  const keys = await tp.evaluate(() => [...document.querySelectorAll('article.page .sub')].map((s) => s.dataset.p));
+  const total = keys.length + 1;
+  const first = await tp.evaluate(() => ({ path: location.pathname, want: `aux:${decodeURIComponent(location.hash.slice(1))}`, pm: document.documentElement.classList.contains('pm'), thumb: document.documentElement.classList.contains('pm-thumb'), on: window.mfPara?.on === true, key: window.mfPara?.key ?? null }));
+  const firstShown = await shownKeys();
+  const chrome1 = { bar: await rendered(tp, '.bar'), filter: await rendered(tp, '.filter') };
+  ok('phone: a tap on a small practice of /practices/ shows that practice alone, with no header and no filter box', first.path === small.path && first.pm && first.thumb && first.on && first.key === first.want && first.want === `aux:${link.split('#')[1] && decodeURIComponent(link.split('#')[1])}` && String(firstShown) === first.key && !chrome1.bar && !chrome1.filter, JSON.stringify({ ...first, link, shown: firstShown.slice(0, 3), ...chrome1 }));
+
+  const layout = await tp.evaluate(() => {
+    const box = (e) => { const r = e?.getBoundingClientRect(); return r && { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
+    const hud = document.querySelector('.pm-hud');
+    const q = (s) => document.querySelector(s);
+    const nav = ['prev', 'random', 'next'].map((n) => hud?.querySelector(`:scope > [data-para-${n}]`));
+    const own = ['.pm-hud .pm-practice .tick', '.pm-hud .pm-practice [data-star]'].map(q);
+    const all = [...nav, ...own].filter(Boolean);
+    // A button is free when the point at its middle and near each corner is its own.
+    const free = all.map((b) => { const r = b.getBoundingClientRect(); return [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].every(([x, y]) => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))); });
+    const off = q('.pm-head [data-para-off]');
+    return { fixed: !!hud && getComputedStyle(hud).position === 'fixed', hud: box(hud), nav: nav.map(box), own: own.map(box), free, count: box(q('.pm-head [data-para-count]')), off: box(off), label: off?.getAttribute('aria-label'), w: innerWidth, h: innerHeight };
+  });
+  const inside = (r) => !!r && r.l >= 0 && r.t >= 0 && r.r <= layout.w && r.b <= layout.h;
+  const [bp, br, bn] = layout.nav;
+  ok('phone: the bar is fixed at the foot, with the left arrow, "Random" and the right arrow in one row, each 44 px or more, none covering another', layout.fixed && !!layout.hud && layout.hud.b <= layout.h + 1 && layout.hud.b >= layout.h - 24 && layout.nav.every((r) => inside(r) && r.w >= 44 && r.h >= 44) && !!bp && !!br && !!bn && bp.r <= br.l && br.r <= bn.l && Math.max(bp.t, br.t, bn.t) < Math.min(bp.b, br.b, bn.b) && layout.free.length === 5 && layout.free.every(Boolean), JSON.stringify([layout.fixed, layout.hud, layout.nav, layout.free, layout.w, layout.h]));
+  ok('phone: the bar holds "Tried" and the star, each 40 px high or more', layout.own.every((r) => inside(r) && r.h >= 40), JSON.stringify(layout.own));
+  ok('phone: the counter and the close button are at the top of the window, and the close button is 40 px or more and named "Close"', inside(layout.count) && inside(layout.off) && layout.count.b <= layout.h / 4 && layout.off.b <= layout.h / 4 && layout.off.w >= 40 && layout.off.h >= 40 && layout.label === 'Close', JSON.stringify([layout.count, layout.off, layout.label]));
+
+  // Five practices in a row that each fit above the bar, so that one tap or one swipe is one step.
+  const run = await tp.evaluate(() => {
+    const subs = [...document.querySelectorAll('article.page .sub')];
+    let len = 0;
+    for (let k = Math.floor(subs.length / 3); k < subs.length; k++) {
+      window.mfPara.go(k + 1);
+      scrollTo({ top: 0, behavior: 'instant' });
+      len = subs[k].getBoundingClientRect().bottom <= document.querySelector('.pm-hud').getBoundingClientRect().top - 40 ? len + 1 : 0;
+      if (len === 5) return k - 4;
+    }
+    return null;
+  });
+  ok('phone: found five short practices in a row for the taps and swipes', run !== null, String(run));
+  const at = run ?? 0;
+  // The counter and the key of the practice at index k of the page.
+  const stands = async (k) => (await becomes(keys[k])) && (await counted(tp)) === `${k + 2} / ${total}`;
+
+  await go(at + 1);
+  const taps = [];
+  for (const [sel, k] of [[NEXT, at + 1], [NEXT, at + 2], [NEXT, at + 3], [PREV, at + 2], [PREV, at + 1]]) {
+    await tap(sel);
+    if (!(await stands(k))) taps.push(`${sel.match(/para-(\w+)/)[1]} wanted ${k + 2}, got ${await counted(tp)}`);
+    await settle(tp);
+  }
+  ok('phone: each tap on the right arrow shows the next practice in page order, and each tap on the left arrow the one before', taps.length === 0, taps.join(' | '));
+  const rolls = [];
+  for (let k = 0; k < 4; k++) {
+    const was = await key();
+    await tap(RANDOM);
+    const moved = await waitFn(tp, (was) => window.mfPara.key && window.mfPara.key !== was, was);
+    await settle(tp);
+    const s = await shownKeys();
+    if (!moved || s.length !== 1 || s[0] !== (await key())) rolls.push(`${was} -> ${await key()}, ${s.length} shown`);
+  }
+  ok('phone: each tap on "Random" shows another practice, alone', rolls.length === 0, rolls.join(' | '));
+
+  const swipe = async (x, y, dx, dy) => {
+    await tp.touchscreen.touchStart(x, y);
+    for (let k = 1; k <= 6; k++) await tp.touchscreen.touchMove(x + (dx * k) / 6, y + (dy * k) / 6);
+    await tp.touchscreen.touchEnd();
+  };
+  // The height of the name of the practice on the screen: a drag there is over the text and not over the bar.
+  const textY = () => tp.evaluate((want) => { const r = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`).getClientRects()[0]; return r.top + r.height / 2; }, keys[cur]);
+  let cur = at + 1;
+  await go(cur + 1);
+  const swipes = [];
+  for (const [name, x, dx, step] of [['left', 260, -120, 1], ['left', 260, -120, 1], ['right', 130, 120, -1]]) {
+    await swipe(x, await textY(), dx, 4);
+    cur += step;
+    const got = await stands(cur);
+    await pause(300);
+    if (!got || (await key()) !== keys[cur]) swipes.push(`${name} wanted ${cur + 2}, got ${await counted(tp)}`);
+    await go(cur + 1);
+  }
+  ok('phone: a swipe to the left shows the next practice, and a swipe to the right the one before', swipes.length === 0, swipes.join(' | '));
+  const still = [];
+  for (const [name, x, y, dx, dy] of [['30 px to the left', 260, null, -30, 2], ['30 px to the right', 130, null, 30, 2], ['120 px down', 200, null, 10, 120], ['120 px up', 200, 400, 10, -120], ['right from 10 px off the left edge', 10, null, 120, 4]]) {
+    await go(cur + 1);
+    await swipe(x, y ?? (await textY()), dx, dy);
+    await pause(500);
+    if ((await key()) !== keys[cur]) still.push(`${name}: ${await counted(tp)}`);
+  }
+  ok('phone: a short drag, a drag up or down and a drag from the edge of the window keep the practice', still.length === 0, still.join(' | '));
+
+  await go(cur + 1);
+  const pressedBoth = () => waitFn(tp, () => ['.pm-hud .tick', '.pm-hud [data-star]'].every((s) => document.querySelector(s)?.getAttribute('aria-pressed') === 'true'));
+  await tap('.pm-hud .tick');
+  const ticked = await waitFn(tp, () => document.querySelector('.pm-hud .tick')?.getAttribute('aria-pressed') === 'true');
+  await tap('.pm-hud [data-star]');
+  const both = await pressedBoth();
+  const stored = await tp.evaluate((k) => ({ read: !!JSON.parse(localStorage.getItem('mfcstcm_read_v1') ?? '{}')[k], star: !!JSON.parse(localStorage.getItem('mfcstcm_star_v1') ?? '{}').star?.[k] }), keys[cur]);
+  ok('phone: a tap on "Tried" and on the star marks the practice and keeps the marks in the browser', ticked && both && stored.read && stored.star, JSON.stringify([ticked, both, stored]));
+  await tp.reload({ waitUntil: 'load' });
+  await ready(tp);
+  const back = (await inMode(tp)) && (await becomes(keys[cur]));
+  ok('phone: a reload keeps the practice in the mode, with "Tried" and the star pressed', back && (await pressedBoth()), `${back}, ${await key()}`);
+  await waitFn(tp, () => document.querySelector('.pm-hud [data-para-only]')?.hidden === false);
+  const only = await tp.evaluate(() => { const b = document.querySelector('.pm-hud [data-para-only]'); const r = b?.getBoundingClientRect(); return b && r.height > 0 ? { text: b.textContent.trim(), inside: r.left >= 0 && r.right <= 390 && r.bottom <= innerHeight } : null; });
+  ok('phone: with a star, "Starred only" shows in the bar, and the page has no sideways scroll', !!only && only.inside && /Starred only/.test(only.text) && (await overflow()) <= 390, JSON.stringify([only, await overflow()]));
+
+  const widths = [];
+  for (const i of [0, cur + 1, total]) {
+    await go(i);
+    widths.push(await overflow());
+  }
+  ok('phone: no sideways scroll on the first step, on a practice and on the end step', widths.every((w) => w <= 390), widths.join(', '));
+
+  await go(0);
+  const isOff = (sel) => tp.evaluate((sel) => { const e = document.querySelector(sel); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true'); }, sel);
+  const prevOff = await isOff(PREV), rollThere = await rendered(tp, RANDOM);
+  let url = await tp.evaluate(() => location.pathname);
+  await tap(PREV);
+  await pause(600);
+  const stayed0 = (await tp.evaluate(() => location.pathname)) === url && (await tp.evaluate(() => window.mfPara?.i)) === 0;
+  ok('phone: on the first step the left arrow is disabled, and a tap on it stays on the page', prevOff && stayed0, `disabled ${prevOff}, stayed ${stayed0}, ${tp.url()}`);
+  await ready(tp);
+  if (new URL(tp.url()).pathname !== small.path) await tp.goto(base + small.path, { waitUntil: 'load' });
+  await go(0);
+  await tap(RANDOM);
+  const rolled = await waitFn(tp, () => window.mfPara.i > 0 && !!window.mfPara.key);
+  ok('phone: on the first step "Random" shows, and a tap on it shows a practice', rollThere && rolled && keys.includes(await key()), `${rollThere}, ${await key()}`);
+  await go(total);
+  const nextOff = await isOff(NEXT);
+  url = await tp.evaluate(() => location.pathname);
+  await tap(NEXT);
+  await pause(600);
+  const stayedN = (await tp.evaluate(() => location.pathname)) === url && (await tp.evaluate((n) => window.mfPara?.i === n, total));
+  ok('phone: on the end step the right arrow is disabled, and a tap on it stays on the page', nextOff && stayedN, `disabled ${nextOff}, stayed ${stayedN}, ${tp.url()}`);
+  await ready(tp);
+  if (new URL(tp.url()).pathname !== small.path) await tp.goto(base + small.path, { waitUntil: 'load' });
+  await go(total);
+  await tap(PREV);
+  ok('phone: on the end step a tap on the left arrow shows the last practice', await becomes(keys.at(-1)), await key());
+
+  const clash = await tp.evaluate(() => {
+    const rects = (el) => {
+      const out = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (!/\S/.test(walker.currentNode.data)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(walker.currentNode);
+        out.push(...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0));
+      }
+      return out;
+    };
+    const subs = [...document.querySelectorAll('article.page .sub')];
+    const bad = [];
+    let looked = 0;
+    subs.forEach((s, k) => {
+      window.mfPara.go(k + 1);
+      scrollTo({ top: 0, behavior: 'instant' });
+      const name = rects(s.querySelector('h2'));
+      const prose = s.querySelector('.prose');
+      const body = prose ? rects(prose) : [];
+      const text = [...name, ...body.filter((r) => r.top < body[0].bottom - 1)];
+      if (name.length) looked++;
+      for (const sel of ['[data-para-off]', '[data-para-count]', 'article.page p.back']) {
+        const b = document.querySelector(sel)?.getBoundingClientRect();
+        if (b?.width && b.height && text.some((r) => r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5)) bad.push(`${s.dataset.p} under ${sel}`);
+      }
+    });
+    return { looked, total: subs.length, bad: bad.length, sample: bad.slice(0, 3) };
+  });
+  ok('phone: at the top of each practice, the close button, the counter and the link back cover no part of its name or first line', clash.looked === keys.length && clash.bad === 0, JSON.stringify(clash));
+
+  // The practice with the most text is taller than the room above the bar.
+  const long = await tp.evaluate(() => [...document.querySelectorAll('article.page .sub')].reduce((best, s, k, all) => (s.textContent.length > all[best].textContent.length ? k : best), 0));
+  const lines = () => tp.evaluate((src, i) => {
+    if (window.mfPara.i !== i) return;
+    window.__lines ??= new Map();
+    const foot = document.querySelector('.pm-hud').getBoundingClientRect().top;
+    for (const node of new Set(new Function(`return (${src})`)()().out)) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const seen = window.__lines.get(node) ?? rects.map(() => false);
+      rects.forEach((r, k) => { if (r.top >= -1 && r.bottom <= foot + 1) seen[k] = true; });
+      window.__lines.set(node, seen);
+    }
+  }, COLLECT.toString(), long + 1);
+  await go(long + 1);
+  const y0 = await tp.evaluate(() => scrollY);
+  const tall = await tp.evaluate((want) => document.querySelector(`.sub[data-p="${CSS.escape(want)}"]`).getBoundingClientRect().bottom > document.querySelector('.pm-hud').getBoundingClientRect().top, keys[long]);
+  await lines();
+  await tap(NEXT);
+  const scrolled = await waitFn(tp, (y0) => scrollY > y0, y0);
+  await settle(tp);
+  await lines();
+  ok('phone: on the longest practice the first tap on the right arrow scrolls and keeps the practice', tall && y0 === 0 && scrolled && (await key()) === keys[long], JSON.stringify([keys[long], tall, y0, scrolled, await key()]));
+  let onward = false;
+  for (let k = 0; k < 60 && !onward; k++) {
+    const y = await tp.evaluate(() => scrollY);
+    await tap(NEXT);
+    await waitFn(tp, (y, i) => window.mfPara.i !== i || scrollY !== y, y, long + 1);
+    await settle(tp);
+    onward = await tp.evaluate((i) => window.mfPara.i !== i, long + 1);
+    if (!onward) await lines();
+  }
+  const unseen = await tp.evaluate(() => { const all = [...(window.__lines?.values() ?? [])].flat(); return { lines: all.length, missed: all.filter((x) => !x).length }; });
+  const after = long + 1 < keys.length ? keys[long + 1] : null;
+  ok('phone: more taps move on after each line of the longest practice was whole above the bar', onward && (await key()) === after && unseen.lines > 0 && unseen.missed === 0, `${unseen.missed} of ${unseen.lines} lines never above the bar, moved ${onward}`);
+
+  await go(long + 1);
+  await tap(NEXT);
+  await waitFn(tp, () => scrollY > 0);
+  await settle(tp);
+  const before = await tp.evaluate(() => scrollY);
+  await tp.setViewport({ width: 390, height: 760, isMobile: true, hasTouch: true });
+  await pause(400);
+  const resized = await tp.evaluate(() => ({ y: scrollY, key: window.mfPara?.key ?? null, h: innerHeight }));
+  ok('phone: when only the height of the window changes, the page stays scrolled on the same practice', before > 0 && resized.y > 0 && resized.key === keys[long], JSON.stringify([before, resized, keys[long]]));
+  await tp.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await frames();
+
+  await go(cur + 1);
+  await tap('.pm-head [data-para-off]');
+  const left = await off(tp);
+  await settle(tp);
+  const closed = await tp.evaluate((want, k) => {
+    const r = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`).getBoundingClientRect();
+    return { thumb: document.documentElement.classList.contains('pm-thumb'), stored: sessionStorage.getItem(k), name: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, top: Math.round(r.top) };
+  }, keys[cur], KEY);
+  ok('phone: a tap on the close button ends the mode and shows the normal page with the name of that practice in the window', left && !closed.thumb && closed.stored === null && closed.name && (await rendered(tp, '.bar')), JSON.stringify(closed));
+  await tp.close();
+
+  const fresh = async () => {
+    const p = await open(small.path, { ...PHONE, context: phone });
+    await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await p.reload({ waitUntil: 'load' });
+    await ready(p);
+    return p;
+  };
+  const rp = await fresh();
+  const buttons = { para: await rendered(rp, 'button[data-para]'), random: await rendered(rp, '[data-practice-random]'), kbd: await rendered(rp, 'button[data-para] kbd'), on: await modeOn(rp) };
+  ok('phone: the page of small practices has the buttons "One practice at a time" and "Random practice", with no key letter', buttons.para && buttons.random && !buttons.kbd && !buttons.on, JSON.stringify(buttons));
+  await rp.tap('[data-practice-random]');
+  ok('phone: a tap on "Random practice" starts the mode on a practice', (await inMode(rp)) && (await waitFn(rp, () => window.mfPara.key?.startsWith('aux:'))), await rp.evaluate(() => window.mfPara.key));
+  await rp.close();
+  const bp2 = await fresh();
+  await bp2.tap('button[data-para]');
+  ok('phone: a tap on "One practice at a time" starts the mode', await inMode(bp2), await bp2.evaluate(() => `${window.mfPara.i}`));
+  await bp2.close();
+  await phone.close();
 }
 
 await finish();
