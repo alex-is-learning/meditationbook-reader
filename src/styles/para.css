@@ -56,6 +56,10 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
    The counter and the close button are in the top corner, beside the link back. */
 html.pm-thumb { --pm-top: 64px; }
 html.pm-thumb .page { min-height: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+/* One practice has the screen to itself, so its name is a title and its text is a size up. */
+html.pm-thumb .directory .sub { border-bottom: 0; }
+html.pm-thumb .directory .sub > h2 { font-size: 1.5rem; line-height: 1.25; margin-bottom: 10px; }
+html.pm-thumb .directory .sub .prose { font-size: calc(1.16rem * var(--r)); line-height: 1.5; }
 html.pm-thumb .pm-hud { left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--rule); border-radius: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 html.pm-thumb .pm-hud > button { height: 52px; padding: 0; border-radius: 6px; font: 22px/1 var(--sans); color: var(--ink); touch-action: manipulation; }
 html.pm-thumb .pm-hud > button:disabled { color: var(--rule); }
@@ -65,7 +69,6 @@ html.pm-thumb .pm-hud .pm-practice { grid-column: 1 / -1; justify-content: cente
 html.pm-thumb .pm-practice button, html.pm-thumb .pm-practice .tick, html.pm-thumb .pm-practice .tick[aria-pressed=true] { min-height: 40px; padding: 6px 14px; font-size: 14px; border-radius: 6px; touch-action: manipulation; }
 html.pm-thumb .pm-practice :is(.tick, [data-star])::after { content: none !important; }
 html.pm-thumb .pm-head { top: 2px; height: 44px; align-items: center; justify-content: flex-end; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
-html.pm-thumb .pm-head[hidden] { display: flex; }
 html.pm-thumb .pm-head > span:first-child { display: none; }
 html.pm-thumb .pm-head [data-para-off] { pointer-events: auto; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; font-size: 0; color: var(--mute); cursor: pointer; touch-action: manipulation; }
 html.pm-thumb .pm-head [data-para-off]::before { content: "×"; font: 26px/1 var(--sans); }
