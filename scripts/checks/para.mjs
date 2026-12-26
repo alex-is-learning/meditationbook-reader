@@ -604,10 +604,11 @@ if (small) {
   }
   ok('phone: each tap on "Random" shows another practice, alone', rolls.length === 0, rolls.join(' | '));
 
+  // The handle ends its own finger. `touchscreen.touchEnd()` leaves it down, and the next drag then has two fingers.
   const swipe = async (x, y, dx, dy) => {
-    await tp.touchscreen.touchStart(x, y);
-    for (let k = 1; k <= 6; k++) await tp.touchscreen.touchMove(x + (dx * k) / 6, y + (dy * k) / 6);
-    await tp.touchscreen.touchEnd();
+    const finger = await tp.touchscreen.touchStart(x, y);
+    for (let k = 1; k <= 6; k++) await finger.move(x + (dx * k) / 6, y + (dy * k) / 6);
+    await finger.end();
   };
   // The height of the name of the practice on the screen: a drag there is over the text and not over the bar.
   const textY = () => tp.evaluate((want) => { const r = document.querySelector(`.sub[data-p="${CSS.escape(want)}"] h2`).getClientRects()[0]; return r.top + r.height / 2; }, keys[cur]);
