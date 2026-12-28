@@ -34,7 +34,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `SYNC=1 npm run build` | the same with the newest book. Run the checks, then `node scripts/write-state.mjs` |
 | `npm run dev` | the same data with live reload (search needs a full build) |
 | `npm run check` | text, links and notice against his own built `index.html`, then `check:altered`. Run after each change to the compiler. The sync runs it too |
-| `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface |
+| `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface. It needs a build with PDFs: on a `SKIP_PDF=1` build it stops at the first PDF line with “failed to find element” |
 | `npm run check:older` | compiles an older version of the book too |
 | `npm run check:altered` | changes a copy of the book (new files, moved volumes, code in the text) and makes sure that no word is lost and no code gets in |
 | `npm run check:glossary` | the glossary marks in `dist/`: no mark inside a link, a heading or code, one first mark for each word on a page, each id in `glossary-cards.json`, no mark for a term with `hover: false`, inside a `hoverNot` phrase or as a direct child of a prose block, and marks on 100 pages or more. Part of `npm run check` |
