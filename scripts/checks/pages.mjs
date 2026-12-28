@@ -1395,6 +1395,24 @@ const d = await dice(rnd);
 const roll = (p) => p.$eval('.also a[href="/random/"]', (a) => ({ shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg') }));
 const homeRoll = await roll(home);
 ok('each page but the home page has the die in the header, and the home page has it in the list under the tour', d.shown && d.href === '/random/' && d.name === 'Random section' && !(await home.$('.tools [data-random]')) && homeRoll.shown && homeRoll.die && homeRoll.text === 'Random section', JSON.stringify([d, homeRoll]));
+// Below 700 px the header has no die, so the end panel of each section page has the link in words, at each width.
+const endRoll = (p) => p.$eval('.end a.roll[href="/random/"]', (a) => { const r = a.getBoundingClientRect(); return { shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg'), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), last: !a.nextElementSibling || a.nextElementSibling.matches('.refs') }; });
+const noEndRoll = sections.filter((r) => !/<nav class="end"[\s\S]*<a class="roll" href="\/random\/"/.test(readFileSync(join(DIST, r, 'index.html'), 'utf8')));
+const wideRoll = await endRoll(rnd);
+ok('the end panel of each section page has the link "Random section" with the die, after Next and Previous', !noEndRoll.length && wideRoll.shown && wideRoll.die && wideRoll.text === 'Random section' && wideRoll.last, `${noEndRoll.slice(0, 3).join(' ')} ${JSON.stringify(wideRoll)}`);
+const rollPhone = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
+const phoneDie = await dice(rollPhone);
+const phoneRoll = await endRoll(rollPhone);
+ok('at 390 x 844 with touch the header has no die, and the link in the end panel is 44 px high or more and inside the window', !phoneDie.shown && phoneRoll.shown && phoneRoll.text === 'Random section' && phoneRoll.h >= 44 && phoneRoll.left >= 0 && phoneRoll.right <= 390, JSON.stringify([phoneDie, phoneRoll]));
+const tapped = [];
+for (let i = 0; i < 3; i++) {
+  await rollPhone.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
+  await Promise.all([rollPhone.waitForNavigation({ waitUntil: 'load' }), (await front(rollPhone)).tap('.end a.roll')]);
+  if (!isSection(new URL(rollPhone.url()).pathname)) await rollPhone.waitForNavigation({ waitUntil: 'load' });
+  tapped.push(new URL(rollPhone.url()).pathname);
+}
+ok('on a phone a tap on that link opens a section that is not a stub, and not the section the reader was on', tapped.every((r) => pool.includes(r) && r !== '/v/4/p3/'), tapped.join(' '));
+await rollPhone.close();
 const landed = [];
 for (let i = 0; i < 6; i++) {
   await rnd.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
