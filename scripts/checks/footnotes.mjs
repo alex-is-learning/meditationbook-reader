@@ -129,7 +129,8 @@ function main() {
       if (b.n !== String(i + 1)) fault(`${name}: data-fn is ${b.n}, but it is line ${i + 1} on the page`);
       if (b.id !== `fn-${b.n}`) fault(`${name}: id should be fn-${b.n}`);
       if (b.href !== `#fnr-${b.n}`) fault(`${name}: href is "${b.href}", should be #fnr-${b.n}`);
-      if (norm(b.line.lead)) fault(`${name}: the mark is not at the start of its line, "${norm(b.line.lead).slice(-40)}" comes before it`);
+      // "(*as long as…)": one opening bracket can come before the mark.
+      if (!/^[(\[]?$/.test(norm(b.line.lead))) fault(`${name}: the mark is not at the start of its line, "${norm(b.line.lead).slice(-40)}" comes before it`);
       if (!/[\p{L}\p{N}]/u.test(b.line.rest)) fault(`${name}: no words follow the mark on its line`);
       if (!fns.some((m) => m.n === b.n)) fault(`${name}: no mark in the text has data-fn ${b.n}`);
     });

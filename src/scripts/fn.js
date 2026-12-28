@@ -5,7 +5,7 @@
 const card = document.getElementById('fn-card');
 if (card) {
   const BLOCK = 'p, li, dd, dt, td, th, blockquote, div';
-  let owner = null, pinned = false, showTimer, hideTimer, lastPointer = 'mouse';
+  let owner = null, pinned = false, showTimer, hideTimer, lastPointer = 'mouse', focused = 0;
 
   // The line of a footnote: the nodes from the start of its line to the next <br>, or to the end of its block.
   const lineOf = (back) => {
@@ -90,7 +90,7 @@ if (card) {
   });
   document.addEventListener('focusin', (e) => {
     const a = markOf(e.target);
-    if (inText(a) && a.matches(':focus-visible')) { hide(); owner = a; show(a); }
+    if (inText(a) && a.matches(':focus-visible')) { hide(); owner = a; show(a); focused = performance.now(); }
     else if (owner && !card.contains(e.target)) hide();
   });
 
@@ -128,7 +128,11 @@ if (card) {
     e.stopImmediatePropagation();
     hide();
   }, true);
-  addEventListener('scroll', () => { if (!card.hidden) hide(); }, { passive: true });
+  // The Tab key can land on a mark that is outside the window. The browser then scrolls to it, and the card goes with it.
+  addEventListener('scroll', () => {
+    if (card.hidden) return;
+    if (owner && performance.now() - focused < 500) place(owner); else hide();
+  }, { passive: true });
   // A phone changes the height of its window when its address bar hides or shows. Only a new width closes the card.
   let width = innerWidth;
   addEventListener('resize', () => {
