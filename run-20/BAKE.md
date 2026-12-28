@@ -65,8 +65,8 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - 01:06Z The reviewer's second round on `b3e9677`: both faults are gone (seven hover paths, and taps at 390 px and 320 px), its own journey passes, and its pass on the lines of the journey and of Paragraph mode stands.
 - 01:07Z Run 19 said "go first". This branch takes `main` (one commit, the record of run 18) and goes to `main`.
 - 01:07Z `main` is at `a78ebb6`, and the live site had the links at 01:09Z.
-- 01:12Z The reviewer's own journey against the live site: 27 steps, `ALL PASS`. Six more live pages showed a card with no page error and no failed request. At 390 px a tap on the last letter of the first `[1]` of `[1],[2]` opened note 1. Chrome on a server did this with a made-up touch screen, not Safari on a real iPhone.
-- 01:12Z A build that holds this run and the branch of run 19: `check:pages` and `check:para` pass. Run 19 merges after this run.
+- 01:10Z The reviewer's own journey against the live site: 27 steps, `ALL PASS`. Six more live pages showed a card with no page error and no failed request. At 390 px a tap on the last letter of the first `[1]` of `[1],[2]` opened note 1. Chrome on a server did this with a made-up touch screen, not Safari on a real iPhone.
+- 01:10Z A build that holds this run and the branch of run 19: `check:pages` and `check:para` pass. Run 19 merges after this run.
 
 ## What stays open
 - Safari on a real iPhone did not test the card. The owner's tap on one mark is the proof.
