@@ -1,6 +1,6 @@
 # BAKE — run 20, footnote marks (2026-12-28)
 Goal: a footnote mark in the book text (`*`, `**`, `***`, `[*]`, `[7]`) is a link to its footnote line. A mouse over it, a tap on it or keyboard focus shows the line on a card. A click goes to the line, and the mark of the line goes back. The owner asked: “make asterisk footnotes (and maybe others?) clickable / hoverable (mobile too)”.
-Budget: 2.5 hours, started 2026-12-28T11:05:00Z
+Budget: 2.5 hours, started 2026-12-27T23:50:00Z
 Lead: Fable 5.2; workers: Sonnet (the checks), a fresh Sonnet reviewer
 This record is apart from the main `BAKE.md` because run 18 has that file open in another session. Run 19 (glossary cards on a tap) has `run-19/BAKE.md` on its own branch.
 Your call: a mark gets a link only when a footnote line with the same mark is in its own section, so a mark with no line stays plain text. Numbered notes go in too. The site adds no word. The PDFs and the EPUBs do not change. A mark in a heading gets no link.
@@ -18,9 +18,9 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
-| The marker, the card, the styles, the three pages | lead | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, the pages, `Base.astro` | a build on a server, the pair list | built, not yet checked |
-| The checks | Sonnet worker | `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `package.json` | both pass on a server, and fail on a broken copy | not started |
-| The looks of a mark | lead | pictures on a server | 3 or 4 looks at 1409 px and 390 px, light and dark | not started |
+| The marker, the card, the styles, the three pages | lead | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, the pages, `Base.astro` | a build on a server, the pair list | built on the server: 98 footnote lines and 112 marks on 38 pages |
+| The checks | Sonnet worker | `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `package.json` | both pass on a server, and fail on a broken copy | in work, branch `footnotes-checks` |
+| The looks of a mark | lead | pictures on a server | 3 or 4 looks at 1409 px and 390 px, light and dark | done: four looks, look A picked |
 | Review | fresh Sonnet reviewer | none | each rubric line with evidence | not started |
 
 ## Decisions
@@ -33,11 +33,16 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 | An element for the mark | An `a` with an `href`, so that the link works with no script and with the keyboard | Change the two templates in `footnoteMarker()` and the pattern `added` |
 | Own card | A second element `#fn-card` with its own script, because run 19 changes the preview card at the same time | Fold `fn.js` into the preview card of `app.js` later |
 | Touch | A tap shows the card and does not go to the line. On the card, the mark of the line is the link to the line | The click listener in `src/scripts/fn.js` |
+| The look of a mark | Look A of four: a blue mark (`--link`) with no underline, and a pale blue ground on hover and while its card is open. Blue is already the colour of each link in the text that is not a section. Not picked: B, an ink mark on a grey chip, and D, a blue mark on a blue chip (a chip puts a gap between the mark and the comma after it, and five chips in the one sentence of p21 are heavy). C, an ink mark with a dotted line (the look of a glossary word, and hard to see under an asterisk) | The first two rules of `src/styles/fn.css` |
+| A fault in the marker | The section gets no links and the build prints a `WARNING`. The glossary marker fails the build in the same case, but a footnote link must not stop the daily sync | Throw in place of the warning in `footnoteMarker()` |
+| A new window height | The card moves and stays open. A phone changes its height when its address bar hides | The `resize` listener in `src/scripts/fn.js` |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
 
 ## Log
-- 11:05Z The survey of the book (version of 21 Dec): about 40 asterisk footnote lines and 58 numbered ones have a mark that points at them. Lines that start with `*` are often something else: a rule between parts (`*`, `***`), a list written with `(*)`, a correction in a chat.
-- 11:50Z The marker gives 98 footnote lines and 112 marks on 38 pages. Two wrong pairs of the first version are gone (see Decisions).
+- 23:55Z (27 Dec) The survey of the book (version of 21 Dec): about 40 asterisk footnote lines and 58 numbered ones have a mark that points at them. Lines that start with `*` are often something else: a rule between parts (`*`, `***`), a list written with `(*)`, a correction in a chat.
+- 00:10Z The marker gives 98 footnote lines and 112 marks on 38 pages. Two wrong pairs of the first version are gone (see Decisions).
+- 00:20Z The first build on the server: 98 footnote lines and 112 marks on 38 pages, no warning. A tap at 390 px with touch shows the card inside the window (12 to 378 px), the address does not change, and `(pointer: coarse)` is true there.
+- 00:22Z A picture with a clip made the card close: Chrome changes the window for such a picture, and the card closed on each resize. Now only a new width closes it.
