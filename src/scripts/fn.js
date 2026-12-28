@@ -71,16 +71,25 @@ if (card) {
   const markOf = (t) => t.closest?.('a.fn');
   const inText = (a) => a && !card.contains(a);
 
-  document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+  // Safari on an iPhone sends no click for a tap on plain text. So a press outside the card closes it here.
+  document.addEventListener('pointerdown', (e) => {
+    lastPointer = e.pointerType;
+    if (owner && !card.contains(e.target) && markOf(e.target) !== owner) hide();
+  }, true);
+  // A card on hover stays away while text is selected, so that the bar for a highlight stays usable.
+  const quiet = () => getSelection().isCollapsed;
+  document.addEventListener('selectionchange', () => {
+    if (owner && !pinned && !quiet() && !card.contains(getSelection().anchorNode)) hide();
+  });
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse') return;
     if (card.contains(e.target)) { clearTimeout(hideTimer); return; }
     const a = markOf(e.target);
     if (!a) return;
     clearTimeout(hideTimer);
-    if (a === owner) return;
+    if (a === owner || e.buttons !== 0 || !quiet()) return;
     clearTimeout(showTimer);
-    showTimer = setTimeout(() => { hide(); owner = a; show(a); }, 120);
+    showTimer = setTimeout(() => { if (!quiet()) return; hide(); owner = a; show(a); }, 120);
   });
   document.addEventListener('pointerout', (e) => {
     if (e.pointerType !== 'mouse') return;
