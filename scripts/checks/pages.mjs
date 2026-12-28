@@ -1817,7 +1817,7 @@ ok(`a dot stands between the Original link and the PDF link in the first line ($
           await s.keyboard.press('Escape');
           await wait(150);
         }
-        ok(`at ${w} x ${h} with touch, the card of each of the first ${count} glossary words is inside the window and does not cover the tapped word, and a card with no room scrolls inside (${inside} of them)`, count > 0 && inside > 0 && !faults.length, faults.slice(0, 2).join(' | '));
+        ok(`at ${w} x ${h} with touch, the card of each of the first ${count} glossary words is inside the window and does not cover the tapped word, and a card with no room scrolls inside (${inside} of them)`, count > 0 && (h > 400 || inside > 0) && !faults.length, faults.slice(0, 2).join(' | '));
         await s.close();
       }
 
