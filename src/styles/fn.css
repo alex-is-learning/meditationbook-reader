@@ -1,0 +1,22 @@
+/* Footnote marks. A mark in the text (a.fn) is a link to its footnote line, and the mark of that line (a.fn-back) goes back.
+   The blue is the blue of each link that is not a section of the book. The hues of a section's state are not used. */
+.prose a.fn, .prose a.fn-back { color: var(--link); text-decoration: none; scroll-margin-top: 34vh; border-radius: 3px; }
+.prose a.fn:hover, .prose a.fn-back:hover, .prose a.fn[aria-expanded] { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+/* A finger needs more than the width of an asterisk. The area grows, and the text does not move. */
+@media (pointer: coarse) {
+  .prose a.fn, .prose a.fn-back { position: relative; }
+  .prose a.fn::after, .prose a.fn-back::after { content: ""; position: absolute; inset: -12px -7px; }
+}
+
+#fn-card { position: fixed; z-index: 8; box-sizing: border-box; width: max-content; min-width: 150px; max-width: min(380px, calc(100vw - 24px)); overflow: auto; overscroll-behavior: contain; background: var(--lift); border: 1px solid var(--mute); border-radius: 4px; padding: 12px 16px; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; box-shadow: 0 4px 18px rgb(0 0 0 / .1); }
+#fn-card a { color: var(--link); }
+#fn-card a.fn, #fn-card a.fn-back { text-decoration: none; }
+#fn-card :is(ul, ol) { margin: 6px 0 0; padding-left: 1.2em; }
+#fn-card :is(p, blockquote) { margin: 6px 0 0; }
+
+/* The line that a click went to. The amber is the amber of each target in the text. */
+@keyframes fn-flash { from { background-color: color-mix(in srgb, var(--draft) 24%, transparent); } to { background-color: transparent; } }
+.fn-at { animation: fn-flash 2.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fn-at { animation: none; } }
+
+@media print { #fn-card { display: none; } .prose a.fn, .prose a.fn-back { color: inherit; } }

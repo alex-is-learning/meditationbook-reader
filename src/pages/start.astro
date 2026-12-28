@@ -2,8 +2,11 @@
 import Base from '../layouts/Base.astro';
 import { book, withStates } from '../lib/book.js';
 import { glossaryMarker } from '../lib/glossary.js';
+import { footnoteMarker } from '../lib/footnotes.js';
 const { sections } = book.front;
-const mark = glossaryMarker();
+const gloss = glossaryMarker();
+const notes = footnoteMarker();
+const mark = (html) => gloss(notes([html])[0]);
 ---
 <Base title="Quick start guide" canonical={`${book.upstream.canonicalUrl}#quick-start-guide`}>
   <article class="page" data-pagefind-body data-previews="/start.previews.json">

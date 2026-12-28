@@ -1,6 +1,7 @@
 ---
 import '../styles/site.css';
 import '../styles/para.css';
+import '../styles/fn.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
 import { epubs } from '../lib/epubs.js';
@@ -130,7 +131,8 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
   </dialog>
 
   <aside id="card" hidden></aside>
-  <script>import '../scripts/app.js'; import '../scripts/para.js'; import '../scripts/hl-page.js'; import '../scripts/hl-link.js'; import '../scripts/hl-count.js';</script>
+  <aside id="fn-card" hidden></aside>
+  <script>import '../scripts/app.js'; import '../scripts/para.js'; import '../scripts/hl-page.js'; import '../scripts/hl-link.js'; import '../scripts/hl-count.js'; import '../scripts/fn.js';</script>
   {counter && <script is:inline data-goatcounter={`https://${counter}.goatcounter.com/count`} async src="//gc.zgo.at/count.js"></script>}
 </body>
 </html>

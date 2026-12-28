@@ -387,7 +387,7 @@ else {
   };
   addEventListener('hashchange', () => toTarget(location.hash));
   // A second click on the same link changes no address, so no hashchange comes.
-  article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a) toTarget(a.getAttribute('href')); });
+  article.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (a && !e.defaultPrevented) toTarget(a.getAttribute('href')); });
   addEventListener('storage', (e) => { if (on && small && e.key === STAR) paintBar(); });
   let resized = null, width = innerWidth;
   addEventListener('resize', () => {
