@@ -50,6 +50,6 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - 00:10Z The marker gives 98 footnote lines and 112 marks on 38 pages. Two wrong pairs of the first version are gone (see Decisions).
 - 00:20Z The first build on the server: 98 footnote lines and 112 marks on 38 pages, no warning. A tap at 390 px with touch shows the card inside the window (12 to 378 px), the address does not change, and `(pointer: coarse)` is true there.
 - 00:22Z A picture with a clip made the card close: Chrome changes the window for such a picture, and the card closed on each resize. Now only a new width closes it.
-- 00:30Z The worker's checks came back with two points. One was a fault of the card: the Tab key on a mark outside the window showed the card, and the scroll of the browser closed it at once. Now a scroll in the first half second after focus moves the card. The other was a rule of the check that was too strict: two footnote lines start with `(*`.
-- 00:45Z Both footnote checks pass on the server at `062daa2`: `PASS footnotes (38 pages, 98 footnote lines, 112 marks)` and 69 steps with `ALL PASS`.
-- 00:50Z The fresh reviewer has the rubric, its own folder on the server and the pictures of the looks.
+- 00:27Z The worker's checks came back with two points. One was a fault of the card: the Tab key on a mark outside the window showed the card, and the scroll of the browser closed it at once. Now a scroll in the first half second after focus moves the card. The other was a rule of the check that was too strict: two footnote lines start with `(*`.
+- 00:33Z Both footnote checks pass on the server at `062daa2`: `PASS footnotes (38 pages, 98 footnote lines, 112 marks)` and 69 steps with `ALL PASS`.
+- 00:34Z The fresh reviewer has the rubric, its own folder on the server and the pictures of the looks.
