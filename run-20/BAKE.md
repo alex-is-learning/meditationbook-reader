@@ -11,7 +11,7 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - [x] No word of Mark's changes, and the older checks pass: text, links, notice, altered, glossary, pdf, epub, pages, para, highlights, sync and the self-test (mechanical: the commands on a server, or `checks.yml` says `RESULT: success`)
 - [x] In Chrome at 1409 px with a mouse: the card shows the words of the footnote line on hover, a click goes to the line, and the mark of the line goes back. At 390 px with touch: a tap shows the card inside the window with no sideways scroll, and a tap outside closes it (mechanical: the Chrome journey of `check:footnotes` on a server)
 - [x] Paragraph mode still shows each word, and a click on a mark there goes to the chunk of the footnote line (mechanical: `check:para`, and one step of the Chrome journey)
-- [ ] The live site passes the same journey from a fresh reviewer's own script (mechanical: the reviewer's run against the live address)
+- [x] The live site passes the same journey from a fresh reviewer's own script (mechanical: the reviewer's run against the live address)
 - [x] No pair in the list is wrong: a fresh reader of the list finds no mark that points at a line that is not its footnote (judgement: a fresh reviewer with the list and the pages)
 - [x] The look of a mark is one of three or four compared looks, it reads as a thing to tap on a phone, and it uses no hue of a section's state (judgement: the pictures of the looks, the pick and the reason in Decisions)
 
@@ -64,3 +64,13 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - 01:02Z A build on the server that holds this branch and the branch of run 19: both footnote checks pass, and a tap on a footnote mark closes an open glossary card (and the reverse) on two pages.
 - 01:06Z The reviewer's second round on `b3e9677`: both faults are gone (seven hover paths, and taps at 390 px and 320 px), its own journey passes, and its pass on the lines of the journey and of Paragraph mode stands.
 - 01:07Z Run 19 said "go first". This branch takes `main` (one commit, the record of run 18) and goes to `main`.
+- 01:07Z `main` is at `a78ebb6`, and the live site had the links at 01:09Z.
+- 01:10Z The reviewer's own journey against the live site: 27 steps, `ALL PASS`. Six more live pages showed a card with no page error and no failed request. At 390 px a tap on the last letter of the first `[1]` of `[1],[2]` opened note 1. Chrome on a server did this with a made-up touch screen, not Safari on a real iPhone.
+- 01:10Z A build that holds this run and the branch of run 19: `check:pages` and `check:para` pass. Run 19 merges after this run.
+
+## What stays open
+- Safari on a real iPhone did not test the card. The owner's tap on one mark is the proof.
+- A mark in the title of a section has no link, and a line that starts with two numbers is the footnote line of its first number only (section "Footnotes" of `AGENTS.md`, known limits).
+- The PDFs and the EPUBs have no footnote links.
+- The About page has no line about footnotes: a new line there needs the owner's read.
+- The card is apart from the preview card of `app.js`. After run 19 is on `main`, one card for both is possible.
