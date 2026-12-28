@@ -70,11 +70,21 @@ if (card) {
 
   const markOf = (t) => t.closest?.('a.fn');
   const inText = (a) => a && !card.contains(a);
+  // For a finger, a mark has an area that is larger than its text (fn.css). Two marks side by side ("[1],[2]") share
+  // a part of it. The mark whose text is nearer to the finger gets the tap.
+  const hit = (e) => {
+    const a = markOf(e.target);
+    if (!inText(a)) return a;
+    const all = document.elementsFromPoint(e.clientX, e.clientY).filter((x) => x.matches('a.fn') && inText(x));
+    if (all.length < 2) return a;
+    const far = (x) => { const r = x.getBoundingClientRect(); return Math.hypot((r.left + r.right) / 2 - e.clientX, (r.top + r.bottom) / 2 - e.clientY); };
+    return all.reduce((best, x) => (far(x) < far(best) ? x : best));
+  };
 
   // Safari on an iPhone sends no click for a tap on plain text. So a press outside the card closes it here.
   document.addEventListener('pointerdown', (e) => {
     lastPointer = e.pointerType;
-    if (owner && !card.contains(e.target) && markOf(e.target) !== owner) hide();
+    if (owner && !card.contains(e.target) && hit(e) !== owner) hide();
   }, true);
   // A card on hover stays away while text is selected, so that the bar for a highlight stays usable.
   const quiet = () => getSelection().isCollapsed;
@@ -86,8 +96,9 @@ if (card) {
     if (card.contains(e.target)) { clearTimeout(hideTimer); return; }
     const a = markOf(e.target);
     if (!a) return;
-    clearTimeout(hideTimer);
-    if (a === owner || e.buttons !== 0 || !quiet()) return;
+    // Only the mark of the open card keeps the card. A mouse that goes across another mark does not.
+    if (a === owner) { clearTimeout(hideTimer); return; }
+    if (e.buttons !== 0 || !quiet()) return;
     clearTimeout(showTimer);
     showTimer = setTimeout(() => { if (!quiet()) return; hide(); owner = a; show(a); }, 120);
   });
@@ -118,7 +129,7 @@ if (card) {
 
   // In the capture phase, so that a click that this script cancels reaches no other script as a move in the page.
   document.addEventListener('click', (e) => {
-    const a = markOf(e.target);
+    const a = hit(e);
     if (a && card.contains(a)) { e.preventDefault(); show(a, owner ?? a); return; }
     const link = e.target.closest?.('a.fn, a.fn-back');
     // A finger has no hover: the first tap shows the card, and a tap on the same mark closes it. Keys and a mouse go to the line.

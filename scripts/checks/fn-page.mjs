@@ -7,9 +7,15 @@ import { htmlPages, readPage, textOf, norm } from './footnotes.mjs';
 const { browser, open, ok, wait, errors, finish, DIST } = await chrome();
 
 const notes = [];
+let side = null;
 for (const { route, html } of htmlPages(DIST)) {
   if (!html.includes('fn-back')) continue;
   const { links, directory } = readPage(html);
+  // "[1],[2]" with no space between is the hard case, so it comes first.
+  if (!directory) for (const l of links) {
+    const gap = l.back ? null : /^[,;]?( ?)\[\d+\]/.exec(l.after ?? '');
+    if (gap && (!side || (side.space && !gap[1]))) side = { route, id: l.id, space: !!gap[1] };
+  }
   for (const b of links.filter((l) => l.back)) {
     const marks = links.filter((l) => !l.back && l.n === b.n);
     if (!marks.length) continue;
@@ -34,7 +40,19 @@ const nested = pick('a line that holds another mark', section, (x) => x.inner &&
 const listed = pick('a line that ends with a colon before a list', section, (x) => x.list);
 const far = pick('mark and line far apart', [...section].sort((a, b) => b.far - a.far), (x) => x.far > 8);
 const practice = pick('a footnote in a small practice', notes, (x) => x.directory && x.practice);
+console.log(side ? `     two marks side by side: ${side.route} ${side.id}` : 'note: the book has no page for "two marks side by side", so that case is skipped');
 ok('the book has a page for an asterisk note', !!star);
+// The mark after `id` in the text, when both are on one line of the screen.
+const pairOf = (p, id) => p.evaluate((id) => {
+  const all = [...document.querySelectorAll('.prose a.fn')];
+  const a = document.getElementById(id), b = all[all.indexOf(a) + 1];
+  if (!a || !b) return null;
+  a.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+  if (Math.abs(ra.top - rb.top) > 4) return null;
+  return { b: b.id, y: (ra.top + ra.bottom) / 2, a1: ra.left + 1, a2: ra.right - 1, b1: rb.left + 1, b2: rb.right - 1 };
+}, id);
+const owner = (p) => p.evaluate(() => document.querySelector('.prose a.fn[aria-expanded]')?.id ?? null);
 
 const mark = (x) => `#fnr-${x.n}`;
 const back = (x) => `.prose a.fn-back#fn-${x.n}`;
@@ -135,6 +153,21 @@ if (nested) {
     ok('nested: and the address does not change', (await hash(p)) === before, await hash(p));
   }
 }
+if (side) {
+  const p = await desk(side.route);
+  const at = await pairOf(p, side.id);
+  if (!at) console.log('note: the two marks are not on one line at 1409 px, so the mouse case is skipped');
+  else {
+    await p.mouse.move(2, 2);
+    await p.mouse.move((at.a1 + at.a2) / 2, at.y);
+    ok('two marks: a mouse on the first one shows its card', (await up(p)) && (await owner(p)) === side.id, await owner(p));
+    await p.mouse.move((at.b1 + at.b2) / 2, at.y);
+    await wait(40);
+    await p.mouse.move(2, 2);
+    await wait(900);
+    ok('two marks: a mouse that goes across the second one and away leaves no card', await hidden(p), await owner(p));
+  }
+}
 await mouse.close();
 
 // ---------- B: a finger at 390 by 844 ----------
@@ -174,6 +207,19 @@ for (const [label, x] of [['finger, asterisk note', star], ['finger, numbered no
     await tap(p, await where(p, own));
     await wait(300);
     ok(`${label}: a tap on it goes to the line and hides the card`, (await hash(p)) === `#fn-${x.n}` && (await inWindow(p, back(x))) && (await hidden(p)), await hash(p));
+  }
+}
+
+if (side) {
+  const p = await phone(side.route);
+  const at = await pairOf(p, side.id);
+  if (!at) console.log('note: the two marks are not on one line at 390 px, so the finger case is skipped');
+  else {
+    await wait(200);
+    await tap(p, { x: at.a2, y: at.y });
+    ok('two marks: a tap on the last letter of the first one shows the card of the first', (await owner(p)) === side.id, await owner(p));
+    await tap(p, { x: at.b1, y: at.y });
+    ok('two marks: a tap on the first letter of the second one shows the card of the second', (await owner(p)) === at.b, await owner(p));
   }
 }
 
