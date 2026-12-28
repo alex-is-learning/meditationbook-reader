@@ -1621,10 +1621,215 @@ ok(`a dot stands between the Original link and the PDF link in the first line ($
     await g.close();
     await mouse.close();
 
-    const t = await open(route, { touch: true, context: await fresh() });
-    const tv = await t.evaluate((first) => ({ line: getComputedStyle(document.querySelector(first)).textDecorationLine, row: getComputedStyle(document.querySelector('.look-row[data-look=gloss]')).display }), first);
-    ok('with touch and no hover there is no line and the "Glossary hints" row is hidden', tv.line === 'none' && tv.row === 'none', JSON.stringify(tv));
-    await t.close();
+    {
+      const toMiddle = async (p, sel, nth = 0) => { const pt = await point(p, sel, nth); await wait(100); return pt; };
+      const tapAt = async (p, pt) => { await p.touchscreen.tap(pt.x, pt.y); await wait(400); };
+      const tapOn = async (p, sel, nth = 0) => tapAt(p, await toMiddle(p, sel, nth));
+      const shut = (p) => p.$eval('#card', (c) => c.hidden);
+      // A point on plain text of the page: not on the card, a glossary word or a link.
+      const plain = (p) => p.evaluate(() => {
+        for (const el of document.querySelectorAll('.prose p, .prose li')) {
+          for (const r of el.getClientRects()) {
+            for (let y = Math.max(r.top + 8, 70); y < Math.min(r.bottom, innerHeight - 90); y += 20) {
+              const x = r.left + 40, hit = document.elementFromPoint(x, y);
+              if (hit && hit.closest('.prose') && !hit.closest('#card, .gl, a, mark, button')) return { x, y };
+            }
+          }
+        }
+        return null;
+      });
+      const drag = async (p, from, to, moves = 8) => {
+        const cdp = await p.createCDPSession();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+        for (let i = 1; i <= moves; i++) {
+          await wait(16);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + ((to.x - from.x) * i) / moves, y: from.y + ((to.y - from.y) * i) / moves }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await cdp.detach();
+      };
+      const sees = cards[id].see ?? [];
+      for (const [w, h] of [[390, 844], [320, 640]]) {
+        const at = `at ${w} x ${h} with touch`;
+        const t = await front(await open(route, { w, h, touch: true, context: await fresh() }));
+        const u = { first: await line(t, first), later: await line(t, later) };
+        ok(`${at}, the first use of a glossary word has a dotted underline and a later use has none`, u.first.line.includes('underline') && u.first.style === 'dotted' && u.later.line === 'none', JSON.stringify(u));
+
+        const pt = await toMiddle(t, first);
+        await t.touchscreen.tap(pt.x, pt.y);
+        const came = await cardUp(t);
+        await wait(400);
+        const c = await cardNow(t);
+        ok(`${at}, a tap on the first use shows the card within 2 seconds, with the headword, the definition, "Unofficial definition", a link "Glossary", "In the book:" and no "Go there"`, came && !c.hidden && c.b === cards[id].term && c.p === cards[id].def && c.small.includes('Unofficial definition') && c.hrefs.some((x, i) => x.endsWith(`/glossary/#${id}`) && c.texts[i] === 'Glossary') && (!sees.length || (c.book === 'In the book: ' && sees.every((s) => c.hrefs.some((x, i) => x === s.href && c.texts[i] === s.title)))) && !c.texts.includes('Go there'), JSON.stringify(c).slice(0, 300));
+        const box = await t.$eval('#card', (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: innerWidth, h: innerHeight, page: document.documentElement.scrollWidth }; });
+        ok(`${at}, the card is inside the window and the page has no sideways scroll`, box.left >= 0 && box.right <= box.w && box.top >= 0 && box.bottom <= box.h && box.page <= box.w, JSON.stringify(box));
+
+        const out = await plain(t);
+        if (out) await tapAt(t, out);
+        ok(`${at}, a tap on the text of the page closes the card`, !!out && await shut(t), JSON.stringify(out));
+        await tapOn(t, later);
+        const open1 = { card: !(await shut(t)), ...(await line(t, later)) };
+        ok(`${at}, a tap on a later use shows the card, and the word has a dotted underline while the card is open`, open1.card && open1.line.includes('underline') && open1.style === 'dotted', JSON.stringify(open1));
+        const again = await t.$eval(later, (e) => { const r = e.getClientRects()[0]; return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await tapAt(t, again);
+        const gone = await noCard(t);
+        const after = await line(t, later);
+        ok(`${at}, a second tap on the same word closes the card and does not open it again, and the later use has no underline again`, gone && after.line === 'none', JSON.stringify([gone, after]));
+        await tapAt(t, again);
+        ok(`${at}, a tap on that word while its card is closed opens it`, !(await shut(t)));
+        await t.close();
+
+        const two = await front(await open(route, { w, h, touch: true, context: await fresh() }));
+        let pair = null;
+        const pages = [route, ...routes.filter((r) => /^\/v\/[^/]+\/[^/]+\/$/.test(r) && r !== route)];
+        for (const r of pages.slice(0, 60)) {
+          if (r !== route) await two.goto(base + r, { waitUntil: 'load' });
+          const n = await two.$$eval('.gl', (x) => x.length);
+          for (let i = 0; i < Math.min(n, 12) && !pair; i++) {
+            await tapOn(two, '.gl', i);
+            const next = await two.evaluate((i) => {
+              const all = [...document.querySelectorAll('.gl')];
+              const j = all.findIndex((e) => {
+                if (e.dataset.gl === all[i].dataset.gl) return false;
+                const r = e.getClientRects()[0];
+                if (!r) return false;
+                const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                return y > 0 && y < innerHeight && document.elementFromPoint(x, y) === e;
+              });
+              if (j < 0 || document.querySelector('#card').hidden) return null;
+              const r = all[j].getClientRects()[0];
+              return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: all[j].dataset.gl, from: all[i].dataset.gl };
+            }, i);
+            if (next) { await tapAt(two, next); pair = { ...next, page: r, card: await cardNow(two) }; }
+          }
+          if (pair) break;
+        }
+        if (pair) ok(`${at}, a tap on a second glossary word while a card is open shows the card of the second word`, !pair.card.hidden && pair.card.b === cards[pair.id].term, JSON.stringify([pair.page, pair.from, pair.id, pair.card.hidden, pair.card.b]));
+        else console.log(`skip ${at}, no built page has two different glossary words in view of each other`);
+        await two.close();
+      }
+
+      const n = await front(await open(route, { w: 390, h: 844, touch: true, context: await fresh() }));
+      const s0 = await toMiddle(n, first);
+      const y0 = await n.evaluate(() => scrollY);
+      await drag(n, s0, { x: s0.x, y: s0.y - 200 });
+      const quiet = await noCard(n);
+      const y1 = await n.evaluate(() => scrollY);
+      ok('with touch, a drag that starts on a glossary word and moves 200 px up scrolls the page and shows no card', quiet && y1 > y0 + 50, JSON.stringify([quiet, y0, y1]));
+      await wait(800);
+      const s1 = await toMiddle(n, first);
+      const cdp = await n.createCDPSession();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [s1] });
+      await wait(800);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      ok('with touch, a finger that stays 800 ms on a glossary word shows no card', await noCard(n));
+      await n.reload({ waitUntil: 'load' });
+      const s2 = await toMiddle(n, first);
+      const chosen = await n.evaluate((first) => {
+        const word = document.querySelector(first);
+        const p = [...document.querySelectorAll('.prose p')].find((e) => !e.contains(word) && e.textContent.trim().length > 20);
+        getSelection().selectAllChildren(p);
+        return getSelection().toString().length;
+      }, first);
+      await wait(400);
+      const clear = await n.evaluate((pt, first) => document.elementFromPoint(pt.x, pt.y) === document.querySelector(first), s2, first);
+      await tapAt(n, s2);
+      ok('with touch, a tap on a glossary word while the page has a text selection shows no card', chosen > 0 && clear && await noCard(n), JSON.stringify([chosen, clear]));
+      await n.close();
+
+      const m = await front(await open(route, { w: 390, h: 844, touch: true, context: await fresh() }));
+      await toMiddle(m, first);
+      await m.evaluate((first) => getSelection().selectAllChildren(document.querySelector(first)), first);
+      await m.waitForSelector('#hl-bar button[data-c]', { visible: true, timeout: 3000 }).catch(() => {});
+      await wait(300);
+      const colour = await m.$eval('#hl-bar button[data-c]', (b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }).catch(() => null);
+      if (colour) await tapAt(m, colour);
+      await m.keyboard.press('Escape');
+      await m.evaluate(() => getSelection().removeAllRanges());
+      await wait(400);
+      const marked = await m.$eval(first, (e) => !!(e.closest('mark.hl') || e.querySelector('mark.hl')));
+      await tapOn(m, `${first} mark.hl, mark.hl ${first}`).catch(() => {});
+      const inHl = { marked, card: await noCard(m), pop: await m.evaluate(() => !!document.querySelector('dialog#hl-pop')?.open) };
+      ok('with touch, a tap on a glossary word inside a highlight of the reader opens the box of the highlight and no card', inHl.marked && inHl.card && inHl.pop, JSON.stringify(inHl));
+      await m.close();
+
+      const l = await front(await open(route, { w: 390, h: 844, touch: true, context: await fresh() }));
+      await tapOn(l, '.prose a[data-preview]');
+      const lc = await cardNow(l);
+      ok('with touch, a tap on a link with a preview shows the card of that link, with "Go there" and no "Unofficial definition"', !lc.hidden && lc.texts.some((x) => x.includes('Go there')) && !lc.small.includes('Unofficial definition'), JSON.stringify(lc).slice(0, 250));
+      await l.close();
+
+      for (const w of [390, 320]) {
+        const h = w === 390 ? 844 : 640;
+        const a = await front(await open(route, { w, h, touch: true, context: await fresh() }));
+        await a.tap('[data-open="look"]');
+        await wait(500);
+        const row = await a.evaluate(() => { const r = document.querySelector('.look-row[data-look=gloss]'), b = document.querySelector('#look').getBoundingClientRect(); return { shown: getComputedStyle(r).display !== 'none' && r.getClientRects().length > 0, label: r.querySelector('span').textContent, options: [...r.querySelectorAll('[role=radio]')].map((x) => x.textContent).join(), set: r.querySelector('[aria-checked=true]')?.textContent, box: [b.left, b.top, b.right, b.bottom].map(Math.round), win: [innerWidth, innerHeight] }; });
+        ok(`at ${w} px with touch, the Aa box is inside the window and has the row "Glossary hints" with On and Off, and On is set`, row.shown && row.label === 'Glossary hints' && row.options === 'On,Off' && row.set === 'On' && row.box[0] >= 0 && row.box[1] >= 0 && row.box[2] <= row.win[0] && row.box[3] <= row.win[1], JSON.stringify(row));
+        await a.tap('.look-row[data-look=gloss] [data-v=off]');
+        await a.keyboard.press('Escape');
+        await wait(300);
+        const off = { attr: await a.evaluate(() => document.documentElement.dataset.gloss), line: (await line(a, first)).line, stored: await a.evaluate(() => JSON.parse(localStorage.mfcstcm_look_v1 ?? '{}').gloss) };
+        ok(`at ${w} px with touch, Off sets data-gloss="off", removes the underline of the first use and is stored`, off.attr === 'off' && off.line === 'none' && off.stored === 'off', JSON.stringify(off));
+        const taps = [];
+        for (const sel of [first, later]) { await tapOn(a, sel); taps.push(await noCard(a)); }
+        ok(`at ${w} px with touch and "Glossary hints" Off, a tap on a first use or a later use shows no card`, taps.every(Boolean), JSON.stringify(taps));
+        await a.reload({ waitUntil: 'load' });
+        const kept1 = { attr: await a.evaluate(() => document.documentElement.dataset.gloss), line: (await line(a, first)).line };
+        ok(`at ${w} px with touch, the switch is still Off after a reload`, kept1.attr === 'off' && kept1.line === 'none', JSON.stringify(kept1));
+        await a.tap('[data-open="look"]');
+        await wait(500);
+        await a.tap('.look-row[data-look=gloss] [data-v=on]');
+        await a.keyboard.press('Escape');
+        await wait(300);
+        const onLine = await line(a, first);
+        await tapOn(a, first);
+        ok(`at ${w} px with touch, On brings back the underline and the card`, onLine.style === 'dotted' && onLine.line.includes('underline') && !(await shut(a)), JSON.stringify(onLine));
+        await a.close();
+      }
+
+      const k = await front(await open(route, { w: 390, h: 844, touch: true, context: await fresh() }));
+      await tapOn(k, first);
+      const heights = await k.$$eval('#card a', (x) => x.map((e) => `${e.textContent}: ${Math.round(e.getBoundingClientRect().height * 10) / 10}`));
+      ok('with touch, each link in the card is 32 px high or more', heights.length > 0 && heights.every((x) => Number(x.split(': ').at(-1)) >= 32), heights.join(', '));
+      const gAt = await k.$$eval('#card a', (x) => { const r = x.find((e) => e.textContent === 'Glossary').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await Promise.all([k.waitForNavigation({ waitUntil: 'load' }), k.touchscreen.tap(gAt.x, gAt.y)]);
+      await wait(500);
+      const there = await k.evaluate((id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return { path: location.pathname, hash: location.hash, top: r && Math.round(r.top), bottom: r && Math.round(r.bottom), h: innerHeight }; }, id);
+      ok('with touch, a tap on "Glossary" in the card opens /glossary/#id with that term in the window', there.path.endsWith('/glossary/') && there.hash === `#${id}` && there.top >= 0 && there.top < there.h, JSON.stringify(there));
+      await k.close();
+
+      const pp = await front(await open('/practices/', { w: 390, h: 844, touch: true, context: await fresh() }));
+      const appendix = (await pp.$eval('ol.rows li.row.prow a[data-practice]', (a) => a.getAttribute('href'))).split('#')[0];
+      const ap = await open(appendix, { context: await fresh() });
+      const withWord = await ap.$$eval('.sub[data-p]', (x) => x.filter((e) => e.querySelector('.gl') && e.textContent.length < 700).map((e) => e.dataset.p));
+      await ap.close();
+      await front(pp);
+      const key = withWord[0];
+      await Promise.all([pp.waitForNavigation({ waitUntil: 'load' }), pp.tap(`ol.rows li.row[data-id="${key}"] a[data-practice]`)]);
+      await pp.waitForFunction(() => window.mfPara?.on && window.mfPara.key, { timeout: 5000 }).catch(() => {});
+      await wait(500);
+      const word = `.sub[data-p="${key}"] .gl`;
+      const start = await pp.evaluate(() => ({ thumb: document.documentElement.classList.contains('pm-thumb'), i: window.mfPara?.i, key: window.mfPara?.key, shown: [...document.querySelectorAll('.sub[data-p]')].filter((e) => e.getClientRects().length).length }));
+      const inView = await pp.$eval(word, (e) => { const r = e.getClientRects()[0]; return r && r.top > 60 && r.bottom < document.querySelector('.pm-hud').getBoundingClientRect().top ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+      await tapAt(pp, inView ?? await toMiddle(pp, word));
+      const onCard = await pp.evaluate(() => ({ hidden: document.querySelector('#card').hidden, bottom: Math.round(document.querySelector('#card').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('.pm-hud').getBoundingClientRect().top), i: window.mfPara.i }));
+      ok('on a phone in the one-practice view, a tap on a glossary word shows the card above the bar and keeps the practice', start.thumb && start.key === key && start.shown === 1 && !onCard.hidden && onCard.bottom <= onCard.bar && onCard.i === start.i, JSON.stringify([key, start, onCard]));
+      const from = await pp.evaluate((key) => {
+        const bar = document.querySelector('.pm-hud').getBoundingClientRect().top;
+        for (let y = 80; y < bar - 10; y += 10) {
+          const x = 300, hit = document.elementFromPoint(x, y);
+          if (hit?.closest(`.sub[data-p="${key}"]`) && !hit.closest('#card, a, button, .gl')) return { x, y };
+        }
+        return null;
+      }, key);
+      if (from) await drag(pp, from, { x: from.x - 200, y: from.y });
+      await wait(800);
+      const swiped = await pp.evaluate(() => ({ i: window.mfPara.i, hidden: document.querySelector('#card').hidden }));
+      ok('on a phone with a card open, a swipe to the left on the text goes to the next practice and no card is open', !!from && swiped.i === start.i + 1 && swiped.hidden, JSON.stringify([from, start.i, swiped]));
+      await pp.close();
+    }
   }
 
   const gp = await open('/glossary/');
