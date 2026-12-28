@@ -7,13 +7,13 @@ Your call: a mark gets a link only when a footnote line with the same mark is in
 Don't touch: Mark's words, the About page, the block “preview card” of `app.js` and the `.gl` rules (run 19), the main `BAKE.md` (run 18).
 
 ## Rubric
-- [ ] Each footnote mark that is a link points at a footnote line on its own page with the same mark, each such line links back to a mark, and no id is there twice (mechanical: `npm run check:footnotes` on the built pages, with the list of all pairs as its output)
-- [ ] No word of Mark's changes, and the older checks pass: text, links, notice, altered, glossary, pdf, epub, pages, para, highlights, sync and the self-test (mechanical: the commands on a server, or `checks.yml` says `RESULT: success`)
-- [ ] In Chrome at 1409 px with a mouse: the card shows the words of the footnote line on hover, a click goes to the line, and the mark of the line goes back. At 390 px with touch: a tap shows the card inside the window with no sideways scroll, and a tap outside closes it (mechanical: the Chrome journey of `check:footnotes` on a server)
-- [ ] Paragraph mode still shows each word, and a click on a mark there goes to the chunk of the footnote line (mechanical: `check:para`, and one step of the Chrome journey)
+- [x] Each footnote mark that is a link points at a footnote line on its own page with the same mark, each such line links back to a mark, and no id is there twice (mechanical: `npm run check:footnotes` on the built pages, with the list of all pairs as its output)
+- [x] No word of Mark's changes, and the older checks pass: text, links, notice, altered, glossary, pdf, epub, pages, para, highlights, sync and the self-test (mechanical: the commands on a server, or `checks.yml` says `RESULT: success`)
+- [x] In Chrome at 1409 px with a mouse: the card shows the words of the footnote line on hover, a click goes to the line, and the mark of the line goes back. At 390 px with touch: a tap shows the card inside the window with no sideways scroll, and a tap outside closes it (mechanical: the Chrome journey of `check:footnotes` on a server)
+- [x] Paragraph mode still shows each word, and a click on a mark there goes to the chunk of the footnote line (mechanical: `check:para`, and one step of the Chrome journey)
 - [ ] The live site passes the same journey from a fresh reviewer's own script (mechanical: the reviewer's run against the live address)
-- [ ] No pair in the list is wrong: a fresh reader of the list finds no mark that points at a line that is not its footnote (judgement: a fresh reviewer with the list and the pages)
-- [ ] The look of a mark is one of three or four compared looks, it reads as a thing to tap on a phone, and it uses no hue of a section's state (judgement: the pictures of the looks, the pick and the reason in Decisions)
+- [x] No pair in the list is wrong: a fresh reader of the list finds no mark that points at a line that is not its footnote (judgement: a fresh reviewer with the list and the pages)
+- [x] The look of a mark is one of three or four compared looks, it reads as a thing to tap on a phone, and it uses no hue of a section's state (judgement: the pictures of the looks, the pick and the reason in Decisions)
 
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
@@ -21,7 +21,7 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 | The marker, the card, the styles, the three pages | lead | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, the pages, `Base.astro` | a build on a server, the pair list | built on the server: 98 footnote lines and 112 marks on 38 pages |
 | The checks | Sonnet worker | `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `package.json` | both pass on a server, and fail on a broken copy | done: both pass on the server (38 pages, 98 lines, 112 marks, and 69 steps in Chrome), and each of five broken copies failed |
 | The looks of a mark | lead | pictures on a server | 3 or 4 looks at 1409 px and 390 px, light and dark | done: four looks, look A picked |
-| Review | fresh Sonnet reviewer | none | each rubric line with evidence | in work |
+| Review | fresh Sonnet reviewer | none | each rubric line with evidence | two rounds done: six lines pass, and the live line waits for the deploy |
 
 ## Decisions
 | Decision | Default taken | How to reverse |
@@ -46,6 +46,8 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| The card closed on an event that was not an action of the reader: a resize of the window (a phone does that when its address bar hides), then the scroll that the browser makes after the Tab key | Rung 1 for both, in code: only a new width closes the card, and a scroll in the first half second after focus moves it. Rung 2 for the Tab case: a step in the Chrome check | `src/scripts/fn.js`, `scripts/checks/fn-page.mjs` |
+| A time in this log was a guess, and it was wrong (two times) | No rung in code. The lead now reads the clock before each log line | This file |
 
 ## Log
 - 23:55Z (27 Dec) The survey of the book (version of 21 Dec): about 40 asterisk footnote lines and 58 numbered ones have a mark that points at them. Lines that start with `*` are often something else: a rule between parts (`*`, `***`), a list written with `(*)`, a correction in a chat.
@@ -59,4 +61,6 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - 00:46Z The reviewer's first round: lines 1, 2, 3, 4, 6 and 7 pass, line 5 waits for the deploy. It read all 112 pairs and found none wrong. It found two faults in the card: a mouse that went across a second mark for a moment left the first card open, and at 390 px a tap on the last letter of `[1]` in `[1],[2]` opened note 2.
 - 00:48Z Both faults corrected in `b3e9677`, each with a step in the Chrome check. The new steps fail on the build of `33559f6` (5 failures) and pass on `b3e9677` (73 steps, `ALL PASS`).
 - 00:59Z The full run on GitHub at `b3e9677`: `RESULT: success` (run 52197595333).
-- 01:05Z A build on the server that holds this branch and the branch of run 19: both footnote checks pass, and a tap on a footnote mark closes an open glossary card (and the reverse) on two pages.
+- 01:02Z A build on the server that holds this branch and the branch of run 19: both footnote checks pass, and a tap on a footnote mark closes an open glossary card (and the reverse) on two pages.
+- 01:06Z The reviewer's second round on `b3e9677`: both faults are gone (seven hover paths, and taps at 390 px and 320 px), its own journey passes, and its pass on the lines of the journey and of Paragraph mode stands.
+- 01:07Z Run 19 said "go first". This branch takes `main` (one commit, the record of run 18) and goes to `main`.
