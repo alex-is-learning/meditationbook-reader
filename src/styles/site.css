@@ -300,11 +300,9 @@ dialog { border: 1px solid var(--mute); border-radius: 6px; background: var(--bg
   .tools button, .filters button, .lens button, .glossary-cats button, dialog button { min-height: 40px; } dialog .close { min-width: 40px; }
   .filters select, .filters input[type=search] { min-height: 40px; font-size: 16px; }
   .bar nav a, #card a.go { padding-block: 10px; } .jumps a { padding-block: 7px; }
+  #card .gl-links { line-height: 2; } #card .gl-links a { padding-block: 8px; }
 }
-@media (hover: hover) and (pointer: fine) {
-  .gl-first, .gl:hover { text-decoration: underline dotted 1px var(--gl); text-underline-offset: 3px; }
-  .gl:hover { cursor: help; }
-  html[data-gloss=off] .gl, html[data-gloss=off] .gl:hover { text-decoration: none; cursor: auto; }
-}
-@media not ((hover: hover) and (pointer: fine)) { .look-row[data-look=gloss] { display: none; } }
+.gl-first, .gl-on { text-decoration: underline dotted 1px var(--gl); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .gl:hover { text-decoration: underline dotted 1px var(--gl); text-underline-offset: 3px; cursor: help; } }
+html[data-gloss=off] .gl, html[data-gloss=off] .gl:hover { text-decoration: none; cursor: auto; }
 @media print { .bar, .end, #card, .filters, .jumps, .glossary-filter { display: none; } .gl, .gl-first, .gl:hover { text-decoration: none; } }

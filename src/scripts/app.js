@@ -421,7 +421,7 @@ if (gPage) {
 // ---------- preview card ----------
 
 const card = $('#card');
-let showTimer, hideTimer, previews, owner;
+let showTimer, hideTimer, previews, owner, lit;
 const previewData = () => (previews ??= fetch($('[data-previews]').dataset.previews).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => { previews = null; return {}; }));
 let glossCards;
 const glossData = () => (glossCards ??= fetch('/glossary-cards.json').then((r) => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => { glossCards = null; return {}; }));
@@ -461,16 +461,22 @@ async function show(a, touch) {
       card.append(book);
     }
   }
-  if (touch) { const go = document.createElement('a'); go.className = 'go'; go.href = a.href; go.textContent = 'Go there'; card.append(go); }
+  if (touch && !data.gl) { const go = document.createElement('a'); go.className = 'go'; go.href = a.href; go.textContent = 'Go there'; card.append(go); }
+  // A tapped word has no hover, so it keeps the dotted line while its card is open.
+  lit?.classList.remove('gl-on');
+  lit = touch && data.gl ? a : null;
+  lit?.classList.add('gl-on');
   card.hidden = false;
   const rects = [...a.getClientRects()];
   const r = rects.at(-1) ?? a.getBoundingClientRect();
   const left = Math.min(Math.max(12, r.left), innerWidth - card.offsetWidth - 12);
-  const below = r.bottom + 8 + card.offsetHeight < innerHeight;
+  // In the one-practice view of a phone a bar covers the foot of the window.
+  const floor = $('html.pm-thumb .pm-hud')?.getBoundingClientRect().top ?? innerHeight;
+  const below = r.bottom + 8 + card.offsetHeight < floor;
   card.style.left = `${left}px`;
   card.style.top = `${below ? r.bottom + 8 : Math.max(8, (rects[0] ?? r).top - card.offsetHeight - 8)}px`;
 }
-const hideCard = () => { clearTimeout(showTimer); owner = null; card.hidden = true; };
+const hideCard = () => { clearTimeout(showTimer); owner = null; card.hidden = true; lit?.classList.remove('gl-on'); lit = null; };
 
 const linkOf = (t) => t.closest?.('a[data-preview], a[data-card]');
 document.addEventListener('pointerover', (e) => {
@@ -490,13 +496,30 @@ document.addEventListener('focusin', (e) => {
   const a = linkOf(e.target);
   if (a?.dataset.preview && a.matches(':focus-visible')) { owner = a; show(a); } else if (owner && !card.contains(e.target)) hideCard();
 });
-let lastPointer = 'mouse';
-document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; if (owner?.classList.contains('gl') && !card.contains(e.target)) hideCard(); }, true);
+// A finger or a pen has no hover: a tap on a glossary word opens its card, and a tap on the same word closes it.
+// A tap is a short touch that stays in place. A scroll ends with pointercancel, and a long press selects text.
+// It reads pointer events and not the click, because Safari on a phone sends no click for a tap on plain text.
+// A highlight keeps its own box: a tap on one opens no card.
+let lastPointer = 'mouse', tap = null;
+document.addEventListener('pointerdown', (e) => {
+  lastPointer = e.pointerType;
+  const g = e.pointerType !== 'mouse' && e.isPrimary && quiet() && !e.target.closest?.('mark.hl:not(.shared)') ? glossIn(e.target) : null;
+  tap = g ? { g, x: e.clientX, y: e.clientY, at: e.timeStamp, open: owner === g } : null;
+  if (owner?.classList.contains('gl') && !card.contains(e.target)) hideCard();
+}, true);
+document.addEventListener('pointerup', (e) => {
+  const t = tap;
+  tap = null;
+  if (!t || t.open || glossIn(e.target) !== t.g || e.timeStamp - t.at > 500 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || !quiet()) return;
+  owner = t.g;
+  show(t.g, true);
+}, true);
+document.addEventListener('pointercancel', () => { tap = null; }, true);
 document.addEventListener('selectionchange', () => { if (owner?.classList.contains('gl') && !quiet()) hideCard(); });
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-preview]');
   if (a && lastPointer === 'touch' && owner !== a) { e.preventDefault(); owner = a; show(a, true); return; }
-  if (!card.contains(e.target)) hideCard();
+  if (!card.contains(e.target) && !(owner && glossIn(e.target) === owner)) hideCard();
 });
 addEventListener('scroll', () => { if (!card.hidden) hideCard(); }, { passive: true });
 
