@@ -1800,6 +1800,27 @@ ok(`a dot stands between the Original link and the PDF link in the first line ($
       ok('with touch, a tap on "Glossary" in the card opens /glossary/#id with that term in the window', there.path.endsWith('/glossary/') && there.hash === `#${id}` && there.top >= 0 && there.top < there.h, JSON.stringify(there));
       await k.close();
 
+      // A small phone, and a phone on its side: the window has room for a tall card on neither side of a word in its middle.
+      for (const [w, h] of [[320, 568], [844, 390]]) {
+        const s = await front(await open(route, { w, h, touch: true, context: await fresh() }));
+        const count = Math.min(await s.$$eval('.gl', (x) => x.length), 8);
+        const faults = [];
+        let inside = 0;
+        for (let i = 0; i < count; i++) {
+          await tapAt(s, await toMiddle(s, '.gl', i));
+          const g = await s.evaluate((i) => {
+            const c = document.querySelector('#card'), r = c.getBoundingClientRect(), word = document.querySelectorAll('.gl')[i], rs = [...word.getClientRects()];
+            return { id: word.dataset.gl, hidden: c.hidden, card: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], word: [Math.round(rs[0].top), Math.round(rs.at(-1).bottom)], scrolls: c.scrollHeight > c.clientHeight + 1, win: [innerWidth, innerHeight] };
+          }, i);
+          if (g.scrolls) inside++;
+          if (g.hidden || !(g.card[1] >= g.word[1] || g.card[3] <= g.word[0]) || g.card[0] < 0 || g.card[1] < 0 || g.card[2] > g.win[0] || g.card[3] > g.win[1]) faults.push(JSON.stringify(g));
+          await s.keyboard.press('Escape');
+          await wait(150);
+        }
+        ok(`at ${w} x ${h} with touch, the card of each of the first ${count} glossary words is inside the window and does not cover the tapped word, and a card with no room scrolls inside (${inside} of them)`, count > 0 && inside > 0 && !faults.length, faults.slice(0, 2).join(' | '));
+        await s.close();
+      }
+
       const pp = await front(await open('/practices/', { w: 390, h: 844, touch: true, context: await fresh() }));
       const appendix = (await pp.$eval('ol.rows li.row.prow a[data-practice]', (a) => a.getAttribute('href'))).split('#')[0];
       const ap = await open(appendix, { context: await fresh() });

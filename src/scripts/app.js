@@ -466,13 +466,18 @@ async function show(a, touch) {
   lit?.classList.remove('gl-on');
   lit = touch && data.gl ? a : null;
   lit?.classList.add('gl-on');
+  card.style.maxHeight = '';
   card.hidden = false;
   const rects = [...a.getClientRects()];
   const r = rects.at(-1) ?? a.getBoundingClientRect();
   const left = Math.min(Math.max(12, r.left), innerWidth - card.offsetWidth - 12);
   // In the one-practice view of a phone a bar covers the foot of the window.
   const floor = $('html.pm-thumb .pm-hud')?.getBoundingClientRect().top ?? innerHeight;
-  const below = r.bottom + 8 + card.offsetHeight < floor;
+  const under = floor - r.bottom - 8, over = (rects[0] ?? r).top - 16, h = card.offsetHeight;
+  const below = h < under || (h > over && under >= over);
+  // A short window has room for the card on neither side of the word. Then the card takes the larger side
+  // and scrolls inside, so that it never covers the word.
+  if (!(h < under) && h > over) card.style.maxHeight = `${Math.max((below ? under : over) - 8, 120)}px`;
   card.style.left = `${left}px`;
   card.style.top = `${below ? r.bottom + 8 : Math.max(8, (rects[0] ?? r).top - card.offsetHeight - 8)}px`;
 }
