@@ -39,6 +39,8 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 | A tap outside the card | The card closes on `pointerdown`, not on `click`: Safari on an iPhone sends no click for a tap on plain text (run 19 said so, and it is a known fault of that browser) | The `pointerdown` listener in `src/scripts/fn.js` |
 | Text is selected | No card on hover, so that the bar for a highlight stays usable. The glossary card has the same rule | `quiet()` in `src/scripts/fn.js` |
 | The order of the merges | Run 19 merges first. This run then merges `main` into its branch and runs both check sets before its own merge | None needed |
+| Two marks side by side | The mark whose text is nearer to the finger gets the tap. The touch area of each mark stays 7 px wider than its text at each side | `hit()` in `src/scripts/fn.js` |
+| A line that starts with two numbers | `[1], [2]` at the start of a line is the footnote line of `[1]` only. The book has one such line, and a second mark at the start of a line needs a wider rule in the marker and in the check | A follow-up, not built |
 | A new window height | The card moves and stays open. A phone changes its height when its address bar hides | The `resize` listener in `src/scripts/fn.js` |
 
 ## Correction ladder
@@ -53,3 +55,8 @@ Don't touch: Mark's words, the About page, the block “preview card” of `app.
 - 00:27Z The worker's checks came back with two points. One was a fault of the card: the Tab key on a mark outside the window showed the card, and the scroll of the browser closed it at once. Now a scroll in the first half second after focus moves the card. The other was a rule of the check that was too strict: two footnote lines start with `(*`.
 - 00:33Z Both footnote checks pass on the server at `062daa2`: `PASS footnotes (38 pages, 98 footnote lines, 112 marks)` and 69 steps with `ALL PASS`.
 - 00:34Z The fresh reviewer has the rubric, its own folder on the server and the pictures of the looks.
+- 00:44Z The full run on GitHub at `062daa2`: `RESULT: success` (run 52195760923). The older checks also passed on the server at `33559f6`.
+- 00:46Z The reviewer's first round: lines 1, 2, 3, 4, 6 and 7 pass, line 5 waits for the deploy. It read all 112 pairs and found none wrong. It found two faults in the card: a mouse that went across a second mark for a moment left the first card open, and at 390 px a tap on the last letter of `[1]` in `[1],[2]` opened note 2.
+- 00:48Z Both faults corrected in `b3e9677`, each with a step in the Chrome check. The new steps fail on the build of `33559f6` (5 failures) and pass on `b3e9677` (73 steps, `ALL PASS`).
+- 00:59Z The full run on GitHub at `b3e9677`: `RESULT: success` (run 52197595333).
+- 01:05Z A build on the server that holds this branch and the branch of run 19: both footnote checks pass, and a tap on a footnote mark closes an open glossary card (and the reverse) on two pages.
