@@ -1,0 +1,135 @@
+// Footnote card. A mark in the text (a.fn) is a link to its footnote line (a.fn-back is the mark of that line).
+// A mouse over a mark, a tap on it, or keyboard focus shows the line on a card. A click with a mouse goes to the line.
+// The card holds a copy of the line from this page, so the site adds no word.
+
+const card = document.getElementById('fn-card');
+if (card) {
+  const BLOCK = 'p, li, dd, dt, td, th, blockquote, div';
+  let owner = null, pinned = false, showTimer, hideTimer, lastPointer = 'mouse';
+
+  // The line of a footnote: the nodes from the start of its line to the next <br>, or to the end of its block.
+  const lineOf = (back) => {
+    const block = back.closest(BLOCK);
+    if (!block) return null;
+    let top = back;
+    while (top.parentNode !== block) top = top.parentNode;
+    let first = top;
+    while (first.previousSibling && first.previousSibling.nodeName !== 'BR') first = first.previousSibling;
+    const copy = document.createDocumentFragment();
+    let n = first;
+    for (; n && n.nodeName !== 'BR'; n = n.nextSibling) copy.append(n.cloneNode(true));
+    // "* Restatements:" goes with the list under it.
+    const list = block.nextElementSibling;
+    if (!n && list && /^(UL|OL)$/.test(list.nodeName) && /:\s*$/.test(copy.textContent)) copy.append(list.cloneNode(true));
+    return copy;
+  };
+
+  const tidy = (copy, n) => {
+    for (const el of copy.querySelectorAll('mark.hl')) el.replaceWith(...el.childNodes);
+    for (const el of copy.querySelectorAll('[data-hl-ui]')) el.remove();
+    for (const el of copy.querySelectorAll('*')) {
+      el.removeAttribute('id');
+      if (el.classList.contains('gl')) { el.removeAttribute('class'); el.removeAttribute('data-gl'); }
+      for (const c of [...el.classList]) if (c.startsWith('pm-') || c === 'fn-at') el.classList.remove(c);
+    }
+    // On the card, the mark of the line goes to the line in the text.
+    copy.querySelector(`a.fn-back[data-fn="${n}"]`)?.setAttribute('href', `#fn-${n}`);
+  };
+
+  const place = (a) => {
+    const rects = [...a.getClientRects()];
+    const last = rects.at(-1) ?? a.getBoundingClientRect(), first = rects[0] ?? last;
+    // Under the thumb, the bar at the foot of the window is not room for the card.
+    const hud = document.querySelector('html.pm-thumb .pm-hud');
+    const floor = hud ? Math.min(innerHeight, hud.getBoundingClientRect().top) : innerHeight;
+    card.style.maxHeight = '';
+    const below = floor - last.bottom - 16, above = first.top - 16;
+    const under = card.offsetHeight <= below || below >= above;
+    card.style.maxHeight = `${Math.max(96, Math.min(under ? below : above, innerHeight * 0.62))}px`;
+    card.style.left = `${Math.max(12, Math.min(last.left - 14, innerWidth - card.offsetWidth - 12))}px`;
+    card.style.top = `${under ? last.bottom + 8 : Math.max(8, first.top - 8 - card.offsetHeight)}px`;
+  };
+
+  // `at` is the mark in the text that the card hangs on. A mark inside the card changes the words and not the place.
+  const show = (a, at = a) => {
+    const back = document.getElementById(`fn-${a.dataset.fn}`);
+    const copy = back && lineOf(back);
+    if (!copy) return;
+    tidy(copy, a.dataset.fn);
+    card.replaceChildren(copy);
+    card.hidden = false;
+    card.scrollTop = 0;
+    place(at);
+    at.setAttribute('aria-expanded', 'true');
+  };
+  const hide = () => {
+    clearTimeout(showTimer); clearTimeout(hideTimer);
+    owner?.removeAttribute('aria-expanded');
+    owner = null; pinned = false; card.hidden = true;
+  };
+
+  const markOf = (t) => t.closest?.('a.fn');
+  const inText = (a) => a && !card.contains(a);
+
+  document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (card.contains(e.target)) { clearTimeout(hideTimer); return; }
+    const a = markOf(e.target);
+    if (!a) return;
+    clearTimeout(hideTimer);
+    if (a === owner) return;
+    clearTimeout(showTimer);
+    showTimer = setTimeout(() => { hide(); owner = a; show(a); }, 120);
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const a = markOf(e.target);
+    if (inText(a) && a !== owner) clearTimeout(showTimer);
+    if (owner && !pinned && (a === owner || card.contains(e.target))) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 220); }
+  });
+  document.addEventListener('focusin', (e) => {
+    const a = markOf(e.target);
+    if (inText(a) && a.matches(':focus-visible')) { hide(); owner = a; show(a); }
+    else if (owner && !card.contains(e.target)) hide();
+  });
+
+  // The flash on the line (or on the mark) that a click went to.
+  const flash = (hash = location.hash) => {
+    let id;
+    try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+    if (!/^fnr?-\d+(-\d+)?$/.test(id)) return;
+    const block = document.getElementById(id)?.closest(BLOCK);
+    if (!block) return;
+    block.classList.remove('fn-at');
+    void block.offsetWidth;
+    block.classList.add('fn-at');
+    setTimeout(() => block.classList.remove('fn-at'), 2200);
+  };
+
+  // In the capture phase, so that a click that this script cancels reaches no other script as a move in the page.
+  document.addEventListener('click', (e) => {
+    const a = markOf(e.target);
+    if (a && card.contains(a)) { e.preventDefault(); show(a, owner ?? a); return; }
+    const link = e.target.closest?.('a.fn, a.fn-back');
+    // A finger has no hover: the first tap shows the card, and a tap on the same mark closes it. Keys and a mouse go to the line.
+    if (inText(a) && e.detail > 0 && lastPointer !== 'mouse') {
+      e.preventDefault();
+      if (owner === a && !card.hidden) hide();
+      else { hide(); owner = a; pinned = true; show(a); }
+      return;
+    }
+    if (link) setTimeout(() => flash(link.getAttribute('href')), 0);
+    if (!card.contains(e.target) || e.target.closest('a')) hide();
+  }, true);
+
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || card.hidden) return;
+    e.stopImmediatePropagation();
+    hide();
+  }, true);
+  addEventListener('scroll', () => { if (!card.hidden) hide(); }, { passive: true });
+  addEventListener('resize', () => { if (!card.hidden) hide(); });
+  addEventListener('hashchange', () => flash());
+  flash();
+}

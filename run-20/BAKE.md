@@ -1,0 +1,43 @@
+# BAKE — run 20, footnote marks (2026-12-28)
+Goal: a footnote mark in the book text (`*`, `**`, `***`, `[*]`, `[7]`) is a link to its footnote line. A mouse over it, a tap on it or keyboard focus shows the line on a card. A click goes to the line, and the mark of the line goes back. The owner asked: “make asterisk footnotes (and maybe others?) clickable / hoverable (mobile too)”.
+Budget: 2.5 hours, started 2026-12-28T11:05:00Z
+Lead: Fable 5.2; workers: Sonnet (the checks), a fresh Sonnet reviewer
+This record is apart from the main `BAKE.md` because run 18 has that file open in another session. Run 19 (glossary cards on a tap) has `run-19/BAKE.md` on its own branch.
+Your call: a mark gets a link only when a footnote line with the same mark is in its own section, so a mark with no line stays plain text. Numbered notes go in too. The site adds no word. The PDFs and the EPUBs do not change. A mark in a heading gets no link.
+Don't touch: Mark's words, the About page, the block “preview card” of `app.js` and the `.gl` rules (run 19), the main `BAKE.md` (run 18).
+
+## Rubric
+- [ ] Each footnote mark that is a link points at a footnote line on its own page with the same mark, each such line links back to a mark, and no id is there twice (mechanical: `npm run check:footnotes` on the built pages, with the list of all pairs as its output)
+- [ ] No word of Mark's changes, and the older checks pass: text, links, notice, altered, glossary, pdf, epub, pages, para, highlights, sync and the self-test (mechanical: the commands on a server, or `checks.yml` says `RESULT: success`)
+- [ ] In Chrome at 1409 px with a mouse: the card shows the words of the footnote line on hover, a click goes to the line, and the mark of the line goes back. At 390 px with touch: a tap shows the card inside the window with no sideways scroll, and a tap outside closes it (mechanical: the Chrome journey of `check:footnotes` on a server)
+- [ ] Paragraph mode still shows each word, and a click on a mark there goes to the chunk of the footnote line (mechanical: `check:para`, and one step of the Chrome journey)
+- [ ] The live site passes the same journey from a fresh reviewer's own script (mechanical: the reviewer's run against the live address)
+- [ ] No pair in the list is wrong: a fresh reader of the list finds no mark that points at a line that is not its footnote (judgement: a fresh reviewer with the list and the pages)
+- [ ] The look of a mark is one of three or four compared looks, it reads as a thing to tap on a phone, and it uses no hue of a section's state (judgement: the pictures of the looks, the pick and the reason in Decisions)
+
+## Tasks
+| Task | Owner | Owned files | Acceptance check | Status |
+|---|---|---|---|---|
+| The marker, the card, the styles, the three pages | lead | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, the pages, `Base.astro` | a build on a server, the pair list | built, not yet checked |
+| The checks | Sonnet worker | `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `package.json` | both pass on a server, and fail on a broken copy | not started |
+| The looks of a mark | lead | pictures on a server | 3 or 4 looks at 1409 px and 390 px, light and dark | not started |
+| Review | fresh Sonnet reviewer | none | each rubric line with evidence | not started |
+
+## Decisions
+| Decision | Default taken | How to reverse |
+|---|---|---|
+| Which marks | Asterisks (1 to 6, also `[*]` and `(*)`) and numbers in square brackets | Take a form out of `marksOf()` in `src/lib/footnotes.js` |
+| A mark with no footnote line | Plain text, no link | None needed |
+| An asterisk and a heading | An asterisk finds its line only under its own heading. Without this rule, appendix 5 tied a mark to a line under a later heading that starts with `(*` | Remove the test of `under` in `footnoteMarker()` |
+| Two notes with one number | The note right under its paragraph takes only a number in the three lines before it, and the list at the end takes the others. The neuroscience section has `[1]` twice | `NEAR` in `footnoteMarker()` |
+| An element for the mark | An `a` with an `href`, so that the link works with no script and with the keyboard | Change the two templates in `footnoteMarker()` and the pattern `added` |
+| Own card | A second element `#fn-card` with its own script, because run 19 changes the preview card at the same time | Fold `fn.js` into the preview card of `app.js` later |
+| Touch | A tap shows the card and does not go to the line. On the card, the mark of the line is the link to the line | The click listener in `src/scripts/fn.js` |
+
+## Correction ladder
+| Mistake (seen twice) | Rung fixed at | Where |
+|---|---|---|
+
+## Log
+- 11:05Z The survey of the book (version of 21 Dec): about 40 asterisk footnote lines and 58 numbered ones have a mark that points at them. Lines that start with `*` are often something else: a rule between parts (`*`, `***`), a list written with `(*)`, a correction in a chat.
+- 11:50Z The marker gives 98 footnote lines and 112 marks on 38 pages. Two wrong pairs of the first version are gone (see Decisions).
