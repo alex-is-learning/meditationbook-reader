@@ -8,7 +8,7 @@
   .prose a.fn::after, .prose a.fn-back::after { content: ""; position: absolute; inset: -12px -7px; }
 }
 
-#fn-card { position: fixed; z-index: 8; box-sizing: border-box; width: min(380px, calc(100vw - 24px)); overflow: auto; overscroll-behavior: contain; background: var(--lift); border: 1px solid var(--mute); border-radius: 4px; padding: 12px 16px; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; box-shadow: 0 4px 18px rgb(0 0 0 / .1); }
+#fn-card { position: fixed; z-index: 8; box-sizing: border-box; width: max-content; min-width: 150px; max-width: min(380px, calc(100vw - 24px)); overflow: auto; overscroll-behavior: contain; background: var(--lift); border: 1px solid var(--mute); border-radius: 4px; padding: 12px 16px; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; box-shadow: 0 4px 18px rgb(0 0 0 / .1); }
 #fn-card a { color: var(--link); }
 #fn-card a.fn, #fn-card a.fn-back { text-decoration: none; }
 #fn-card :is(ul, ol) { margin: 6px 0 0; padding-left: 1.2em; }
