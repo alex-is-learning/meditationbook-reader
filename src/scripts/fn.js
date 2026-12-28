@@ -129,7 +129,13 @@ if (card) {
     hide();
   }, true);
   addEventListener('scroll', () => { if (!card.hidden) hide(); }, { passive: true });
-  addEventListener('resize', () => { if (!card.hidden) hide(); });
+  // A phone changes the height of its window when its address bar hides or shows. Only a new width closes the card.
+  let width = innerWidth;
+  addEventListener('resize', () => {
+    if (card.hidden) return;
+    if (innerWidth !== width || !owner) hide(); else place(owner);
+    width = innerWidth;
+  });
   addEventListener('hashchange', () => flash());
   flash();
 }
