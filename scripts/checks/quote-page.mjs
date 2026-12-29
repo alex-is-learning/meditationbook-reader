@@ -23,12 +23,16 @@ const HELPERS = () => {
       seen += n.data.length;
     }
   };
-  const L = (c) => !!c && /[\p{L}\p{N}\p{M}'’]/u.test(c);
+  // A word: letters and digits, with single joiners between them ("not-self", "10,000", "don’t"). Found as whole tokens, which is not how the site finds them.
+  const inside = (t) => {
+    const all = [...t.matchAll(/[\p{L}\p{N}\p{M}]+(?:[-\u2011/.,_'’][\p{L}\p{N}\p{M}]+)*/gu)].map((m) => [m.index, m.index + m[0].length]);
+    return (k) => all.some(([a, z]) => a < k && k < z);
+  };
   // The first place at or after n that is not inside a word, in paragraph i.
-  window.__whole = (i, n) => { const t = ps()[i].textContent; while (n < t.length && L(t[n - 1]) && L(t[n])) n++; return n; };
+  window.__whole = (i, n) => { const t = ps()[i].textContent, cut = inside(t); while (n < t.length && cut(n)) n++; return n; };
   // Selects from inside one word to inside a later word of paragraph i. Returns those characters, and the same made wider to whole words.
   window.__mid = (i) => {
-    const t = ps()[i].textContent, cut = (k) => L(t[k - 1]) && L(t[k]);
+    const t = ps()[i].textContent, cut = inside(t);
     let a = 3; while (!cut(a)) a++;
     let b = a + 40; while (!cut(b)) b++;
     let A = a, B = b; while (A > 0 && cut(A)) A--; while (B < t.length && cut(B)) B++;

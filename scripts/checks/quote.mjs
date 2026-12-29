@@ -36,8 +36,13 @@ const all = map.v.flatMap((v) => v.s.map(([id, , , title]) => ({ id, title, n: v
 const main = all.find((s) => sectionOf(s.id).t.length >= 3000 && sectionOf(s.id).i.length);
 const data = sectionOf(main.id);
 // A card is made of whole words. Each passage here is made wider to whole words, by a rule that is written again here.
-const letter = (c) => !!c && /[\p{L}\p{N}\p{M}'’]/u.test(c) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(c);
-const cuts = (t, k) => k > 0 && k < t.length && letter(t[k - 1]) && letter(t[k]);
+// A word here: letters and digits, with single joiners between them. Found as whole tokens, which is not how the site finds them.
+const TOKEN = /[\p{L}\p{N}\p{M}]+(?:[-\u2011/.,_'’][\p{L}\p{N}\p{M}]+)*/gu, CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const tokens = new Map();
+const cuts = (t, k) => {
+  if (!tokens.has(t)) tokens.set(t, [...t.matchAll(TOKEN)].map((m) => [m.index, m.index + m[0].length]));
+  return tokens.get(t).some(([a, z]) => a < k && k < z) && !CJK.test(t[k - 1]) && !CJK.test(t[k]);
+};
 const pick = (from, length, t = data.t) => {
   let a = from, z = from + length;
   while (cuts(t, a)) a--;
@@ -89,6 +94,16 @@ const inside = (from) => { let k = from; while (!cuts(data.t, k)) k++; return k;
 const whole = pick(300, 70);
 await noCard('a passage that starts inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, inside(whole.start + 1), whole.end), c: 2 }));
 await noCard('a passage that ends inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, whole.start, inside(whole.end - 12)), c: 2 }));
+// The second part of a word with a hyphen is not a whole word.
+const joined2 = all.map((s) => ({ id: s.id, t: sectionOf(s.id).t })).map((s) => ({ ...s, m: /\p{L}{3}-\p{L}{4}/u.exec(s.t) })).find((s) => s.m && s.t.length > s.m.index + 200);
+if (joined2) {
+  const from = joined2.m.index + 4, to = pick(from + 40, 20, joined2.t).end;
+  await noCard(`a passage that starts after the hyphen of a word gives no card (section ${joined2.id})`, quotePath('map', joined2.id, { ...quoteAt({ text: joined2.t }, from, to), c: 2 }));
+  const before = pick(Math.max(0, joined2.m.index - 60), 20, joined2.t).start;
+  await noCard('a passage that ends before the hyphen of a word gives no card', quotePath('map', joined2.id, { ...quoteAt({ text: joined2.t }, before, joined2.m.index + 3), c: 2 }));
+  const grown = pick(from, to - from, joined2.t);
+  ok('the same passage with the whole word gives a card', grown.start < from && grown.end === to && joined(cardFor(quotePath('map', joined2.id, grown))) === joined2.t.slice(grown.start, to));
+} else ok('the book holds a word with a hyphen', false);
 // locate() finds a passage of 80 characters or more by its two ends. The card then shows the book's words, not the link's.
 const middle = pick(100, 120);
 const changed = quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` });
@@ -98,8 +113,10 @@ ok('a passage of 80 to 160 characters with its middle changed draws the words of
 await noCard('a long link with a made-up first part gives no card', quotePath('map', main.id, { ...long, q: 'zzqzz '.repeat(10) + long.q.slice(60) }));
 const hand = (v) => `/q/map/${main.id}/${Buffer.from(JSON.stringify(v)).toString('base64url')}/`;
 await noCard('a long link with ends shorter than this site writes gives no card', hand({ a: data.t.slice(400, 405), z: data.t.slice(900, 905), l: 500 }));
-const swapped = cardFor(quotePath('map', main.id, { ...long, q: long.q.slice(0, 60) + 'zzqzz '.repeat(80) + long.q.slice(-60) }));
-ok('a long link with real ends draws the words of the book between them', !!swapped && data.t.includes(joined(swapped)) && joined(swapped) === data.t.slice(long.start, long.end));
+const ends = { a: long.q.slice(0, 60), z: long.q.slice(-60), p: long.p.slice(-16), x: long.x.slice(0, 16), c: 2 };
+const real = cardFor(hand({ ...ends, l: long.q.length }));
+ok('a long link with real ends and the real length draws the words of the book between them', !!real && joined(real) === data.t.slice(long.start, long.end));
+await noCard('a long link with real ends and a length that is not the length between them gives no card', hand({ ...ends, l: long.q.length + 120 }));
 const huge = all.map((s) => ({ ...s, t: sectionOf(s.id).t })).find((s) => s.t.length >= 3000);
 await noCard('a passage of more than 2,000 characters gives no card', quotePath('map', huge.id, pick(100, 2500, huge.t)));
 
