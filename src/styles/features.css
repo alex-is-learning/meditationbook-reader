@@ -22,6 +22,11 @@
 .feat-group { background: var(--g-tint); border-radius: 10px; padding: 16px 18px 18px; margin-bottom: 16px; scroll-margin-top: 56px; }
 .feat-group h2 { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-style: italic; margin-bottom: 12px; }
 .feat-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 10px; }
+/* Six cards are two rows of three, and five are one row, so that no card stands alone in a row. */
+@media (min-width: 1100px) {
+  .feat-group ul:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, 1fr); }
+  .feat-group ul:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, 1fr); }
+}
 .feat-group[data-group=not] { padding-inline: 0; border-top: 1px solid var(--rule); border-radius: 0; padding-top: 20px; margin-top: 26px; }
 
 .feat { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; gap: 7px 10px; padding: 13px 15px 11px; border-radius: 7px; background: var(--bg); }
@@ -36,14 +41,22 @@
 
 .feat-glyph { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 30px; height: 26px; padding: 0 7px; border-radius: 5px; background: var(--g-tint); color: var(--g-mark); font: 600 13px/1 var(--sans); font-variant-emoji: text; white-space: nowrap; }
 [data-group=take] .feat-glyph, [data-group=not] .feat-glyph { box-shadow: inset 0 0 0 1px var(--rule); background: none; }
-.feat-glyph kbd { margin: 0; color: inherit; border-color: currentColor; font-weight: 400; }
-.feat-glyph i { width: 9px; height: 9px; }
+/* A key is not a kbd element here: the site hides each kbd on a touch screen, and the glyph must stay. */
+.feat-key { min-width: 9px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 3px; font: 400 12px/1 var(--sans); text-align: center; }
+.feat-glyph[data-kind=key] { background: none; padding: 0; min-width: 0; }
+.feat-glyph[data-kind=squares] { background: var(--bg); box-shadow: inset 0 0 0 1px var(--rule); }
+.feat-glyph i { width: 10px; height: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
 .feat-glyph u { text-decoration: underline dotted; text-underline-offset: 3px; font-weight: 400; }
 .feat-glyph b { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 
 @media (max-width: 700px) {
   .feats { padding: 24px 16px 36px; }
   .feat-group { padding: 13px 12px 14px; }
-  .feat-group[data-group=not] { padding-inline: 0; }
+  /* Six cards are two rows of three, and five are one row, so that no card stands alone in a row. */
+@media (min-width: 1100px) {
+  .feat-group ul:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, 1fr); }
+  .feat-group ul:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, 1fr); }
+}
+.feat-group[data-group=not] { padding-inline: 0; }
   .feat a[data-try] { padding: 9px 0 7px; }
 }
