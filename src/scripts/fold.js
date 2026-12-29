@@ -2,12 +2,21 @@
 // The build marks each line that can fold (data-fold is its level, data-fk its key). This script adds the button and hides the range.
 // Only a click on a button changes what is stored. A link, a search in the page or Paragraph mode opens a fold for this view only.
 const STORE = 'mfcstcm_fold_v1';
+// app.js leaves the words of a search here when a reader opens a hit: { at: the address of the page, q: the words }. It is read once.
+const FOUND = 'mfcstcm_found_v1';
 // hidden="until-found" lets the browser's own find-in-page look in folded text. A table or an inline element keeps its content on the screen with it.
 const FINDABLE = new Set(['P', 'UL', 'OL', 'BLOCKQUOTE', 'DIV', 'PRE', 'DL', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const root = document.documentElement;
 const article = document.querySelector('article.page');
 const section = document.querySelector('[data-mark]')?.dataset.mark;
 const lines = article && section ? [...article.querySelectorAll('.prose[data-book] > [data-fold][data-fk], .sub > h2[data-fold][data-fk]')] : [];
+let sought = [];
+try {
+  const found = JSON.parse(sessionStorage.getItem(FOUND));
+  sessionStorage.removeItem(FOUND);
+  // The start of each word, as the search of app.js takes it.
+  if (found?.at === location.pathname) sought = String(found.q).toLowerCase().split(/\s+/).filter((w) => w.length > 2).map((w) => w.slice(0, Math.max(4, Math.ceil(w.length * 0.7))));
+} catch {}
 
 if (lines.length) {
   const until = 'onbeforematch' in HTMLElement.prototype;
@@ -107,6 +116,8 @@ if (lines.length) {
     sync(target) { if (target) reveal(target); paint(); },
   };
 
+  // A reader who comes from the site's search finds a folded part open when it holds a word of the search.
+  if (sought.length) for (const [key, f] of folds) if (folded(key) && f.els.some((el) => { const t = el.textContent.toLowerCase(); return sought.some((w) => t.includes(w)); })) peek.add(key);
   paint();
   document.getElementById('fd-pre')?.remove();
   toHash();

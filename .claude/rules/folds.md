@@ -9,6 +9,7 @@ paths:
   - "src/layouts/Base.astro"
   - "src/scripts/para.js"
   - "src/scripts/hl-page.js"
+  - "src/scripts/app.js"
 ---
 
 # Folds
@@ -44,6 +45,7 @@ On a section page a reader can fold the text below a heading. The owner asked fo
 - Before the first paint, the inline script in the `<head>` of `Base.astro` reads that item and writes a style element (`#fd-pre`) that hides the stored ranges of this section, so a page with a fold does not show its whole text first. It does not do so when Paragraph mode starts. `fold.js` removes that element when it has put the classes on the page. If `fold.js` is not there after 4 seconds, the inline script removes the element, so that no text stays hidden with no button to open it.
 - A hidden element has `hidden="until-found"` where the browser knows it (the test is `'onbeforematch' in HTMLElement.prototype`), so the browser's own find-in-page looks in folded text. The browser then sends `beforematch`, and the script opens that fold. This is only for the tags in `FINDABLE` of `fold.js`: a table or an inline element keeps its content on the screen with that attribute. Each other element, and each element in a browser without it, has only the class (`display: none`).
 - These open a fold for this view of the page only: a `#` part in the address at load, a `hashchange`, a click on a link with a `#` address in the page (a footnote mark is one), a link to a highlight and a shared passage (`hl-page.js` calls `reveal()` before it scrolls), `beforematch`, and Esc from Paragraph mode on a chunk in a folded range. The stored item does not change, so a reload folds the part again: a fold is the reader's own choice, and a search for a word must not undo it. A click on the button of such a line folds it again.
+- The site's own search (`/`) opens a section at its top. When a reader opens a hit in the text of a section (`a[data-text]`, not a hit in a title), `app.js` puts the words of the search in `sessionStorage` under `mfcstcm_found_v1` (`{ at, q }`: the address of the page and the words). `fold.js` reads the item once and removes it. On the page with that address, each folded range that holds the start of a word of the search (3 letters or more, the first 70% of the word and 4 letters at least, as the search of `app.js` takes it) is open for this view.
 - Paragraph mode ignores folds. Its hard rule is that a reader misses no part of a section, and a reader in the mode sees one chunk and no sign of a folded part. While `<html>` has the class `pm`, no element has `fd-off` or `hidden`, and the buttons do not show. `para.js` calls `window.mfFold?.sync()` after it adds the class and `window.mfFold?.sync(target)` after it removes it. The stored folds do not change, and they are on the page again when the mode ends.
 - A print shows each part (`beforeprint` and `afterprint`).
 - `window.mfFold` (`closed()`, `set(key, shut)`, `reveal(node)`, `sync(target)`) is for `para.js`, `hl-page.js` and the checks. `closed()` gives the keys of the lines that are folded on the screen now. `reveal(node)` opens, for this view, each fold that hides the node and says if it opened one.

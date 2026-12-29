@@ -636,7 +636,7 @@ async function find(q) {
   const seen = new Set(named.map((x) => x.url));
   const text = (await byText(q).catch(() => [])).filter((x) => !seen.has(x.url));
   if (mine !== run) return;
-  hits.append(...text.map(hit));
+  hits.append(...text.map((x) => { const li = hit(x); li.firstChild.dataset.text = ''; return li; }));
   $('.none').hidden = hits.children.length > 0;
   search.dataset.done = q;
 }
@@ -653,7 +653,12 @@ search.addEventListener('keydown', (e) => {
   if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('button')) stops[0].focus();
   if (e.key === 'Enter' && document.activeElement === stops[0] && stops[1]) { e.preventDefault(); stops[1].click(); }
 });
-hits.addEventListener('click', () => search.close());
+hits.addEventListener('click', (e) => {
+  // fold.js opens a folded part of the page that holds a word of the search (see "Folds").
+  const a = e.target.closest('a[data-text]');
+  if (a) try { sessionStorage.setItem('mfcstcm_found_v1', JSON.stringify({ at: new URL(a.href).pathname, q: $('input', search).value })); } catch {}
+  search.close();
+});
 
 const say = (t) => { $('[data-said]').textContent = t; };
 $('[data-copy]').addEventListener('click', async () => { try { await navigator.clipboard.writeText(JSON.stringify(load())); say('Copied.'); } catch {} });
