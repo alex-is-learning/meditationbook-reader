@@ -25,12 +25,14 @@
     "check:footnotes:page": "node scripts/checks/fn-page.mjs",
     "check:folds": "node scripts/checks/folds.mjs",
     "check:folds:page": "node scripts/checks/fold-page.mjs",
+    "check:features": "node scripts/checks/features.mjs",
+    "check:features:page": "node scripts/checks/features-page.mjs",
     "check:para":"node scripts/checks/para.mjs",
     "check:quote": "node scripts/checks/quote-draw.mjs && node scripts/checks/quote.mjs && node scripts/checks/quote-text.mjs && node scripts/checks/quote-page.mjs",
     "check:pdf": "node scripts/checks/pdf.mjs",
     "check:epub": "node scripts/checks/epub.mjs",
-    "check:chrome": "npm run check:pages && npm run check:highlights && npm run check:para && npm run check:footnotes:page && npm run check:folds:page && npm run check:quote",
-    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:footnotes && npm run check:folds && npm run check:pdf && npm run check:epub"
+    "check:chrome": "npm run check:pages && npm run check:highlights && npm run check:para && npm run check:footnotes:page && npm run check:folds:page && npm run check:quote && npm run check:features:page",
+    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:footnotes && npm run check:folds && npm run check:pdf && npm run check:epub && npm run check:features"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

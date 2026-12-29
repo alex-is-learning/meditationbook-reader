@@ -105,6 +105,48 @@ for (const [label, from, to, expect] of foldMutations) {
   must(`folds catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
 }
 
+// check:features gets a small site of its own, with a short features file: one link to a fixed page, one picked section and one feature with no link.
+const feats = path.join(tmp, 'feats');
+const featFile = path.join(tmp, 'features.json');
+const featList = {
+  title: 'Features', intro: 'What the site adds.', try: 'Try it',
+  groups: [{ id: 'find', title: 'Find', features: [
+    { id: 'tour', name: 'Tour', line: 'A list of picks.', href: '/tour/' },
+    { id: 'folds', name: 'Folds', line: 'Fold a part away.', pick: 'folds' },
+    { id: 'words', name: 'Words', line: 'No word changes.' },
+  ] }],
+};
+const featPage = (body, head = '') => `<!doctype html><html><head>${head}</head><body><main>${body}</main><footer data-notice><a data-feats href="/features/">Features</a></footer></body></html>`;
+const featItem = (f, href) => `<li data-feature="${f.id}"><h3 data-name>${f.name}</h3><p data-line>${f.line}</p>${href ? `<a data-try href="${href}">Try it</a>` : ''}</li>`;
+const [fTour, fFolds, fWords] = featList.groups[0].features;
+for (const [rel, html] of [
+  ['features/index.html', featPage(`<div data-features><h1>Features</h1><p data-intro>What the site adds.</p><nav class="feat-jump"><a href="#find">Find</a></nav><section data-group="find" id="find"><h2>Find</h2><ul>${featItem(fTour, '/tour/')}${featItem(fFolds, '/v/1/s0/')}${featItem(fWords)}</ul></section></div>`, '<meta name="robots" content="noindex">')],
+  ['tour/index.html', featPage('<section class="tour" id="q1"></section>')],
+  ['v/1/s0/index.html', featPage(`<article><div data-book>${[1, 2, 3].map((k) => `<h3 data-fold="3" data-fk="k${k}">Part ${k}</h3><p>some words of the book here</p>`).join('')}</div></article>`)],
+  ['about/index.html', featPage('<p data-about-feats><a href="/features/">features page</a></p>')],
+]) {
+  fs.mkdirSync(path.dirname(path.join(feats, rel)), { recursive: true });
+  wr(feats, rel, html);
+}
+fs.writeFileSync(featFile, JSON.stringify(featList));
+r = run('features.mjs', { DIST_DIR: feats, FEATURES_FILE: featFile });
+must('baseline features passes', r.status === 0, '\n' + r.out.slice(-800));
+const featMutations = [
+  ['a "Try it" link whose page lacks the proof', 'tour/index.html', 'class="tour"', 'class="other"', /tour: \/tour\/ does not hold the proof/],
+  ['a feature of the file that is missing from the page', 'features/index.html', featItem(fWords), '', /features of the group "find"/],
+  ['a sentence that differs from the file', 'features/index.html', 'Fold a part away.', 'Fold any part away.', /folds: \[data-line\]/],
+  ['a section address in features.json', null, '"href":"/tour/"', '"href":"/v/1/s0/"', /names a section address/],
+];
+for (const [label, rel, from, to, expect] of featMutations) {
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(feats, d, { recursive: true });
+  let list = featFile;
+  if (rel) wr(d, rel, rd(d, rel).replace(from, to));
+  else { list = path.join(d, 'features.json'); fs.writeFileSync(list, JSON.stringify(featList).replace(from, to)); }
+  const x = run('features.mjs', { DIST_DIR: d, FEATURES_FILE: list });
+  must(`features catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
+
 const repo = path.join(tmp, 'repo');
 fs.mkdirSync(repo);
 const genv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
