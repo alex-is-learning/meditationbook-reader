@@ -238,7 +238,8 @@ const opens = async (p, l, sel, name) => {
   await wait(300);
   const tall = await p.$eval(sel, (e) => e.getBoundingClientRect().height > 0);
   const left = (await closed(p)).includes(l.key);
-  const kept = !!(await stored(p))?.[await sid(p)]?.[l.key];
+  // The stored value is an empty string when the range goes to the end.
+  const kept = (await stored(p))?.[await sid(p)]?.[l.key] !== undefined;
   // A reveal is for this view: the stored item stays.
   ok(name, tall && !left && kept && (await isOpen(p, l)), `height ${tall ? 'above 0' : '0'}, closed() ${left ? 'still holds' : 'does not hold'} the key, stored ${kept}`);
 };
@@ -412,7 +413,7 @@ await step('10 Paragraph mode', async () => {
     return e.getBoundingClientRect().height;
   }, { key: l.key, part: spot.part });
   ok('10 Escape on a chunk in the fold opens it', !(await closed(p)).includes(l.key) && height > 0, `height ${height}, closed ${await closed(p)}`);
-  ok('10 and the fold stays stored', !!(await stored(p))?.[await sid(p)]?.[l.key], await state(p));
+  ok('10 and the fold stays stored', (await stored(p))?.[await sid(p)]?.[l.key] !== undefined, await state(p));
   await p.reload({ waitUntil: 'load' });
   ok('10 a reload folds it again', await isShut(p, l), JSON.stringify(await look(p, l)));
   await p.close();

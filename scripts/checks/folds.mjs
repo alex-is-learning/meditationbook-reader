@@ -7,7 +7,8 @@ import { parse } from 'parse5';
 import { distDir, listFiles, kids, attr, hasAttr, routeOf, report } from './lib.mjs';
 
 const KEY = /^[0-9a-z]{8,13}(-\d+)?$/;
-const MIN_PAGES = 25, MIN_LINES = 150;
+// Well under the real numbers: the daily sync runs this check, and one changed heading must not stop it.
+const MIN_PAGES = 15, MIN_LINES = 100;
 const SMALL_PARTS = 100, MAX_WORDS = 20, REPEATED = 0.4;
 
 const classes = (n) => (attr(n, 'class') ?? '').split(/\s+/);
