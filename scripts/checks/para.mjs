@@ -863,10 +863,10 @@ const numbersOf = (p) => p.evaluate((sel) => [...document.querySelectorAll(sel)]
 }), TOPS);
 const stepNow = (p) => p.evaluate(() => window.mfPara.i);
 const storageKeys = (p) => p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
-const words = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel)?.cloneNode(true); e?.querySelectorAll('kbd').forEach((k) => k.remove()); return e?.textContent.replace(/\s+/g, ' ').trim() ?? null; }, sel);
+const wordsOf = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel)?.cloneNode(true); e?.querySelectorAll('kbd').forEach((k) => k.remove()); return e?.textContent.replace(/\s+/g, ' ').trim() ?? null; }, sel);
 const firstLine = async (p) => ({
-  para: (await rendered(p, '.lede button[data-para]')) ? await words(p, '.lede button[data-para]') : null,
-  random: (await rendered(p, '.lede button[data-item-random]')) ? await words(p, '.lede button[data-item-random]') : null,
+  para: (await rendered(p, '.lede button[data-para]')) ? await wordsOf(p, '.lede button[data-para]') : null,
+  random: (await rendered(p, '.lede button[data-item-random]')) ? await wordsOf(p, '.lede button[data-item-random]') : null,
 });
 // The buttons of a practice that are on the screen.
 const practiceControls = (p) => p.evaluate(() => [...document.querySelectorAll('button')]
