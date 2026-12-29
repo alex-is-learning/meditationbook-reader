@@ -136,7 +136,8 @@ else {
       const r = (c.item ?? c.units[0].el).getBoundingClientRect();
       const top = r.top + scrollY;
       const shownAt = Math.max(high, Math.min(high + (low - high) * (top / height), innerHeight - r.height - 8));
-      c.at = k ? Math.min(1, Math.max(0, (top - shownAt) / max)) : 0;
+      // The value 1 means the end panel. In a tall window the last steps come to 1 or more, so each one gets a value of its own under 1.
+      c.at = k ? Math.min(1 - (chunks.length - k) * 1e-7, Math.max(0, (top - shownAt) / max)) : 0;
     });
     root.classList.add(...held);
   }
