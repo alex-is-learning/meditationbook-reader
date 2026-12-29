@@ -29,6 +29,7 @@
     "check:quote": "node scripts/checks/quote-draw.mjs && node scripts/checks/quote.mjs && node scripts/checks/quote-text.mjs && node scripts/checks/quote-page.mjs",
     "check:pdf": "node scripts/checks/pdf.mjs",
     "check:epub": "node scripts/checks/epub.mjs",
+    "check:chrome": "npm run check:pages && npm run check:highlights && npm run check:para && npm run check:footnotes:page && npm run check:folds:page && npm run check:quote",
     "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:footnotes && npm run check:folds && npm run check:pdf && npm run check:epub"
   },
   "dependencies": {
