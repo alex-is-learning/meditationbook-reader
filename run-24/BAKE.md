@@ -44,8 +44,10 @@ Don't touch: Mark's words, the owner's text on the About page (one new line only
 
 ## Log
 - 06:57 UTC. Run 24 starts. Worktree `meditationbook-reader-features`, branch `features` from `cfa657d`. Run 23 (the items view) is live in its own worktree and is not touched.
-- 07:20 UTC. A Sonnet worker made a list of 69 reader-facing things from the 16 topic files and the page code (a file outside the repo). The lead chose 32 for the page and wrote the sentences from that list.
-- 07:45 UTC. First commit `a52409f`. A build on a server (no PDFs) passed, and each link had a real page. The limit of the demo section went from 600 to 400 words (`0aa83a1`).
-- 08:05 UTC. The lead's own journey (a script that is not in the repo) against the preview of `3779270`: 8 of 8 `try` links do their thing at 1409 px, 7 of 7 at 390 px with touch (the link of Paragraph mode is hidden there), 5 odd addresses do nothing, no page error. The owner got the preview address at this point.
-- 08:20 UTC. Three layouts as pictures; C (four columns) is in `d3be210` and `dd629f3`. Glyph faults seen in the first pictures and corrected: a `kbd` glyph was empty on a touch screen, the squares of the highlights did not show on a pink chip, and one symbol had no shape in the font.
+- 07:02 UTC. A Sonnet worker made a list of 69 reader-facing things from the 16 topic files and the page code (a file outside the repo). The lead chose 32 for the page and wrote the sentences from that list.
+- 07:06 UTC. First commit `a52409f`. A build on a server (no PDFs) passed, and each link had a real page. The limit of the demo section went from 600 to 400 words (`0aa83a1`).
+- 07:12 UTC. The lead's own journey (a script that is not in the repo) against the preview of `3779270`: 8 of 8 `try` links do their thing at 1409 px, 7 of 7 at 390 px with touch (the link of Paragraph mode is hidden there), 5 odd addresses do nothing, no page error. The owner got the preview address at this point.
+- 07:16 UTC. Three layouts as pictures; C (four columns) is in `d3be210` and `dd629f3`. Glyph faults seen in the first pictures and corrected: a `kbd` glyph was empty on a touch screen, the squares of the highlights did not show on a pink chip, and one symbol had no shape in the font.
+- 07:24 UTC. `npm run check` on a server against the build of `f49bb07` (with PDFs and EPUBs): text, links, notice, altered, glossary, footnotes, folds, PDF and EPUB all pass, so the new page and the foot link break no older check.
+- 07:27 UTC. The lead's journey again, against the preview of `e58033b`: all pass. At 390 px with touch the links of Paragraph mode and of the keys do not show, as designed.
 
