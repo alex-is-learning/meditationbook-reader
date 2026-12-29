@@ -112,7 +112,7 @@ The state of a section is its colour on every page. Alex chose this on 18 Dec 20
 1. `scripts/fetch-upstream.mjs` gets the book into `.upstream/`. Vercel and local builds get the commit in `upstream-state.json`, which passed the checks. Only the daily sync sets `SYNC` and gets the newest one.
 2. `scripts/compile-book.mjs` reads the file list from `m.sh`, the tree from his Full Table of Contents, and writes `src/generated/book.json`, `anchors.json` and `warnings.json`.
 3. `src/pages/` renders it. `src/config/volumes.json` is the only hand-made data: which contents entry is which volume.
-4. `.github/workflows/sync.yml` runs each day at 06:17 UTC. If the book changed and the checks pass, it commits `upstream-state.json`, and the push makes Vercel deploy. If something needs a person, it keeps one open GitHub issue. A failed sync leaves the old version live.
+4. `.github/workflows/sync.yml` runs each day at 06:17 UTC. If the book changed and the checks pass, it commits `upstream-state.json`, and the push makes Vercel deploy. If something needs a person, it keeps one open GitHub issue. That issue is the only signal, so the owner's GitHub watch setting for this repo must stay "Watching" (it was "Ignore" until 29 Dec 2026): `gh api repos/{owner}/{repo}/subscription` must say `"subscribed": true`. A failed sync leaves the old version live.
 
 A new top-level contents entry that matches no volume goes to volume 0, "recently moved". An appendix file with no heading id gets its file name as the address. Nothing is dropped.
 
