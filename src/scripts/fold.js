@@ -101,8 +101,9 @@ if (lines.length) {
   const named = (hash) => { if (!hash || hash.length < 2) return null; try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; } };
   const toHash = () => { const el = named(location.hash); if (el && reveal(el)) el.scrollIntoView(); };
   addEventListener('hashchange', toHash);
-  // In the capture phase on the window, so that the fold is open before the browser or another script scrolls to the target.
-  addEventListener('click', (e) => { const a = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null; if (a) reveal(named(a.getAttribute('href'))); }, true);
+  // The last listener of a click, and still before the browser goes to the target. A click that another script cancelled goes nowhere
+  // (a tap on a footnote mark only shows its card), so it opens no fold.
+  addEventListener('click', (e) => { const a = !e.defaultPrevented && e.target instanceof Element ? e.target.closest('a[href^="#"]') : null; if (a) reveal(named(a.getAttribute('href'))); });
   article.addEventListener('beforematch', (e) => reveal(e.target));
   addEventListener('beforeprint', () => { printing = true; paint(); });
   addEventListener('afterprint', () => { printing = false; paint(); });

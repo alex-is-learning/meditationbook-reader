@@ -276,6 +276,20 @@ await step('8b a footnote mark', async () => {
   await opens(p, l, byId(l.note), '8b a click on a footnote mark opens the fold of its line');
 });
 
+await step('8f a tap on a footnote mark', async () => {
+  const l = lines.find((x) => x.note);
+  if (!l) { console.log('note: no such pair, skipped'); return; }
+  const p = await visit(l.route, { w: 390, h: 844, touch: true });
+  await press(p, l);
+  const at = await p.$eval(`a.fn[href="#${l.note}"]`, (a) => { a.scrollIntoView({ block: 'center' }); const r = a.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await wait(300);
+  await p.touchscreen.tap(at.x, at.y);
+  await wait(400);
+  const got = await p.evaluate((key) => ({ card: !document.getElementById('fn-card').hidden, shut: window.mfFold.closed().includes(key) }), l.key);
+  // A tap only shows the card, so the reader goes nowhere and the fold stays.
+  ok('8f a tap on a footnote mark shows its card and opens no fold', got.card && got.shut, JSON.stringify(got));
+});
+
 await step('8c beforematch', async () => {
   const p = await visit(metaRoute);
   await press(p, meta);
