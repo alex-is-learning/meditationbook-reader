@@ -1173,4 +1173,32 @@ for (const { id, path: itemPath } of itemBuilt) {
   }
 }
 
+// Line 14: in a tall window the page cannot scroll the last items to their place, and a reload still keeps the step.
+for (const { id, path: itemPath } of itemBuilt) {
+  for (const size of [{ w: 1024, h: 1366 }, { w: 2560, h: 1440 }]) {
+    const c = await browser.createBrowserContext();
+    const q = await open(itemPath, { ...size, context: c });
+    await ready(q);
+    await q.click('button[data-para]');
+    await inMode(q);
+    const end = await q.evaluate(() => window.mfPara.n);
+    const last = [];
+    for (let i = end - 1; i > 0 && last.length < 3; i--) {
+      await q.evaluate((i) => window.mfPara.go(i), i);
+      if ((await onScreen(q)).length) last.push(i);
+    }
+    const lost = [];
+    for (const step of [...last, end]) {
+      await q.evaluate((i) => window.mfPara.go(i), step);
+      const was = (await onScreen(q)).map((x) => x.k).join();
+      await q.reload({ waitUntil: 'load' });
+      await ready(q);
+      const same = (await inMode(q)) && (await stepNow(q)) === step && (await onScreen(q)).map((x) => x.k).join() === was;
+      if (!same) lost.push(`step ${step} of ${end} came back as ${await stepNow(q)}`);
+    }
+    ok(`items, ${size.w} by ${size.h}, ${id}: a reload keeps each of the last three items and the end panel`, last.length === 3 && lost.length === 0, lost.join(' | '));
+    await c.close();
+  }
+}
+
 await finish();
