@@ -10,7 +10,7 @@
         { "id": "volumes", "glyph": "1–9", "name": "Nine volumes on one page", "line": "The home page draws the whole book to scale as nine rows of bars, one little block for each section.", "href": "/" },
         { "id": "colours", "glyph": "squares:tour,rough,stub", "name": "Colours that mean something", "line": "Green is Mark’s guided tour, amber is a draft, red is a stub, and a section goes from pale to full colour when you tick it.", "href": "/" },
         { "id": "tour", "glyph": "squares:tour", "name": "Mark’s guided tour", "line": "Mark’s own picks in his own order, under the questions he asks, with a reading time for each.", "href": "/tour/" },
-        { "id": "lens", "glyph": "◑", "name": "Lenses", "line": "Four buttons on the home page and on each volume (All, Guided tour, No drafts or stubs, Unread) fade or hide everything else.", "href": "/", "do": "tour" },
+        { "id": "lens", "glyph": "squares:plain-un,tour,plain-un", "name": "Lenses", "line": "Four buttons on the home page and on each volume (All, Guided tour, No drafts or stubs, Unread) fade or hide everything else.", "href": "/", "do": "tour" },
         { "id": "search", "glyph": "key:/", "name": "Search", "line": "Press / on any page to search the whole book: titles first, then matches in the text.", "href": "/", "do": "search" },
         { "id": "random", "glyph": "die", "name": "Random section", "line": "The die (or the r key) opens a section at random, and never a stub.", "href": "/random/" },
         { "id": "practices", "glyph": "≡", "name": "The .beauty practice page", "line": "Mark’s practices on one page, big and small, under his own headings, with filters and a Random practice button.", "href": "/practices/" },

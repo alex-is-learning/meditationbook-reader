@@ -20,7 +20,7 @@ const glyphOf = (g) => (g.includes(':') ? g.split(':') : [g === 'die' || g === '
             return (
               <li class="feat" data-feature={f.id} data-wide={f.wide ? '' : undefined}>
                 <span class="feat-glyph" data-kind={kind} aria-hidden="true">
-                  {kind === 'key' ? <kbd>{v}</kbd> : kind === 'squares' ? v.split(',').map((c) => <i style={`background:var(--${c})`}></i>) : kind === 'dotted' ? <u>{v}</u> : kind === 'die' ? <Die /> : kind === 'fold' ? <b></b> : v}
+                  {kind === 'key' ? <span class="feat-key">{v}</span> : kind === 'squares' ? v.split(',').map((c) => <i style={`background:var(--${c})`}></i>) : kind === 'dotted' ? <u>{v}</u> : kind === 'die' ? <Die /> : kind === 'fold' ? <b></b> : v}
                 </span>
                 <h3 data-name>{f.name}</h3>
                 <p data-line>{f.line}</p>

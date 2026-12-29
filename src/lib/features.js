@@ -22,7 +22,7 @@ const opening = (s) => htmls(s).some((h) => (h.match(/<p[\s>][\s\S]*?<\/p>/g) ??
 
 // Each rule gives the address of a section that has the thing to show, or nothing.
 const rules = {
-  long: (s) => normal(s) && s.wordCount >= 600 && opening(s) && s.route,
+  long: (s) => normal(s) && s.wordCount >= 400 && opening(s) && s.route,
   folds: (s) => {
     if (!normal(s)) return null;
     const done = markFolds({ id: s.id, title: s.title, body: s.html, parts: s.subItems.map((x) => ({ heading: x.headingHtml, html: x.html })) });
