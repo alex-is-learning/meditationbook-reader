@@ -60,7 +60,7 @@
       "title": "What it doesn’t do",
       "try": "See for yourself",
       "features": [
-        { "id": "words", "glyph": "✕", "name": "Change Mark’s writing", "line": "It doesn’t rewrite or summarise Mark: the sections are his own words, in the order of his table of contents. It leaves out the notes for getting around his one long page (“go up”, “go back”, “scroll down”, and most of the notes at the very top)." },
+        { "id": "words", "glyph": "✕", "name": "Change the book’s words", "line": "It doesn’t rewrite or summarise the book: each section is the book’s own words, in the order of Mark’s table of contents. It leaves out nearly all the notes for getting around his one long page (“go up”, “go back”, “scroll down”, and most of the notes at the very top)." },
         { "id": "original", "glyph": "✕", "name": "Drift from the original", "line": "It checks Mark’s text on GitHub once a day and rebuilds when it’s changed, and every section page links back to its spot on meditationbook.page.", "pick": "long" },
         { "id": "accounts", "glyph": "✕", "name": "Ask who you are", "line": "There are no accounts, no email addresses, no adverts and nothing to pay." },
         { "id": "money", "glyph": "✕", "name": "Make money", "line": "The donation links on each page go to Mark, and the site takes nothing." },
