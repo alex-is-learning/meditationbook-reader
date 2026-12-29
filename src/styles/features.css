@@ -1,0 +1,49 @@
+/* The features page: one filled area for each group, and one card for each feature. The hue of a group is a colour of the highlights
+   (blue, violet, pink), because green, amber, red and grey mean the state of a section on each other page. */
+:root { --feat-violet: #6a4bb0; --feat-pink: #b03a78; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --feat-violet: #b9a2f0; --feat-pink: #f09cc4; } }
+:root[data-theme=dark] { --feat-violet: #b9a2f0; --feat-pink: #f09cc4; }
+
+.feats { max-width: 1240px; margin: 0 auto; padding: 36px 28px 48px; }
+.feats h1 { font-size: 2.1rem; line-height: 1.15; }
+.feats .lede { max-width: 40em; margin-bottom: 18px; }
+
+[data-g=find], [data-group=find] { --g-tint: color-mix(in srgb, var(--hl1) 50%, var(--bg)); --g-mark: var(--link); }
+[data-g=read], [data-group=read] { --g-tint: color-mix(in srgb, var(--hl2) 50%, var(--bg)); --g-mark: var(--feat-violet); }
+[data-g=keep], [data-group=keep] { --g-tint: color-mix(in srgb, var(--hl3) 50%, var(--bg)); --g-mark: var(--feat-pink); }
+[data-g=take], [data-group=take] { --g-tint: var(--aside); --g-mark: var(--mute); }
+[data-g=not], [data-group=not] { --g-tint: transparent; --g-mark: var(--ink); }
+
+.feat-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; font: 14px/1.4 var(--sans); }
+.feat-jump a { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px 6px 10px; border-radius: 999px; background: var(--g-tint); text-decoration: none; }
+.feat-jump a[data-g=not] { box-shadow: inset 0 0 0 1px var(--rule); }
+.feat-jump i, .feat-group h2 i { flex: none; width: 11px; height: 11px; border-radius: 2px; background: var(--g-mark); }
+
+.feat-group { background: var(--g-tint); border-radius: 10px; padding: 16px 18px 18px; margin-bottom: 16px; scroll-margin-top: 56px; }
+.feat-group h2 { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-style: italic; margin-bottom: 12px; }
+.feat-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 10px; }
+.feat-group[data-group=not] { padding-inline: 0; border-top: 1px solid var(--rule); border-radius: 0; padding-top: 20px; margin-top: 26px; }
+
+.feat { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; gap: 7px 10px; padding: 13px 15px 11px; border-radius: 7px; background: var(--bg); }
+[data-group=not] .feat { box-shadow: inset 0 0 0 1px var(--rule); }
+.feat h3 { align-self: center; font: 600 15px/1.25 var(--sans); }
+.feat p { grid-column: 1 / -1; margin: 0; font-size: 1rem; line-height: 1.42; text-wrap: pretty; }
+.feat a[data-try] { grid-column: 1 / -1; justify-self: start; padding: 3px 0; font: 600 13px/1.4 var(--sans); color: var(--g-mark); text-decoration: none; }
+.feat a[data-try]:hover { text-decoration: underline; }
+[data-group=take] .feat a[data-try], [data-group=not] .feat a[data-try] { color: var(--link); }
+/* Paragraph mode on a section page needs a wide screen with no touch, the rule of para.js. */
+@media (max-width: 899px), (pointer: coarse) { .feat[data-wide] a[data-try] { display: none; } }
+
+.feat-glyph { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 30px; height: 26px; padding: 0 7px; border-radius: 5px; background: var(--g-tint); color: var(--g-mark); font: 600 13px/1 var(--sans); font-variant-emoji: text; white-space: nowrap; }
+[data-group=take] .feat-glyph, [data-group=not] .feat-glyph { box-shadow: inset 0 0 0 1px var(--rule); background: none; }
+.feat-glyph kbd { margin: 0; color: inherit; border-color: currentColor; font-weight: 400; }
+.feat-glyph i { width: 9px; height: 9px; }
+.feat-glyph u { text-decoration: underline dotted; text-underline-offset: 3px; font-weight: 400; }
+.feat-glyph b { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+
+@media (max-width: 700px) {
+  .feats { padding: 24px 16px 36px; }
+  .feat-group { padding: 13px 12px 14px; }
+  .feat-group[data-group=not] { padding-inline: 0; }
+  .feat a[data-try] { padding: 9px 0 7px; }
+}
