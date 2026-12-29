@@ -3,6 +3,7 @@ paths:
   - "src/scripts/para.js"
   - "src/styles/para.css"
   - "scripts/checks/para.mjs"
+  - "scripts/checks/items.mjs"
   - "src/layouts/Base.astro"
   - "src/scripts/app.js"
   - "src/lib/items.js"
