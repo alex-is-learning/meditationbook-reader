@@ -3,6 +3,7 @@ paths:
   - "src/scripts/para.js"
   - "src/styles/para.css"
   - "scripts/checks/para.mjs"
+  - "scripts/checks/items.mjs"
   - "src/layouts/Base.astro"
   - "src/scripts/app.js"
   - "src/lib/items.js"
@@ -49,7 +50,7 @@ On a wide screen a reader sees one chunk of a section at a time and walks the ch
   - In the mode, "Random" (`[data-para-random]`, key `r`) goes to another step with a list item, each with the same chance. There is no tick, no star and no key for an item, and no new store.
   - On a narrow or touch screen the controls are those of "Under the thumb" above, with one row in the bar. The link back keeps its words and loses its "Random practice" there, because that button meets the counter.
   - The stored place (`mfcstcm_place_v1`) is a fraction of the page height, as on each section page, so "Continue reading" from another page shows the item that the reader was on inside the window. `placeItems()` measures it on the normal page, with the classes of the mode off for that moment. The height in the mode is not the height of the normal page, and the number of the step divided by the number of steps put the reader on another item.
-  - In the mode a reload gives exactly the same step: the step with the nearest stored value. Do not use the margin of the other pages there, because two steps can be closer than it. When a font arrives late, the script reads the stored place again.
+  - In the mode a reload gives exactly the same step: the step with the nearest stored value. Do not use the margin of the other pages there, because two steps can be closer than it. When a font arrives late, the script reads the stored place again. The value 1 is the end panel, so each step has a value of its own under 1, also in a window so tall that the last items cannot go to their place.
   - Esc or the close button, and then a new start with `p` or `button[data-para]` with no scroll between, gives the same step (`left`).
   - Start by hand after a scroll: the first item below the header, not the unit a quarter of the window down.
   - A numbered list keeps its numbers, by the zero-height rule above.

@@ -8,15 +8,15 @@ Don't touch: Mark's words, the storage keys, the page of small practices and the
 ## Rubric
 - [x] A1: on the built site of branch `items`, each top-level list item of p3 and p8 is one step with its whole text, in page order, no text is lost, at 1409 px with keys and at 390 px with touch, and Random goes to another item (mechanical: `npm run check:para` with the new cases) — PASS: `check:para` passes in the gate on `f9dd7ff` (run 52473221189), and the reviewer walked each step on the preview with its own probes in both rounds: 462 and 291 steps at both widths, the joined text is the page text, 200 presses of Random for each page and width with no repeat and no step without an item
 - [x] A2: the full gate passes on the candidate commit (mechanical: `gh workflow run checks.yml --ref items`, line `RESULT: success`) — PASS: run 52473221189 on `f9dd7ff` has `RESULT: success`, with `PASS items (p3: 461, p8: 290)` and `SELF-TEST PASS`. The reviewer read the same line
-- [ ] A3: the view is live on the site with the owner's words on the two buttons (mechanical: the live p8 page has `data-items` and both buttons)
+- [x] A3: the view is live on the site with the owner's words on the two buttons (mechanical: the live p8 page has `data-items` and both buttons) — PASS: main is at `a18eb5c` since 07:57 UTC and the host built the live site from it. At 08:03 UTC the live pages of p3 and p8 have `data-one data-items`, `button[data-para]` with "One at a time" and `button[data-item-random]` with "Random one", and the page of p2 has no `data-items`. The lead's probe in Chrome against the live address, both pages at 1409 px and at 390 px with touch: a press of "Random one" starts the mode on a step with a counter (for example 279 / 291), Random goes to another step, and nothing scrolls sideways
 
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
 | Code: item view for p3 and p8 | Sonnet worker, branch `items` | `src/**`, `.claude/rules/**`, `AGENTS.md` (not the Commands table) | builds on a server, screenshots at 1409 px and 390 px | done, `05d548f` |
 | Checks from the contract | Sonnet worker, branch `items-checks` | `scripts/checks/**`, `package.json` scripts, the Commands table | new cases pass on the merged code, the self-test sees a broken page | done, `5de47f7` |
-| Merge, full gate, preview, review, live | lead | — | A1 to A3 | gate 2 green on `f9dd7ff`; review 2 passes A1, A2 and lines 11 to 13; live step next |
-| Follow-up of review 2: a reload on the last item in a tall window | lead (one line) and the checks worker (a case) | `src/scripts/para.js`, `scripts/checks/para.mjs` | the new case fails on `f9dd7ff` and passes on the fix | after the live step |
+| Merge, full gate, preview, review, live | lead | — | A1 to A3 | done: live from `a18eb5c` |
+| Follow-up of review 2: a reload on the last item in a tall window | lead (one line) and the checks worker (a case) | `src/scripts/para.js`, `scripts/checks/para.mjs` | the new case fails on `f9dd7ff` and passes on the fix | done: gate 3 green on `bfc88b8`, live |
 
 ## Contract (item view)
 1. Pages: the section pages of `p3` and `p8` (`ITEM_SECTIONS` in `src/lib/items.js`). A page qualifies only when its section text has 50 or more top-level list items. A listed section that does not qualify is a normal section page and the build prints `WARNING`.
@@ -32,6 +32,7 @@ Don't touch: Mark's words, the storage keys, the page of small practices and the
 11. (added after review 1) The place that the mode stores on these pages is a fraction of the page height, as on each section page, so "Continue reading" from another page shows the item that the reader was on. In the mode a reload still gives the same step.
 12. (added after review 1) Esc or the close button, and then a new start with no scroll between, gives the same step.
 13. (added after review 1) If the book changes and a listed section is a normal page, each check passes and says so in a note, so the daily sync goes on.
+14. (added after review 2) In the mode, a reload on any step gives the same step at each window size, also for the last items in a window so tall that the page cannot scroll them to their place. The end panel after a reload stays the end panel.
 
 ## Decisions
 | Decision | Default taken | How to reverse |
@@ -46,6 +47,7 @@ Don't touch: Mark's words, the storage keys, the page of small practices and the
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| Three defects of review 1 and one of review 2 were about the reader's place on a page of list items (after "Continue reading", after Esc, after a reload in a tall window). Each has a case in the check now, and each case fails on the code before its fix | 2, a check that can fail | `scripts/checks/para.mjs`, the cases for contract lines 11, 12 and 14 |
 | Seen once, fixed at rung 2 because it was one line: the rule of `check:para` against a short chunk never got the height that it tests, so it could not fail on any page. The code worker found it, the checks worker proved it, and with the height no page of 296 fails | 2, a check that can fail | `scripts/checks/para.mjs`, commit `621f2b2` |
 
 ## Log
@@ -65,3 +67,12 @@ The times are in UTC, from the commits and the run on GitHub. The first lines of
 - 08:00Z Review 2 (the same reviewer, own probes on the preview of `f9dd7ff`): A1 and A2 pass. Line 11 passes at 1409 px and at 390 px (the item is wholly in the window after "Continue reading" in 44 of 44 tries, and 44 of 44 reloads keep the step). Line 12 passes (five rounds at four places, both pages, both widths; after a scroll 12 of 12 starts are on the first item below the header). Line 13 passes with a real shorter list: with p8 cut to 40 items in the book source and a build with PDFs, `check:items` exits 0 with a note, `check:para` exits 0 with a note, `check:pages` exits 0. Regression passes: Random, reload, Back and Forward, a late font (12 of 12 correct after the font), and the page of small practices, `p2` and `meta-protocol` as on the live site. The new cases for lines 11 and 12 can fail: all 8 fail on the old build. Its answer: live today, yes.
 - 08:00Z Review 2, one new small defect: in a tall window the last one or two items store the place 1, which means the end, so a reload there shows the end panel (p8 at 1024 by 1366: questions 289 and 290; at 820 by 1180 only 290; at 2560 by 1440 also the last item of p3). Previous brings the reader back. It gets a fix and a check case after the live step.
 - 08:00Z Review 2, two measured limits that are no contract line: (a) at 1409 px, after "Continue reading" in a new tab, the key `p` starts 2 to 8 steps before the reader's old step, because the start rule takes the first item below the header; (b) at 390 px in a new tab the only way into the mode is the first line of the page, and the mode then starts at step 1. In the same tab a reload keeps the step.
+- 07:57Z Live step: `git push origin items:main`, a fast-forward from `cfa657d` to `a18eb5c` (the code of `f9dd7ff` and the record). The host built the production site.
+- 08:04Z Live check passes (see A3). All three rubric lines are ticked.
+- 08:04Z Follow-up of review 2: commit `d2814a0` on the branch gives each step a place of its own under 1 (one line in `placeItems()`). Contract line 14. The checks worker adds a case for tall windows and proves that it fails before the fix. This commit is not on main until the gate passes with that case.
+- 08:13Z Fix round 2, checks worker, `d422dae`: one case for line 14 (each items page at 1024 by 1366 and at 2560 by 1440, the last three items and the end panel, a reload). On a server it fails on the code of `a18eb5c` with 3 lines (for example "step 461 of 462 came back as 462") and passes on `d2814a0`. Full proof there: `npm run check` exit 0, `npm run check:chrome` exit 0, the self-test passes.
+- 09:05Z The lead's probe (a reload on the last two items and on the end panel, p3 and p8, at 1024 by 1366, 2560 by 1440 and 820 by 1180): on the live site of that hour 6 of 18 cases lose the step, the same cases that the reviewer named. On the preview of `bfc88b8` 18 of 18 keep it.
+- 09:17Z Gate 3 on a GitHub machine for `bfc88b8`: `RESULT: success` (run 52487261236), with the four new lines of line 14.
+- 09:18Z The fix goes to main: `git push origin items:main`, a fast-forward from `a18eb5c` to `35479ab`. The host built the production site.
+- 09:20Z On the live site the lead's probe keeps the step in 18 of 18 cases, the live script holds the new line, and a press of "Random one" starts the mode on both pages at both widths. The run is complete: three rubric lines ticked, contract lines 1 to 14 with a check or a review pass each.
+- Not proved in this run: a real iPhone or iPad, Safari, a screen reader. EPUBCheck did not run on the server (the files for e-readers did not change). The limits (a) and (b) of review 2 stay as they are.
