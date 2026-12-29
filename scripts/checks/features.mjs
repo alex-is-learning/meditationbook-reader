@@ -84,7 +84,8 @@ const filled = (f) => keysOf(f.line).every((k) => FILLS[k]?.length);
 const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
 for (const s of strings(file)) {
   if (s.includes('/v/')) faults.push(`features.json names a section address: "${s}"`);
-  for (const w of s.split(/[^\p{L}\p{N}]+/u)) if (/\d/.test(w) && ids.has(w)) faults.push(`features.json names the section "${w}" in "${s}". Write a name in braces that the build fills`);
+  // An id with no digit ("p", "practices") cannot be told from a word of a sentence, so the test is for ids with a digit. A word keeps its hyphens: "formulation-2" is one id.
+  for (const w of s.split(/[^\p{L}\p{N}_-]+/u).map((x) => x.replace(/^[-_]+|[-_]+$/g, ''))) if (/\d/.test(w) && ids.has(w)) faults.push(`features.json names the section "${w}" in "${s}". Write a name in braces that the build fills`);
 }
 const features = file.groups.flatMap((g) => g.features);
 for (const f of features) {
