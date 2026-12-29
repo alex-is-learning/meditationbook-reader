@@ -15,9 +15,10 @@ concurrency: sync
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
+      CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
       - id: compare
@@ -48,10 +49,11 @@ jobs:
       - id: build
         if: steps.compare.outputs.go
         continue-on-error: true
+        timeout-minutes: 35
         env: { SYNC: 1 }
         run: |
           set -o pipefail
-          { npm ci && npm run build && npm run check; } 2>&1 | tee build.log
+          { npm ci && npm run build && npm run check && npm run check:chrome; } 2>&1 | tee build.log
       - name: Record the version, which makes Vercel deploy
         id: record
         continue-on-error: true
