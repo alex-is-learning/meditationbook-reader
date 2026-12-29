@@ -36,7 +36,7 @@ export function textOf(root) {
 // First the exact words. If Mark changed a word inside a long passage, its first and last 40 characters still find it (exact: false).
 // When the words occur more than once, the characters around them (p before, x after) choose, then the old place (o).
 // The characters around a passage also find it when a word in it was changed, doubled or missed (exact: false): all of p, then all of x, when each has 16 or more.
-// If a second change sits in the far half of p or x, the 16 characters next to the passage on each side do the same.
+// If a second change sits in the far half of p or x, the 16 characters next to the passage on each side do the same, but only when the exact words are nowhere: in repetitive text those 16 can stand around other words.
 // The span between them must be within 12 characters or 15% of the old length. The one nearest to the old length wins, then the one nearest to o.
 // A share link has no o: two spans that are equally near to its length give none.
 // Such a span also wins over exact words that have neither all of p before them nor all of x after them, because a corrected slip can still stand elsewhere in the section.
@@ -83,7 +83,7 @@ export function locate(text, e) {
       }
       return near && !(tie && e.o === undefined) ? near : null;
     };
-    best = between(p, x) ?? (p.length > 16 || x.length > 16 ? between(p.slice(-16), x.slice(0, 16)) : null) ?? best;
+    best = between(p, x) ?? (!best && (p.length > 16 || x.length > 16) ? between(p.slice(-16), x.slice(0, 16)) : null) ?? best;
   }
   return best && { start: best.start, end: best.end, exact: best.exact };
 }
