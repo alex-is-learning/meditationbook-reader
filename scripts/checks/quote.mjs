@@ -157,6 +157,28 @@ const len = say('resist').length;
 ok('the made-up text holds two stretches with the same ends and length', say('follow').length === len && A.length === 60 && Z.length === 60);
 ok('a long link that fits two stretches with other words gives no card', cardOf({ look: 'map', id: main.id, e: { a: A, z: Z, l: len, p: '', x: '', c: 1 } }, twice, map) === null);
 ok('the characters around the passage choose the stretch', stretchOf({ a: A, z: Z, l: len, p: 'efore the first. ', x: ' Between the two' }) === say('resist') && stretchOf({ a: A, z: Z, l: len, p: 'ween the two. ', x: ' After the secon' }) === say('follow'));
+// The same over the whole book: passages spread over each section, picked by position. A card holds exactly the words of its link, or the link gets no card.
+{
+  const LENGTHS = [12, 45, 90, 170, 300, 520];
+  const cardAt = (id, d, entry) => { const parsed = readQuote('map', id, quotePath('map', id, { ...entry, c: 2 }).split('/')[4]); return { long: parsed?.e.a !== undefined, card: parsed && cardOf(parsed, d, map) }; };
+  let n = 0, same = 0, other = 0, none = 0, noneShort = 0, cut = 0, cutCard = 0;
+  for (const s of all) {
+    const d = sectionOf(s.id), t = d.t;
+    for (let k = 0; k < 24 && t.length > 700; k++, n++) {
+      const from = Math.floor(((k + 0.5) * (t.length - 600)) / 24), entry = pick(from, LENGTHS[n % LENGTHS.length], t);
+      const { long, card } = cardAt(s.id, d, entry);
+      if (!card) { none++; if (!long) noneShort++; } else if (joined(card) === t.slice(entry.start, entry.end)) same++; else other++;
+      // The same passage with its start moved into a word.
+      let inWord = entry.start + 1;
+      while (inWord < entry.end - 3 && !badStart(t, inWord)) inWord++;
+      if (inWord < entry.end - 3) { cut++; if (cardAt(s.id, d, quoteAt({ text: t }, inWord, entry.end)).card) cutCard++; }
+    }
+    edgesOf.delete(t);
+  }
+  ok('passages spread over each section: a card holds exactly the words of its link', other === 0 && same > 4000, `${n} passages, ${same} cards, ${other} with other words`);
+  ok('a whole-word passage gets no card only as a long link in a text that says one thing many times', noneShort === 0 && none <= n / 100, `${none} with no card, ${noneShort} of them short`);
+  ok('the same passages with a start inside a word get no card', cutCard === 0 && cut > 4000, `${cut} passages, ${cutCard} cards`);
+}
 const huge = all.map((s) => ({ ...s, t: sectionOf(s.id).t })).find((s) => s.t.length >= 3000);
 await noCard('a passage of more than 2,000 characters gives no card', quotePath('map', huge.id, pick(100, 2500, huge.t)));
 
