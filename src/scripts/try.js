@@ -30,7 +30,14 @@ const ways = {
   search: click('[data-open="search"]'),
   progress: click('[data-open="progress"]'),
   look: click('[data-open="look"]'),
-  tour: click('[data-lens="tour"]'),
+  // On a phone the lens buttons are below the first screen of the home page.
+  tour: () => {
+    const b = $('[data-lens="tour"]');
+    if (!b) return;
+    b.click();
+    const r = b.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) b.scrollIntoView({ block: 'center', behavior: 'instant' });
+  },
   gloss: see('.prose[data-book] .gl'),
   preview: see('article[data-previews] .prose a[data-preview]'),
   fold: see('article.page button.fd'),
