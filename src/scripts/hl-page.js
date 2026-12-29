@@ -14,6 +14,7 @@ const WORDS = {
   all: 'All highlights',
   copy: 'Copy link',
   copied: 'Copied',
+  quote: 'Quote card',
   shared: 'Someone sent you this passage.',
   add: 'Add to my highlights',
   close: 'Close',
@@ -31,11 +32,11 @@ function start() {
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', WORDS.bar);
   bar.hidden = true;
-  bar.innerHTML = [1, 2, 3].map((c) => `<button type="button" data-c="${c}" aria-label="${WORDS.colours[c]} ${WORDS.bar.toLowerCase()}"></button>`).join('') + `<button type="button" data-note>${WORDS.note}</button>`;
+  bar.innerHTML = [1, 2, 3].map((c) => `<button type="button" data-c="${c}" aria-label="${WORDS.colours[c]} ${WORDS.bar.toLowerCase()}"></button>`).join('') + `<button type="button" data-note>${WORDS.note}</button><button type="button" data-quote>${WORDS.quote}</button>`;
   const pop = document.createElement('dialog');
   pop.id = 'hl-pop';
   pop.setAttribute('aria-label', WORDS.box);
-  pop.innerHTML = `<div class="hl-colours">${[1, 2, 3].map((c) => `<button type="button" data-c="${c}" aria-pressed="false" aria-label="${WORDS.colours[c]}"></button>`).join('')}</div><textarea rows="3" placeholder="${WORDS.notePlaceholder}" aria-label="${WORDS.note}" data-note-text></textarea><div class="hl-actions"><button type="button" data-remove>${WORDS.remove}</button><button type="button" data-copy>${WORDS.copy}</button><a href="/highlights/">${WORDS.all}</a></div>`;
+  pop.innerHTML = `<div class="hl-colours">${[1, 2, 3].map((c) => `<button type="button" data-c="${c}" aria-pressed="false" aria-label="${WORDS.colours[c]}"></button>`).join('')}</div><textarea rows="3" placeholder="${WORDS.notePlaceholder}" aria-label="${WORDS.note}" data-note-text></textarea><div class="hl-actions"><button type="button" data-remove>${WORDS.remove}</button><button type="button" data-copy>${WORDS.copy}</button><button type="button" data-quote>${WORDS.quote}</button><a href="/highlights/">${WORDS.all}</a></div>`;
   const shared = document.createElement('div');
   shared.id = 'hl-shared';
   shared.hidden = true;
@@ -135,10 +136,17 @@ function start() {
     hideBar();
     return id;
   }
+  // The maker of quote cards loads only when a reader asks for it. It makes no highlight.
+  const makeCard = (start, end, c, focus) => import('./qc.js').then((m) => m.openMaker({ id: section, article, start, end, c, focus }));
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.c) add(+b.dataset.c);
+    if (b.hasAttribute('data-quote') && span) {
+      const { start, end } = span, was = document.activeElement;
+      getSelection()?.removeAllRanges();
+      hideBar();
+      makeCard(start, end, lastColour(), () => was);
+    } else if (b.dataset.c) add(+b.dataset.c);
     else if (b.hasAttribute('data-note')) {
       const id = add(lastColour());
       const m = id && article.querySelector(`mark.hl[data-hl~="${id}"]`);
@@ -201,6 +209,12 @@ function start() {
   pop.addEventListener('click', (e) => {
     const c = e.target.closest('[data-c]');
     if (c && current) hlSet(current, { c: +c.dataset.c });
+    if (e.target.closest('[data-quote]') && current) {
+      const id = current;
+      closePop();
+      const entry = hlGet(id), at = entry && locate(textOf(article).text, entry);
+      if (at) makeCard(at.start, at.end, entry.c, () => article.querySelector(`mark.hl[data-hl~="${id}"][tabindex="0"]`));
+    }
     if (e.target.closest('[data-remove]') && current) { const id = current; closePop(false); hlRemove(id); }
     const copy = e.target.closest('[data-copy]');
     if (copy && current) {

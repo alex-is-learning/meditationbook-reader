@@ -1,0 +1,69 @@
+/* The maker of quote cards. The dialog follows the Light and Dark choices. The card in it keeps its own colours. */
+#qc { width: min(1040px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; overscroll-behavior: contain; font: 13px/1.4 var(--sans); --qc-tint: #cfe3ff; }
+#qc[data-c="2"] { --qc-tint: #e4d6ff; } #qc[data-c="3"] { --qc-tint: #ffd3e6; }
+#qc .qc-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px 18px; border-bottom: 1px solid var(--rule); }
+#qc h2 { margin: 0; font: 700 15px/1.4 var(--sans); }
+#qc [data-x] { width: 36px; height: 36px; border-color: transparent; font-size: 22px; line-height: 1; padding: 0; }
+.qc-body { display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 24px; padding: 18px; align-items: start; }
+.qc-preview { display: flex; justify-content: center; align-items: center; min-width: 0; }
+.qc-preview canvas { max-width: 100%; max-height: min(560px, calc(100dvh - 130px)); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
+.qc-long { margin: 40px 0; text-align: center; font-size: 15px; text-wrap: balance; }
+.qc-side { display: grid; gap: 16px; }
+.qc-h { display: block; margin-bottom: 7px; font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.qc-pair { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: flex-start; }
+
+#qc [role=radio] { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0; border: 0; background: none; font: 12px/1.3 var(--sans); color: var(--mute); }
+#qc [role=radio][aria-checked=true] { color: var(--ink); font-weight: 700; }
+#qc [role=radio] span { white-space: nowrap; }
+.qc-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.qc-looks i { display: block; width: 100%; height: 40px; border: 1px solid var(--rule); border-radius: 5px; background-color: #fffff8; }
+.qc-looks [aria-checked=true] i { border: 2px solid var(--ink); }
+/* Each sign is a small drawing of its card, made of flat bars: the last layer of the list is at the back. */
+.qc-looks i { background-repeat: no-repeat; background-origin: border-box; }
+.qc-looks [data-v=map] i { background-image: linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#b9b9ad, #b9b9ad), linear-gradient(#8a8a80, #8a8a80), linear-gradient(#b9b9ad, #b9b9ad);
+  background-size: 68% 3px, 46% 3px, 4px 5px, 72% 3px, 28% 3px, 42% 3px; background-position: 30% 9px, 23% 16px, 48% 24px, 70% 25px, 23% 25px, 23% 31px; }
+.qc-looks [data-v=pen] i { background-image: linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(var(--qc-tint), var(--qc-tint)), linear-gradient(var(--qc-tint), var(--qc-tint)), linear-gradient(var(--qc-tint), var(--qc-tint));
+  background-size: 62% 2px, 50% 2px, 38% 2px, 68% 8px, 56% 8px, 44% 8px; background-position: 31% 11px, 27% 20px, 23% 29px, 31% 8px, 27% 17px, 23% 26px; }
+.qc-looks [data-v=ink] i { background-color: #161613; background-image: linear-gradient(#e6e4d9, #e6e4d9), linear-gradient(#e6e4d9, #e6e4d9), linear-gradient(#e6e4d9, #e6e4d9);
+  background-size: 66% 3px, 54% 3px, 42% 3px; background-position: 30% 10px, 26% 19px, 22% 28px; }
+.qc-looks [data-v=page] i { background-image: linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(#1a1a1a, #1a1a1a), linear-gradient(var(--qc-tint), var(--qc-tint)), linear-gradient(var(--qc-tint), var(--qc-tint)), linear-gradient(#d4d4c8, #d4d4c8), linear-gradient(#d4d4c8, #d4d4c8);
+  background-size: 66% 2px, 52% 2px, 70% 7px, 56% 7px, 68% 3px, 62% 3px; background-position: 31% 16px, 26% 24px, 31% 14px, 26% 21px, 31% 7px, 29% 31px; }
+.qc-shapes { display: flex; gap: 14px; align-items: flex-end; }
+.qc-shapes i { display: block; box-sizing: border-box; border: 1.5px solid var(--mute); border-radius: 2px; }
+.qc-shapes [data-v=wide] i { width: 36px; height: 20px; } .qc-shapes [data-v=square] i { width: 24px; height: 24px; } .qc-shapes [data-v=tall] i { width: 20px; height: 25px; }
+.qc-shapes [aria-checked=true] i { background: var(--ink); border-color: var(--ink); }
+.qc-colours { display: flex; gap: 8px; }
+#qc .qc-colours [role=radio] { justify-content: center; }
+.qc-colours i { display: block; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--mute); background: var(--hl1); }
+.qc-colours [data-v="2"] i { background: var(--hl2); } .qc-colours [data-v="3"] i { background: var(--hl3); }
+.qc-colours [aria-checked=true] i { border: 2px solid var(--ink); }
+
+.qc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.qc-actions > * { flex: 1 1 30%; display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 6px; background: none; color: var(--ink); font: 13px/1.4 var(--sans); text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.qc-actions > a:hover { border-color: var(--mute); }
+#qc .qc-actions > .qc-main { flex-basis: 100%; min-height: 44px; font-weight: 700; font-size: 15px; background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* Where "Share" shows, it is the one main button. */
+#qc.can-share .qc-actions > [data-post] { flex-basis: 40%; min-height: 36px; font-weight: 400; font-size: 13px; background: none; border-color: var(--rule); color: var(--ink); }
+#qc.can-share .qc-actions > :not(.qc-main) { flex-basis: 40%; }
+.qc-actions > [aria-disabled=true], .qc-actions > :disabled { opacity: .4; cursor: default; }
+.qc-said { margin: -6px 0 0; min-height: 1.4em; color: var(--mute); text-wrap: pretty; }
+
+@media (pointer: coarse) {
+  #qc [data-x] { width: 44px; height: 44px; }
+  #qc [role=radio] { min-width: 44px; min-height: 44px; }
+  .qc-colours { gap: 0; }
+  .qc-actions > *, #qc.can-share .qc-actions > [data-post] { min-height: 44px; }
+  #qc .qc-actions > .qc-main:not([data-post]), #qc:not(.can-share) .qc-actions > .qc-main { min-height: 50px; }
+}
+/* A narrow window: a sheet at its foot, the picture first. */
+@media (max-width: 699px) {
+  #qc { width: 100%; max-height: 94dvh; margin: auto 0 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
+  .qc-body { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 14px 16px; }
+  .qc-preview canvas { max-height: 40dvh; }
+  .qc-side { gap: 14px; }
+  .qc-looks { gap: 6px; }
+  .qc-pair { flex-wrap: nowrap; justify-content: space-between; gap: 10px; }
+  .qc-shapes { gap: 4px; }
+  #qc .qc-actions > * { flex-basis: 40%; }
+  #qc .qc-actions > .qc-main:not([data-post]), #qc:not(.can-share) .qc-actions > .qc-main { flex-basis: 100%; }
+}

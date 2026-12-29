@@ -11,6 +11,7 @@ const WORDS = {
   open: 'Open in the book',
   link: 'Copy link',
   linked: 'Copied',
+  quote: 'Quote card',
   nothingPopular: 'Nothing here yet.',
   times: (n) => `Highlighted ${n} times`,
   del: 'Delete',
@@ -70,7 +71,7 @@ function item(e, s) {
   if (e.n) li.append(el('p', { class: 'hl-note', text: e.n }));
   li.append(el('span', { class: 'hl-tag', 'data-hl-tag': true, hidden: true, text: WORDS.changed }));
   const tools = el('div', { class: 'hl-tools' }, colours(e), el('button', { type: 'button', 'data-act': 'edit', text: WORDS.edit }));
-  if (s) tools.append(el('a', { href: `${s.route}#hl=${e.id}`, 'data-act': 'open', text: WORDS.open }), el('button', { type: 'button', 'data-act': 'link', text: WORDS.link }));
+  if (s) tools.append(el('a', { href: `${s.route}#hl=${e.id}`, 'data-act': 'open', text: WORDS.open }), el('button', { type: 'button', 'data-act': 'link', text: WORDS.link }), el('button', { type: 'button', 'data-act': 'quote', text: WORDS.quote }));
   tools.append(el('button', { type: 'button', 'data-act': 'del', text: WORDS.del }));
   li.append(tools);
   return li;
@@ -127,7 +128,10 @@ function tagChanged(bySec) {
       if (text === null) return;
       for (const e of items) {
         const tag = $(`[data-hl-item="${CSS.escape(e.id)}"] [data-hl-tag]`, list);
-        if (tag) tag.hidden = locate(text, e) !== null;
+        if (!tag) continue;
+        tag.hidden = locate(text, e) !== null;
+        // A card shows words of the book, so words that are gone from it have none.
+        $('[data-act=quote]', tag.parentElement).hidden = !tag.hidden;
       }
     });
   }
@@ -274,6 +278,7 @@ list.addEventListener('click', (ev) => {
     if (editing?.li === li) closeEdit();
     else if (!(closed?.li === li && Date.now() - closed.at < 300)) openEdit(li);
   } else if (act === 'link') copyLink(li, ev.target.closest('button'));
+  else if (act === 'quote') quoteCard(li, ev.target.closest('button'));
   else if (act === 'del') remove(li);
 });
 
@@ -284,6 +289,16 @@ async function copyLink(li, button) {
   button.textContent = WORDS.linked;
   clearTimeout(button.timer);
   button.timer = setTimeout(() => { button.textContent = WORDS.link; }, 2000);
+}
+
+// The maker of quote cards loads only when a reader asks for it. It works on the built page of the section.
+async function quoteCard(li, button) {
+  const e = hlGet(li.dataset.hlItem), s = e && bySection.get(e.s);
+  const article = s && await pageFor(s.route);
+  const at = article && locate(textOf(article).text, e);
+  if (!at) return;
+  const { openMaker } = await import('./qc.js');
+  openMaker({ id: s.id, article, start: at.start, end: at.end, c: e.c, focus: () => button });
 }
 
 // ---------- most highlighted ----------
