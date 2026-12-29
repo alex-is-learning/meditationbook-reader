@@ -6,7 +6,7 @@ import { cardOf, DESCRIPTION, GENERAL_ALT, handleQuote, handleQuoteCard, siteLoa
 import { endsWord, quotePath, readQuote, startsWord } from '../../lib/quote-code.js';
 import { BOOK, LOOKS } from '../../lib/quote-draw.js';
 import { FONT_FILES, SERVER_FONTS } from '../../lib/quote-fonts.js';
-import { quoteAt, squash } from '../../src/scripts/hl-text.js';
+import { locate, quoteAt, squash } from '../../src/scripts/hl-text.js';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 let bad = 0;
@@ -136,6 +136,31 @@ if (joined2) {
   const grown = pick(from, to - from, joined2.t);
   ok('the same passage with the whole word gives a card', grown.start < from && grown.end === to && joined(cardFor(quotePath('map', joined2.id, grown))) === joined2.t.slice(grown.start, to));
 } else ok('the book holds a word with a hyphen', false);
+{
+  const P = 'alpha bravo charlie delta ', X = ' echo foxtrot golf hotel', now = 'the quick brown fox jumps over the lazy dog';
+  const t = `Start. ${P}${now}${X}. End.`, at = t.indexOf(now);
+  const entry = (q) => ({ q, p: P, x: X, o: at });
+  const found = (r) => !!r && !r.exact && t.slice(r.start, r.end) === now;
+  ok('a highlight finds its words again with one word changed, doubled or missed', [now.replace('brown', 'qzx'), now.replace('brown', 'brown brown'), now.replace('brown ', '')].every((q) => found(locate(t, entry(q)))));
+  ok('a share link with the short form of p and x finds them too', found(locate(t, { q: now.replace('brown', 'qzx'), p: P.slice(-16), x: X.slice(0, 16) })));
+  ok('a length far from the real one is not found', locate(t, entry('qzx '.repeat(30))) === null);
+  ok('p or x shorter than 16 characters are not used', locate(t, { ...entry(now.replace('brown', 'qzx')), p: P.slice(-15) }) === null && locate(t, { ...entry(now.replace('brown', 'qzx')), x: X.slice(0, 15) }) === null);
+  const moved = `${P}its${X}. Then it's here again, far from there.`, place = P.length;
+  ok('the surroundings win over the stored word at another place', ((r) => !!r && !r.exact && r.start === place && r.end === place + 3)(locate(moved, { q: "it's", p: P, x: X, o: place })));
+  const both = `Other red owl stands here. ${P}red owl${X}.`, mine = both.lastIndexOf('red owl');
+  ok('an exact match with all of p and x around it wins', ((r) => !!r && r.exact && r.start === mine)(locate(both, { q: 'red owl', p: P, x: X, o: 0 })));
+  ok('exact words with changed surroundings and no span stay found', locate(`Zulu. red owl. Zulu.`, { q: 'red owl', p: P, x: X, o: 0 })?.exact === true);
+  ok('a span of only white space is not found', locate(`${P} ${X}`, entry('qzx')) === null);
+  const two = `${P}red fox${X} and ${P}red cat${X}`, second = two.lastIndexOf('red');
+  ok('of two places of the same length the old place chooses', locate(two, { q: 'red owl', p: P, x: X, o: second }).start === second);
+  ok('a share link that fits two places of the same length is not found', locate(two, { q: 'red owl', p: P, x: X }) === null);
+  const grown = `${P}red owl and${X}`;
+  ok('exact words with all of p before them stay when a word after them is new', ((r) => !!r && r.exact && r.start === P.length && r.end === P.length + 7)(locate(grown, { q: 'red owl', p: P, x: X, o: P.length })));
+  const near = `Zulu red owl yankee. x${P.slice(-16)}red cat${X.slice(0, 16)}y.`;
+  ok('for a stored highlight the 16 characters next to a passage do not win over exact words', ((r) => !!r && r.exact && near.slice(r.start, r.end) === 'red owl')(locate(near, { q: 'red owl', p: P, x: X, o: 0 })));
+  const far = `Start. omega${P.slice(5)}${now}${X}. End.`;
+  ok('the 16 characters next to a passage find it when its words are nowhere and a far word of p is new', ((r) => !!r && !r.exact && far.slice(r.start, r.end) === now)(locate(far, { ...entry(now.replace('brown', 'qzx')), o: far.indexOf(now) })));
+}
 // The highlights find a passage of 80 characters or more by its two ends when its middle changed. That is right for a reader's own highlight, and it is not exact enough for a card.
 const middle = pick(100, 120);
 await noCard('a passage of 80 to 160 characters with its middle changed gives no card', quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` }));

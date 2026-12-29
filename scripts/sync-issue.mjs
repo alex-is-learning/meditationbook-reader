@@ -29,3 +29,9 @@ if (BUILD !== 'skipped') {
   }
   keep('The book changed and the reader needs a look', parts.join('\n\n'));
 }
+
+// A dropped correction is no fault. Many at one time mean that the list is old: the book has the corrections now, or a part of it moved.
+if (BUILD === 'success' && existsSync('src/generated/corrections.json')) {
+  const c = JSON.parse(readFileSync('src/generated/corrections.json', 'utf8'));
+  keep('Many corrections no longer match the book', c.dropped > c.total / 10 && `${c.dropped} of the ${c.total} records in \`src/config/corrections.json\` match no place in the newest version of the book. The site shows the book's own words at those places, and the checks passed. If the book has these corrections now, nothing is wrong, and the list can lose those records. If not, the list needs to be made again for this version of the book. This issue closes by itself at the first sync that builds a new version of the book with a fresh list: close it by hand before that if the list is new.`);
+}

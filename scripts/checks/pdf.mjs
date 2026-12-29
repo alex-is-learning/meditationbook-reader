@@ -41,7 +41,10 @@ faults.push(...rule.faults);
 const SITE = 'https://meditationbookdotpage.beauty/';
 const RIGHTS = 'Allrightsinthetextbelongto“meditationstuff”andcollaborators.';
 const SOURCE = 'Thiscopycomesfrommeditationbookdotpage.beauty.';
-const noticeOrder = (t) => new RegExp(`Copiedfromversion[0-9a-f]{7,},[^.]{1,40}\\.${SOURCE.replaceAll('.', '\\.')}${RIGHTS.replaceAll('.', '\\.')}`).test(t);
+// The sentence about the corrections stands before the source sentence when the build has corrections, and only then.
+const fixedCount = existsSync('src/generated/corrections.json') ? JSON.parse(readFileSync('src/generated/corrections.json', 'utf8')).typos ?? 0 : 0;
+const FIXED = !fixedCount ? '' : compact(`Across the whole book, this edition fixes ${fixedCount.toLocaleString('en-GB')} ${fixedCount === 1 ? 'typo' : 'typos'} that ${fixedCount === 1 ? 'is' : 'are'} still in the original (misspellings, doubled words, missed or wrong words). Mark hasn’t checked the fixes.`);
+const noticeOrder = (t) => new RegExp(`Copiedfromversion[0-9a-f]{7,},[^.]{1,40}\\.${FIXED.replace(/[.()]/g, '\\$&')}${SOURCE.replaceAll('.', '\\.')}${RIGHTS.replaceAll('.', '\\.')}`).test(t);
 const markOf = (el) => `→${el.attribs['data-out']}`;
 // The words as the PDF prints them: each empty .pdf-out gets the text that the CSS draws.
 const marked = (doc, el) => { const c = doc(el).clone(); c.find('.pdf-out').each((_, e) => { doc(e).text(`\u00a0→\u00a0${e.attribs['data-out']}`); }); return c.text(); };
