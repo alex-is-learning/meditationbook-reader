@@ -35,6 +35,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `npm run dev` | the same data with live reload (search needs a full build) |
 | `npm run check` | text, links and notice against his own built `index.html`, then `check:altered`. Run after each change to the compiler. The sync runs it too |
 | `npm run check:pages` | the real pages in Chrome: widths, ticks, filters, cards, search. Run after each change to the interface. It needs a build with PDFs: on a `SKIP_PDF=1` build it stops at the first PDF line with “failed to find element” |
+| `npm run check:corrections` | the list of corrections holds only fingerprints and new letters, the files in `.upstream/` are the originals with that list applied and differ nowhere else, the counts file is right, no id changes, no place is inside markup (a link correction is inside an `href`), and a place that changes in a copy of the book drops out. Run after each change to the list or the apply step. Part of `npm run check` |
 | `npm run check:older` | compiles an older version of the book too |
 | `npm run check:altered` | changes a copy of the book (new files, moved volumes, code in the text) and makes sure that no word is lost and no code gets in |
 | `npm run check:glossary` | the glossary marks in `dist/`: no mark inside a link, a heading or code, one first mark for each word on a page, each id in `glossary-cards.json`, no mark for a term with `hover: false`, inside a `hoverNot` phrase or as a direct child of a prose block, and marks on 100 pages or more. Part of `npm run check` |
@@ -55,7 +56,7 @@ A static reader for *Meditation from Cold Start to Complete Mastery* by “medit
 | `npm run check:chrome` | each check that drives the real pages in Chrome: `check:pages`, `check:highlights`, `check:para`, `check:footnotes:page`, `check:folds:page`, `check:quote`. The sync and `checks.yml` run this one command, so put a new Chrome check in its list in `package.json`, or the sync does not run it. About ten minutes |
 | `gh workflow run checks.yml` | every check above on a GitHub machine, with Chrome. Use it in place of a run on the owner's computer: the Chrome checks load it. Then `gh run view <id> --log` and read the line `RESULT: success` or `RESULT: failure`. The run itself always ends green, so no failure email goes out |
 | `vercel ls --meta githubCommitSha=$(git rev-parse HEAD)` | the preview address of a pushed commit of a branch. It is open to all, so a Chrome journey on a server can run against it before a merge |
-| `node scripts/checks/self-test.mjs` | breaks a fake site in 35 ways and makes sure that the checks see it, and makes sure that two changes of the book pass `check:items` with a note |
+| `node scripts/checks/self-test.mjs` | breaks a fake site in 39 ways and makes sure that the checks see it, and makes sure that two changes of the book pass `check:items` with a note |
 | `node scripts/make-card.mjs` | draws `public/card.png`, the picture that X and chat apps show for a link (1200 by 630). Run it after `npm run build` when the look of the home page or the line under the title changes. Needs Chrome: on a Linux server set `CHROME`, on a Mac set `LOCAL_CHROME_OK=1` (one screenshot) |
 
 The checks in `scripts/checks/` must not import from `scripts/compile-book.mjs`. They are the second opinion.
@@ -90,6 +91,7 @@ The rules of each feature are in `.claude/rules/`, one file for each topic. The 
 | PDFs | `.claude/rules/pdfs.md` | `scripts/make-pdfs.mjs`, `scripts/make-zip.mjs`, `scripts/lib/notice.mjs`, `scripts/lib/tags.mjs`, `scripts/pdf-fonts/**`, `scripts/checks/pdf.mjs`, `src/lib/pdfs.js`, `src/pages/pdf/**`, `src/layouts/Base.astro`, `src/config/volumes.json` |
 | Links that leave a file | `.claude/rules/links-that-leave-a-file.md` | `scripts/make-pdfs.mjs`, `scripts/make-epubs.mjs`, `scripts/checks/pdf.mjs`, `scripts/checks/epub.mjs` |
 | EPUBs | `.claude/rules/epubs.md` | `scripts/make-epubs.mjs`, `scripts/lib/zip.mjs`, `scripts/make-zip.mjs`, `src/lib/epubs.js`, `scripts/checks/epub.mjs`, `src/pages/pdf/index.astro`, `vercel.json`, `scripts/make-pdfs.mjs`, `scripts/lib/notice.mjs` |
+| Corrections | `.claude/rules/corrections.md` | `src/config/corrections.json`, `scripts/apply-corrections.mjs`, `scripts/checks/corrections.mjs`, `scripts/lib/notice.mjs`, `scripts/fetch-upstream.mjs`, `package.json` |
 
 ## Colours
 
