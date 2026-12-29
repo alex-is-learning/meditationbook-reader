@@ -24,10 +24,10 @@ Don't touch: nothing goes to Mark. No word of the owner's About text changes wit
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
 | The contract | lead | `.claude/rules/corrections.md` | both workers build to it | done |
-| The list | Sonnet worker, in the owner's private tool | `src/config/corrections.json` | each fingerprint matches the original once, on both sides | started |
-| The apply step, the check, the notice | Sonnet worker | `scripts/apply-corrections.mjs`, `scripts/checks/corrections.mjs`, `package.json`, `scripts/lib/notice.mjs`, the notice lines of the PDF and EPUB checks, the self-test, the rules files | `npm run check` on a server | started |
-| Highlights | Sonnet worker, branch `corrections-hl` | `src/scripts/hl-text.js`, the highlight checks, the highlights topic file | `npm run check:highlights` and `npm run check:quote` on a server | started |
-| The full gate | lead | none | `checks.yml` on the branch | |
+| The list | Sonnet worker, in the owner's private tool | `src/config/corrections.json` | each fingerprint matches the original once, on both sides | done at `76bf17a`: 1,171 records for 1,183 fixes (34 doubled, 511 misspelt, 606 missed, 32 links), 5 fixes left out, five proofs pass in the private tool |
+| The apply step, the check, the notice | Sonnet worker | `scripts/apply-corrections.mjs`, `scripts/checks/corrections.mjs`, `package.json`, `scripts/lib/notice.mjs`, the notice lines of the PDF and EPUB checks, the self-test, the rules files | `npm run check` on a server | done at `8f00760`: build and `npm run check` pass on a server with the real list, 1,171 applied, 0 dropped |
+| Highlights | Sonnet worker, branch `corrections-hl` | `src/scripts/hl-text.js`, the highlight checks, the highlights topic file | `npm run check:highlights` and `npm run check:quote` on a server | done at `e6e3043`, both pass on a server |
+| The full gate | lead | none | `checks.yml` on the branch | done: run 52492070817 on `5c3ad99`, `RESULT: success` |
 | Review | fresh Opus reviewer | none | each rubric line with evidence | |
 
 ## Decisions
@@ -37,6 +37,12 @@ Don't touch: nothing goes to Mark. No word of the owner's About text changes wit
 | Where a correction is made | In the fetched files, before the compile step, and in his `.md` file and his built page together | `CORRECTIONS=0` |
 | What the public list holds | A fingerprint of 32 bytes on each side of the place, a byte count and the new letters. No old word and no context | none: the repo is public |
 | When Mark changes a place | The record drops out on both sides, and the build goes on. His newest text wins | the rule of the apply step in `.claude/rules/corrections.md` |
+| 5 fixes are not in the list | 1 misspelling that a second reader doubted. 4 missed-word fixes (two titles, each in two files): the two places have the same bytes in his page and other bytes in the `.md` files, and one record cannot name that | a record with a list of `md` sides, in the contract and in both matchers |
+| 13 records hold two or three of his words | A fix of word order must name the words. No record holds a sentence: the check refuses new letters of more than 40 bytes | leave those 13 fixes out in the private tool |
+| The number on the title page | The changed places of the three word kinds (`typos`, 1,151), not the records (1,171): one record can stand for one slip in two places, and a link is no typo | `fixedLine()` in `scripts/lib/notice.mjs` |
+| The sentence on the title page | "This copy also fixes 1,151 typos (misspellings, doubled words, missed words) that are still in the original. Mark hasn’t checked the fixes." It names the three kinds, because a missed word is more than a spelling slip, and it says that the fixes are not Mark's. Compared with: "It also has 1,151 small typo fixes that the original doesn’t have yet. Mark hasn’t checked them." (does not name the kinds), "1,151 typos are fixed in this copy and not in the original yet. The fixes are ours, not Mark’s." (reads as a claim against him), and a sentence about pull requests (not true for the missed words). The owner reads it before it is live | `fixedLine()` |
+| A highlight on a corrected word | `locate()` has a third step: the 32 characters before and after find the passage, when each has 16 or more and the length is within 12 characters or 15% of the old one. It also helps after a change by Mark | the third block of `locate()` in `src/scripts/hl-text.js` |
+| The count of "most highlighted" | 1,161 of 15,251 paragraph keys change. The live store has 4 counted paragraphs, and 1 of them (count 1) changes: the lead sends one count for its new key after the change is live | none needed |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -44,3 +50,9 @@ Don't touch: nothing goes to Mark. No word of the owner's About text changes wit
 
 ## Log
 - 09:11 The owner's pick, the worktree `corrections` from `origin/main`, the contract, this record.
+- 09:35 The list: 1,171 records. The private tool proves each lane against its own patch, each fingerprint against the original, and the words of the corrected page against a pandoc build of the corrected `.md` files.
+- 10:05 The apply step, the check, the self-test ways and the title-page sentence. A compile with and without the list: each section id, alias, volume, parent, tour entry and anchor is identical. One section title changes (a misspelt word), and the 24 wrong link targets of the original are 0.
+- 10:10 The highlights branch is in. `origin/main` is in.
+- 10:20 The title page counts typos (1,151), not records.
+- 10:45 Gate: `checks.yml` run 52492070817 on `5c3ad99`, `RESULT: success`. A build with `SYNC=1` on a server: 1,171 applied, 0 dropped, `PASS corrections`.
+- 10:50 Sample words, counted in his page, the corrected page, the site pages, the PDFs, the whole-book EPUB and the quote text files: a misspelt word 3, 0, 0, 0, 0, 0; its right spelling 11, 14, 14, 27, 14, 7; the placeholder address of one link 1, 0, 0, 0, 0, 0; an added word 2, 4, 4, 8, 4, 1.
