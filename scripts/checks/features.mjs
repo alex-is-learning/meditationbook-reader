@@ -125,7 +125,8 @@ for (const g of file.groups) {
     }
     links++;
     if (a.length > 1) faults.push(`${f.id}: ${a.length} links, want 1`);
-    if (!a.first().text().startsWith(file.try)) faults.push(`${f.id}: the link text ${JSON.stringify(a.first().text())} does not start with "${file.try}"`);
+    const label = g.try ?? file.try;
+    if (!a.first().text().startsWith(label)) faults.push(`${f.id}: the link text ${JSON.stringify(a.first().text())} does not start with "${label}"`);
     const href = a.attr('href') ?? '';
     const hash = f.pick === 'footnote' ? '#fnr-1' : '';
     const target = href.split(/[?#]/)[0];
