@@ -264,6 +264,8 @@ else {
     on = true;
     session(FLAG, '1');
     root.classList.add('pm');
+    // The mode shows each part, also one that the reader folded on the normal page.
+    window.mfFold?.sync();
     hud = document.createElement('div');
     hud.className = 'pm-hud';
     hud.innerHTML = '<button type="button" data-para-prev aria-label="Previous">←</button><span data-para-count></span><button type="button" data-para-next aria-label="Next">→</button><button type="button" data-para-off>Esc</button>';
@@ -311,6 +313,7 @@ else {
     for (const el of toggles) strip(el);
     root.classList.remove('pm', 'pm-end', 'pm-ready', 'pm-thumb');
     if (!root.classList.length) root.removeAttribute('class');
+    window.mfFold?.sync(target);
     hud.remove();
     head.remove();
     hud = null;
