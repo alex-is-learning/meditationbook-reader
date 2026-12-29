@@ -58,11 +58,11 @@ function main() {
       if (page.random.length) fault('has button[data-item-random], and it is not an items page');
     }
   }
-  for (const id of ITEM_IDS) {
-    if (!counts.has(id)) faults.push(`no built section page ends with /${id}/: the book changed, and a person must look`);
-    else if (counts.get(id) < MIN_ITEMS) faults.push(`${id} has ${counts.get(id)} top-level list items, under ${MIN_ITEMS}: the book changed, and a person must look`);
-  }
-  report(`items (${ITEM_IDS.map((id) => `${id}: ${counts.get(id) ?? 'no page'}`).join(', ')})`, faults);
+  // A change of the book is no fault: the page is then a normal section page, and the daily sync goes on.
+  const notes = ITEM_IDS.filter((id) => !(counts.get(id) >= MIN_ITEMS)).map((id) => (counts.has(id)
+    ? `${id} has ${counts.get(id)} top-level list items, under ${MIN_ITEMS}, so it is a normal section page`
+    : `no built section page ends with /${id}/`));
+  report(`items (${ITEM_IDS.map((id) => `${id}: ${counts.get(id) ?? 'no page'}`).join(', ')})`, faults, notes);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

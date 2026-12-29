@@ -127,9 +127,19 @@ const itemMutations = [
   ['other words on the mode button', swap(first, PARA_TEXT, 'Paragraph mode'), /reads "Paragraph mode"/],
   ['data-items on a page that is not listed', swap('v/4/other/index.html', '<html', '<html data-one data-items'), /v\/4\/other\/: has data-items/],
   ['data-items on the page of the small practices', swap('v/9/small/index.html', ' data-one', ' data-one data-items'), /v\/9\/small\/: has data-items/],
-  ['a listed page with too few items', swap(first, /(<li>some words<\/li>){11}/, ''), /49 top-level list items/],
-  ['a listed page gone', (d) => fs.rmSync(path.join(d, first)), /no built section page/],
+  ['a listed page with too few items that keeps data-items', swap(first, /(<li>some words<\/li>){11}/, ''), /has data-items, and it is not an items page/],
 ];
+// A change of the book is no fault: a listed page that is gone, or a normal page with too few items, passes with a note.
+for (const [label, fn, expect] of [
+  ['a listed page gone', (d) => fs.rmSync(path.join(d, first)), /note: no built section page/],
+  ['a listed page with too few items as a normal page', (d) => wr(d, first, rd(d, first).replace(/(<li>some words<\/li>){11}/, '').replace(' data-items', '').replace(/<button data-item-random>[^<]*<\/button>/, '')), /note: .* 49 top-level list items/],
+]) {
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(items, d, { recursive: true });
+  fn(d);
+  const x = run('items.mjs', { DIST_DIR: d });
+  must(`items passes with a note: ${label}`, x.status === 0 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
 for (const [label, fn, expect] of itemMutations) {
   const d = path.join(tmp, `m${n++}`);
   fs.cpSync(items, d, { recursive: true });
