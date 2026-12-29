@@ -1,7 +1,7 @@
 // The maker of quote cards: a dialog with a picture of the reader's words, and the ways to take it away. It loads at the first click on "Quote card".
 import '../styles/qc.css';
 import { HANDLE, LOOKS, SHAPES, drawCard } from '../../lib/quote-draw.js';
-import { ITALIC, quotePath, runsOf } from '../../lib/quote-code.js';
+import { ITALIC, quotePath, runsOf, wholeWords } from '../../lib/quote-code.js';
 import { textOf, quoteAt } from './hl-text.js';
 
 const WORDS = {
@@ -152,7 +152,8 @@ function firstPick() {
 // article is the <article> of the section, start and end are places in textOf(article).text, and focus() gives the element that had the reader before.
 export async function openMaker({ id, article, start, end, c, focus }) {
   const index = textOf(article);
-  const entry = quoteAt(index, start, end);
+  // A selection can start in the middle of a word. A card shows whole words.
+  const entry = quoteAt(index, ...wholeWords(index.text, start, end));
   if (!entry) return;
   const runs = runsOf(index.text, entry.start, entry.end, (k) => !!index.node[k].parentElement?.closest(ITALIC.join(',')));
   const before = index.text.slice(Math.max(0, entry.start - AROUND), entry.start);

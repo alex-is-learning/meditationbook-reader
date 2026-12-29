@@ -26,7 +26,7 @@ const call = async (path, method = 'GET', load = null) => {
   return { status: r.status, bytes, text: bytes.toString('utf8'), header: (n) => r.headers.get(n) };
 };
 const png = (r) => r.status === 200 && r.header('content-type') === 'image/png' && r.bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' && r.bytes.readUInt32BE(16) === 1200 && r.bytes.readUInt32BE(20) === 630;
-const general = (r) => r.status === 302 && r.header('location') === '/card.png';
+const general = (r) => r.status === 302 && r.header('location') === '/card.png' && r.header('cache-control') === 'public, max-age=300, s-maxage=3600';
 const unescape = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 const tag = (html, name) => { const m = new RegExp(`<meta (?:property|name)="${name}" content="([^"<>]*)">`).exec(html); return m && unescape(m[1]); };
 
@@ -35,7 +35,15 @@ const sectionOf = (id) => JSON.parse(readFileSync(`${DIST}/quote/s/${id}.json`, 
 const all = map.v.flatMap((v) => v.s.map(([id, , , title]) => ({ id, title, n: v.n })));
 const main = all.find((s) => sectionOf(s.id).t.length >= 3000 && sectionOf(s.id).i.length);
 const data = sectionOf(main.id);
-const pick = (from, length, t = data.t) => ({ ...quoteAt({ text: t }, from, from + length), c: 2 });
+// A card is made of whole words. Each passage here is made wider to whole words, by a rule that is written again here.
+const letter = (c) => !!c && /[\p{L}\p{N}\p{M}'’]/u.test(c) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(c);
+const cuts = (t, k) => k > 0 && k < t.length && letter(t[k - 1]) && letter(t[k]);
+const pick = (from, length, t = data.t) => {
+  let a = from, z = from + length;
+  while (cuts(t, a)) a--;
+  while (cuts(t, z)) z++;
+  return { ...quoteAt({ text: t }, a, z), c: 2 };
+};
 const joined = (card) => card?.runs.map((r) => r.t).join('');
 const cardFor = (path) => {
   const [, , look, id, passage] = path.split('/');
@@ -53,7 +61,7 @@ for (const [name, e] of [['short', short], ['long', long]]) {
   const image = `http://x${path}card.png`;
   const want = {
     'og:type': 'website', 'og:site_name': BOOK, 'og:title': main.title, 'og:description': DESCRIPTION, 'og:url': `http://x${path}`, 'og:image': image,
-    'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': e.q.slice(0, 400), 'twitter:card': 'summary_large_image', robots: 'noindex',
+    'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': e.q.slice(0, 400), 'twitter:card': 'summary_large_image', robots: 'noindex', referrer: 'no-referrer',
   };
   const wrong = Object.entries(want).filter(([k, v]) => tag(h, k) !== v).map(([k]) => k);
   const there = `/v/${main.n}/${main.id}/#hlq=${path.split('/')[4]}`;
@@ -76,8 +84,13 @@ const noCard = async (name, path) => {
 };
 const word = short.q.split(' ').find((w) => w.length >= 4);
 await noCard('a short passage with one word changed gives no card', quotePath('map', main.id, { ...short, q: short.q.replace(word, 'zzqzz') }));
+// A word that is cut can say the opposite of the whole word, so such a link gets no card.
+const inside = (from) => { let k = from; while (!cuts(data.t, k)) k++; return k; };
+const whole = pick(300, 70);
+await noCard('a passage that starts inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, inside(whole.start + 1), whole.end), c: 2 }));
+await noCard('a passage that ends inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, whole.start, inside(whole.end - 12)), c: 2 }));
 // locate() finds a passage of 80 characters or more by its two ends. The card then shows the book's words, not the link's.
-const middle = pick(100, 140);
+const middle = pick(100, 120);
 const changed = quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` });
 ok('a passage of 80 to 160 characters with its middle changed draws the words of the book', joined(cardFor(changed)) === data.t.slice(middle.start, middle.end) && !(await call(changed)).text.includes('zzqzz'));
 

@@ -23,6 +23,18 @@ const HELPERS = () => {
       seen += n.data.length;
     }
   };
+  const L = (c) => !!c && /[\p{L}\p{N}\p{M}'’]/u.test(c);
+  // The first place at or after n that is not inside a word, in paragraph i.
+  window.__whole = (i, n) => { const t = ps()[i].textContent; while (n < t.length && L(t[n - 1]) && L(t[n])) n++; return n; };
+  // Selects from inside one word to inside a later word of paragraph i. Returns those characters, and the same made wider to whole words.
+  window.__mid = (i) => {
+    const t = ps()[i].textContent, cut = (k) => L(t[k - 1]) && L(t[k]);
+    let a = 3; while (!cut(a)) a++;
+    let b = a + 40; while (!cut(b)) b++;
+    let A = a, B = b; while (A > 0 && cut(A)) A--; while (B < t.length && cut(B)) B++;
+    window.__select(i, a, b);
+    return { got: t.slice(a, b), whole: t.slice(A, B) };
+  };
   window.__long = (i, len) => ps().findIndex((p, k) => k >= i && p.textContent.trim().length >= len);
   window.__select = (i, a, b) => {
     const [n1, o1] = at(ps()[i], a), [n2, o2] = at(ps()[i], b);
@@ -46,8 +58,9 @@ const fresh = () => browser.createBrowserContext();
 const stored = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.mfcstcm_hl_v1 || '{}').hl ?? {}));
 const barUp = (p) => p.waitForSelector('#hl-bar:not([hidden])', { timeout: 3000 }).then(() => true, () => false);
 const select = async (p, len = 60, from = 0) => {
-  const i = await p.evaluate((f, n) => window.__long(f, n), from, len + 20);
-  const words = await p.evaluate((i, n) => window.__select(i, 0, n), i, len);
+  const i = await p.evaluate((f, n) => window.__long(f, n), from, len + 60);
+  // The selection ends at the end of a word, because a card shows whole words.
+  const words = await p.evaluate((i, n) => window.__select(i, 0, window.__whole(i, n)), i, len);
   await barUp(p);
   return squash(words);
 };
@@ -185,6 +198,13 @@ await p.keyboard.press('Escape');
 // ---------- italic words, too long ----------
 await p.reload({ waitUntil: 'load' });
 await p.evaluate(HELPERS);
+const cut = await p.evaluate(() => window.__mid(window.__long(0, 120)));
+await barUp(p);
+await p.click('#hl-bar [data-quote]');
+await ready(p);
+now = await last(p);
+ok('a selection that starts and ends inside a word gives a card of whole words', now.result.ok && squash(now.result.text) === squash(cut.whole) && cut.whole.length > cut.got.length, `${cut.got.length} characters selected, ${now.result.text.length} on the card`);
+await p.keyboard.press('Escape');
 const slanted = await p.evaluate(() => {
   const ps = [...document.querySelectorAll('article.page .prose p')];
   const i = ps.findIndex((e) => e.querySelector('em, i') && e.textContent.length < 600);
