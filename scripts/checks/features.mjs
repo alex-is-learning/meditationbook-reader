@@ -63,7 +63,8 @@ const PROOF = {
 const NO_LINK = new Set(['resume', 'share', 'words', 'accounts', 'money']);
 
 const pdfPage = page('/pdf/');
-const built = { pdfs: !!pdfPage, epubs: !!pdfPage && epubLinks(pdfPage) > 0 };
+// A build with no PDFs (SKIP_PDF, or a build on macOS) still has the page /pdf/, with no file on it.
+const built = { pdfs: !!pdfPage && pdfPage('a[href$=".pdf"]').length > 0, epubs: !!pdfPage && epubLinks(pdfPage) > 0 };
 
 // ---------- the file ----------
 // The file names no section: not by address, and not by id. A name in braces in a sentence is a value that the build takes
