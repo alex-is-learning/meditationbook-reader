@@ -235,6 +235,23 @@ ok('two real rows first, then 58 false rows in 58 sections: the two rows show an
 const shape = await loads([['p3', r3.key, 1], ['p3', r3.key, '5'], ['p3', r3.key.toUpperCase().padEnd(8, 'A'), 6], ['p4', r4.key, 4]]);
 ok('rows with a count of 1, a count that is text, or a key with a capital letter are left out', shape.shownRows === 1, JSON.stringify(shape));
 
+// ---------- words that a correction changed ----------
+{
+  const q = await open('/v/4/p3/', { context: await fresh() });
+  await q.addScriptTag({ content: `window.bk = (() => { ${code}\n return { textOf, quoteAt }; })();` });
+  const real = await q.evaluate((words) => { const index = window.bk.textOf(document.querySelector('article.page')), at = index.text.indexOf(words) + 17, a = index.text.indexOf(' ', at) + 1; const { q, p, x, o } = window.bk.quoteAt(index, a, index.text.lastIndexOf(' ', a + 55)); return { q, p, x, o }; }, a1);
+  await q.close();
+  const parts = real.q.split(' '), mid = parts.length >> 1;
+  const qs = [parts.with(mid, 'qzxv'), parts.toSpliced(mid, 0, parts[mid]), parts.toSpliced(mid, 1), Array(40).fill('qzxv')].map((w) => w.join(' '));
+  const c = await open(null, { context: await fresh() });
+  await seedOnce(c, { hl: Object.fromEntries(Object.values(ID).slice(0, 4).map((id, i) => [id, { ...entry('p3', qs[i], real.o, 1), ...real, q: qs[i] }])), gone: {} });
+  await c.goto(`${base}/highlights/`, { waitUntil: 'load' });
+  await wait(1500);
+  const got = await c.$$eval('[data-hl-item]', (a) => Object.fromEntries(a.map((x) => [x.dataset.hlItem, [!x.querySelector('[data-hl-tag]').hidden, !x.querySelector('[data-act=quote]').hidden]])));
+  ok('a changed, a doubled and a missed word give no tag "Text changed" and keep Quote card, and a length far from the real one has the tag', Object.values(ID).slice(0, 4).every((id, i) => JSON.stringify(got[id]) === JSON.stringify(i < 3 ? [false, true] : [true, false])), JSON.stringify(got));
+  await c.close();
+}
+
 // ---------- the header link ----------
 const withBoth = async (path, w, h = 749, touch = false) => {
   const q = await open(null, { w, h, touch, context: await fresh() });

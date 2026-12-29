@@ -6,7 +6,7 @@ import { cardOf, DESCRIPTION, GENERAL_ALT, handleQuote, handleQuoteCard, siteLoa
 import { endsWord, quotePath, readQuote, startsWord } from '../../lib/quote-code.js';
 import { BOOK, LOOKS } from '../../lib/quote-draw.js';
 import { FONT_FILES, SERVER_FONTS } from '../../lib/quote-fonts.js';
-import { quoteAt, squash } from '../../src/scripts/hl-text.js';
+import { locate, quoteAt, squash } from '../../src/scripts/hl-text.js';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 let bad = 0;
@@ -136,6 +136,20 @@ if (joined2) {
   const grown = pick(from, to - from, joined2.t);
   ok('the same passage with the whole word gives a card', grown.start < from && grown.end === to && joined(cardFor(quotePath('map', joined2.id, grown))) === joined2.t.slice(grown.start, to));
 } else ok('the book holds a word with a hyphen', false);
+{
+  const P = 'alpha bravo charlie delta ', X = ' echo foxtrot golf hotel', now = 'the quick brown fox jumps over the lazy dog';
+  const t = `Start. ${P}${now}${X}. End.`, at = t.indexOf(now);
+  const entry = (q) => ({ q, p: P, x: X, o: at });
+  const found = (r) => !!r && !r.exact && t.slice(r.start, r.end) === now;
+  ok('a highlight finds its words again with one word changed, doubled or missed', [now.replace('brown', 'qzx'), now.replace('brown', 'brown brown'), now.replace('brown ', '')].every((q) => found(locate(t, entry(q)))));
+  ok('a share link with the short form of p and x finds them too', found(locate(t, { q: now.replace('brown', 'qzx'), p: P.slice(-16), x: X.slice(0, 16) })));
+  ok('a length far from the real one is not found', locate(t, entry('qzx '.repeat(30))) === null);
+  ok('p or x shorter than 16 characters are not used', locate(t, { ...entry(now.replace('brown', 'qzx')), p: P.slice(-15) }) === null && locate(t, { ...entry(now.replace('brown', 'qzx')), x: X.slice(0, 15) }) === null);
+  ok('a span of only white space is not found', locate(`${P} ${X}`, entry('qzx')) === null);
+  const two = `${P}red fox${X} and ${P}red cat${X}`, second = two.lastIndexOf('red');
+  ok('of two places of the same length the old place chooses', locate(two, { q: 'red owl', p: P, x: X, o: second }).start === second);
+  ok('a share link that fits two places of the same length is not found', locate(two, { q: 'red owl', p: P, x: X }) === null);
+}
 // The highlights find a passage of 80 characters or more by its two ends when its middle changed. That is right for a reader's own highlight, and it is not exact enough for a card.
 const middle = pick(100, 120);
 await noCard('a passage of 80 to 160 characters with its middle changed gives no card', quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` }));

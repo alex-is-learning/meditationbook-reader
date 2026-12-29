@@ -35,6 +35,9 @@ export function textOf(root) {
 // e is a stored highlight ({ q, p, x, o }) or the short form of a share link ({ a, z, l, p, x }: the first words, the last words, the length).
 // First the exact words. If Mark changed a word inside a long passage, its first and last 40 characters still find it (exact: false).
 // When the words occur more than once, the characters around them (p before, x after) choose, then the old place (o).
+// Last, for a passage of any length with a changed, doubled or missed word, the characters around it: all of p, then all of x, when each has 16 or more (exact: false).
+// The span between them must be within 12 characters or 15% of the old length. The one nearest to the old length wins, then the one nearest to o.
+// A share link has no o: two spans that are equally near to its length give null.
 export function locate(text, e) {
   const q = squash(e.q), p = e.p ?? '', x = e.x ?? '', o = e.o ?? 0;
   const fit = (start, end) => {
@@ -60,6 +63,21 @@ export function locate(text, e) {
       }
       if (end >= 0) offer(i, end, false);
     }
+  }
+  if (!best && p.length >= 16 && x.length >= 16) {
+    const len = e.l ?? q.length, slack = Math.max(12, len * 0.15);
+    let off = Infinity, tie = false;
+    for (let i = text.indexOf(p), n = 0; i >= 0 && n < 5000; i = text.indexOf(p, i + 1), n++) {
+      const start = i + p.length;
+      for (let end = text.indexOf(x, start + Math.max(1, Math.ceil(len - slack))); end >= 0 && end - start <= len + slack; end = text.indexOf(x, end + 1)) {
+        if (!text.slice(start, end).trim()) continue;
+        const d = Math.abs(end - start - len), far = Math.abs(start - o);
+        if (d === off) tie = true;
+        if (d < off) tie = false;
+        if (d < off || (d === off && far < Math.abs(best.start - o))) { best = { start, end, exact: false }; off = d; }
+      }
+    }
+    if (tie && e.o === undefined) best = null;
   }
   return best && { start: best.start, end: best.end, exact: best.exact };
 }
