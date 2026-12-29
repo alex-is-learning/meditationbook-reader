@@ -28,9 +28,10 @@ The licence does not cover these parts:
 
 The pages are static files. `npm run build` puts them in `dist/`, and any host of static files can serve them.
 
-Four parts of the live site use the owner's accounts and are not in this repo. A copy needs its own:
+Five parts of the live site use the owner's accounts or host and are not in this repo. A copy needs its own:
 
-- Sync codes and the count of highlights. The two functions in `api/` run on Vercel and keep their data in a private Vercel Blob store (the variable `BLOB_READ_WRITE_TOKEN`). Without them the site still works, and a reader's ticks, stars and highlights stay on one device.
-- The limit on requests to those two functions. It is a Vercel Firewall rule on the owner's project.
+- Sync codes and the count of highlights. Two functions in `api/` (`sync.js`, `popular.js`) run on Vercel and keep their data in a private Vercel Blob store (the variable `BLOB_READ_WRITE_TOKEN`). Without them the site still works, and a reader's ticks, stars and highlights stay on one device.
+- The link of a quote card. Two more functions in `api/` (`quote.js`, `quote-card.js`) run on Vercel, and `vercel.json` gives them their addresses and their fonts. They keep no data. On a host of static files only, a reader can still make a picture and copy or download it, and the link of a card leads nowhere.
+- The limit on requests to these functions. It is a set of Vercel Firewall rules on the owner's project.
 - The visitor counter. It is GoatCounter, with the site code in the variable `GOATCOUNTER`. A build without the variable has no counter.
 - The address of the site.
