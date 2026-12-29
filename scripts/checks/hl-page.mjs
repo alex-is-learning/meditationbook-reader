@@ -362,6 +362,48 @@ await n.close();
   await ctx.close();
 }
 
+// A highlight of one word that was itself the slip: the old word still stands elsewhere in the section, and the characters around the place win.
+{
+  const ctx = await browser.createBrowserContext();
+  const c = await open(route, { context: ctx });
+  await c.evaluate(HELPERS);
+  const found = await c.evaluate((i) => {
+    const ps = [...document.querySelectorAll('article.page .prose p')];
+    const words = [...document.querySelector('article.page .prose').textContent.matchAll(/\p{L}{3,}/gu)].map((m) => m[0]);
+    const inside = (j) => [...ps[j].textContent.matchAll(/(?<=\s)\p{L}{4,}(?=\s)/gu)].filter((m) => m.index >= 17 && m.index + m[0].length + 17 <= ps[j].textContent.length).map((m) => ({ i: j, a: m.index, w: m[0] }));
+    const slip = inside(i)[0];
+    const other = slip && words.find((v) => v !== slip.w && !slip.w.includes(v) && Math.abs(v.length - slip.w.length) <= 12);
+    const twice = ps.flatMap((_, j) => inside(j)).find((s) => words.indexOf(s.w) !== words.lastIndexOf(s.w) && ps[s.i].textContent.indexOf(s.w) === s.a && document.querySelector('article.page .prose').textContent.indexOf(s.w) < document.querySelector('article.page .prose').textContent.indexOf(ps[s.i].textContent) && !(slip && s.i === slip.i && s.a === slip.a));
+    return { slip, other, twice };
+  }, spots.single);
+  ok('found a real word to stand for a slip, another word of the section, and a word that occurs twice', !!found.slip && !!found.other && !!found.twice);
+  const markAt = (id) => c.evaluate((id) => {
+    const ms = [...document.querySelectorAll('mark.hl')].filter((m) => m.dataset.hl.split(' ').includes(id));
+    if (!ms.length) return null;
+    const ps = [...document.querySelectorAll('article.page .prose p')], i = ps.findIndex((p) => p.contains(ms[0])), r = document.createRange();
+    r.setStart(ps[i], 0);
+    r.setEndBefore(ms[0]);
+    return { i, a: r.toString().length, w: ms.map((m) => m.textContent).join('') };
+  }, id);
+  for (const [name, spot, q] of [['the stored word stands elsewhere and no longer at its place', found.slip, found.other], ['exact words with the same characters around them, when they also stand earlier', found.twice, found.twice?.w]]) {
+    if (!spot || !q) continue;
+    await c.evaluate(() => localStorage.removeItem('mfcstcm_hl_v1'));
+    await c.reload({ waitUntil: 'load' });
+    await c.evaluate(HELPERS);
+    await c.evaluate((i, a, b) => window.__select(i, a, i, b), spot.i, spot.a, spot.a + spot.w.length);
+    await barUp(c);
+    await c.keyboard.press('h');
+    await wait(200);
+    const [id] = Object.keys(await store(c));
+    await c.evaluate((id, q) => { const v = JSON.parse(localStorage.mfcstcm_hl_v1); v.hl[id].q = q; v.hl[id].o = 0; localStorage.mfcstcm_hl_v1 = JSON.stringify(v); }, id, q);
+    await c.reload({ waitUntil: 'load' });
+    await wait(200);
+    const at = await markAt(id);
+    ok(`${name}: the highlight is drawn at the right place`, JSON.stringify(at) === JSON.stringify({ i: spot.i, a: spot.a, w: spot.w }), JSON.stringify({ at, spot }).replace(/"w":"[^"]*"/g, '"w":…'));
+  }
+  await ctx.close();
+}
+
 // A highlight over a glossary word: it is drawn, it is there after a reload, the card of the word still shows, and a click on the word opens the box.
 {
   const withGl = readdirSync(DIST, { recursive: true }).filter((f) => /^v[\\/][^\\/]+[\\/][^\\/]+[\\/]index\.html$/.test(f)).filter((f) => readFileSync(`${DIST}/${f}`, 'utf8').includes('class="gl')).map((f) => '/' + f.slice(0, -10));
