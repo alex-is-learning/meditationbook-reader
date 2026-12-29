@@ -184,8 +184,10 @@ ok('n is at least 1, and the end step shows nav.end and not the article', fail.n
 const small = pages.find((pg) => readFileSync(`${DIST}${pg.path}index.html`, 'utf8').includes('data-p="aux:'));
 if (!only) ok('the page of small practices is in the build', !!small);
 if (small) ok('small practices: step 1 is the text before the first practice, each later step is the whole text of one practice, in page order', !!practices && practices.n === practices.subs + 1 && practices.wrong[0] === 0, JSON.stringify(practices));
-for (const id of ITEM_IDS) {
-  if (!pages.some((pg) => pg.id === id)) { if (!only) ok(`the page of ${id} is in the build`, false); continue; }
+// A listed section that a change of the book made short is a normal page (check:items asks for the attributes), so here it is a note.
+const itemBuilt = built.filter((pg) => ITEM_IDS.includes(pg.id) && /<html[^>]*\sdata-items/.test(readFileSync(`${DIST}${pg.path}index.html`, 'utf8')));
+for (const id of ITEM_IDS) if (!itemBuilt.some((pg) => pg.id === id)) console.log(`  note: the built site has no items page for ${id}, so no item check runs on it`);
+for (const { id } of itemBuilt.filter((pg) => pages.includes(pg))) {
   const i = itemPages.get(id);
   ok(`items page ${id}: each top-level list item is whole in exactly one step, with no other item, and the first step is the text before the first item`, !itemsBad(i), JSON.stringify(i ?? 'no data-items on <html>'));
 }
@@ -837,7 +839,6 @@ if (small) {
 }
 
 // ---------- Parts E and F: the items pages ----------
-const itemPage = (id) => built.find((pg) => pg.id === id);
 // Runs in the page. The top-level list items, the ones on the screen, and the number that the list shows for each of those.
 const TOPS = 'article.page .prose[data-book] > :is(ul, ol) > li';
 const onScreen = (p) => p.evaluate((sel) => [...document.querySelectorAll(sel)].flatMap((li, k) => {
@@ -889,28 +890,29 @@ const plainKeys = new Set();
   await c.close();
 }
 
-if (itemPage('p8')) {
+for (const { id, path: itemPath } of itemBuilt) {
   const c = await browser.createBrowserContext();
-  const q = await open(itemPage('p8').path, { context: c });
+  const q = await open(itemPath, { context: c });
   await ready(q);
   const want = await numbersOf(q);
+  const numbered = want.some((n) => n !== null);
   const line = await firstLine(q);
-  ok(`items, wide: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}"`, line.para === PARA_TEXT && line.random === RANDOM_TEXT, JSON.stringify(line));
+  ok(`items, wide, ${id}: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}"`, line.para === PARA_TEXT && line.random === RANDOM_TEXT, JSON.stringify(line));
   // One item on the screen, with the number that it has on the normal page.
   const one = async () => { const s = await onScreen(q); return s.length === 1 && s[0].number === want[s[0].k] && (want[s[0].k] === null || s[0].marker) ? s[0].k : null; };
   await q.click('button[data-para]');
   const started = await inMode(q);
   const all = started ? await q.evaluate(() => window.mfPara.n) : 0;
-  ok('items, wide: the button starts the mode on the first step, with the title and no item', started && (await counted(q)) === `1 / ${all}` && (await onScreen(q)).length === 0 && (await rendered(q, 'article.page h1')), await counted(q));
+  ok(`items, wide, ${id}: the button starts the mode on the first step, with the title and no item`, started && (await counted(q)) === `1 / ${all}` && (await onScreen(q)).length === 0 && (await rendered(q, 'article.page h1')), await counted(q));
   const walked = [];
   for (const [key, step, item] of [['ArrowRight', 2, 0], ['ArrowRight', 3, 1], ['ArrowRight', 4, 2], ['ArrowLeft', 3, 1]]) {
     const moved = await press(q, key, `${step} / ${all}`);
     const got = await one();
     if (!moved || got !== item) walked.push(`${key} wanted item ${item}, got ${got} at ${await counted(q)}`);
   }
-  ok('items, wide: the arrows walk the items one by one, each with its own number', walked.length === 0, walked.join(' | '));
+  ok(`items, wide, ${id}: the arrows walk the items one by one${numbered ? ', each with its own number' : ''}`, walked.length === 0, walked.join(' | '));
   const controls = await practiceControls(q);
-  ok('items, wide: "Random" shows, and no "Tried", "Star" or "Starred only"', (await rendered(q, '[data-para-random]')) && controls.length === 0, JSON.stringify(controls));
+  ok(`items, wide, ${id}: "Random" shows, and no "Tried", "Star" or "Starred only"`, (await rendered(q, '[data-para-random]')) && controls.length === 0, JSON.stringify(controls));
   const rolls = [];
   const roll = async (how, press) => {
     const was = await stepNow(q);
@@ -928,16 +930,16 @@ if (itemPage('p8')) {
   await roll('a click on [data-para-random]', () => q.click('[data-para-random]').catch(() => {}));
   await q.evaluate(() => window.mfPara.go(0));
   await roll('r from the first step', () => q.keyboard.press('r'));
-  ok('items, wide: r and "Random" always go to another step that holds an item, with its number', rolls.length === 0, rolls.join(' | '));
+  ok(`items, wide, ${id}: r and "Random" always go to another step that holds an item${numbered ? ', with its number' : ''}`, rolls.length === 0, rolls.join(' | '));
   const far = Math.floor(want.length * 0.8);
   await q.evaluate((i) => window.mfPara.go(i), far + 1);
   const at = { step: await stepNow(q), item: await one() };
   await q.reload({ waitUntil: 'load' });
   await ready(q);
   const kept = (await inMode(q)) && (await waitFn(q, (i) => window.mfPara.i === i, at.step));
-  ok('items, wide: a reload keeps the step, with its number', kept && at.item !== null && (await one()) === at.item, JSON.stringify([at, kept, await one()]));
+  ok(`items, wide, ${id}: a reload keeps the step${numbered ? ', with its number' : ''}`, kept && at.item !== null && (await one()) === at.item, JSON.stringify([at, kept, await one()]));
   await q.keyboard.press('Escape');
-  ok('items, wide: Escape leaves the mode', await off(q));
+  ok(`items, wide, ${id}: Escape leaves the mode`, await off(q));
   const starts = [];
   for (const x of [0, 0.999999, null]) {
     await q.reload({ waitUntil: 'load' });
@@ -948,27 +950,26 @@ if (itemPage('p8')) {
     await q.keyboard.press('Escape');
     await off(q);
   }
-  ok(`items, wide: "${RANDOM_TEXT}" starts the mode on a step that holds an item`, starts.length === 0, starts.join(' | '));
+  ok(`items, wide, ${id}: "${RANDOM_TEXT}" starts the mode on a step that holds an item`, starts.length === 0, starts.join(' | '));
   const extra = (await storageKeys(q)).filter((k) => !plainKeys.has(k));
-  ok('items, wide: the page stores no key that a normal section page does not, so no star and no tick', extra.length === 0, extra.join(', '));
+  ok(`items, wide, ${id}: the page stores no key that a normal section page does not, so no star and no tick`, extra.length === 0, extra.join(', '));
   await c.close();
 }
 
-if (itemPage('p3')) {
+for (const { id, path: itemPath } of itemBuilt) {
   const c = await browser.createBrowserContext();
   const PHONE = { w: 390, h: 844, touch: true, context: c };
-  for (const id of ITEM_IDS) {
-    if (!itemPage(id)) continue;
-    const w = await open(itemPage(id).path, PHONE);
+  {
+    const w = await open(itemPath, PHONE);
     await ready(w);
     const r = await w.evaluate(WALK, COLLECT.toString());
     ok(`items, phone, ${id}: the text is whole and in order, one item on each step`, !itemsBad(r.items) && !r.missing[0] && !r.orderBad[0] && !r.repeats[0] && r.endOk, JSON.stringify([r.items, r.missing, r.orderBad, r.repeats, r.endOk]));
     await w.close();
   }
-  const q = await open(itemPage('p3').path, PHONE);
+  const q = await open(itemPath, PHONE);
   await ready(q);
   const line = await firstLine(q);
-  ok(`items, phone: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}", with no key letter`, line.para === PARA_TEXT && line.random === RANDOM_TEXT && !(await rendered(q, '.lede button[data-para] kbd')), JSON.stringify(line));
+  ok(`items, phone, ${id}: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}", with no key letter`, line.para === PARA_TEXT && line.random === RANDOM_TEXT && !(await rendered(q, '.lede button[data-para] kbd')), JSON.stringify(line));
   const centre = (sel) => q.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); const r = e?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, sel);
   const tap = async (sel) => { const at = await centre(sel); if (!at) return false; await q.touchscreen.tap(at.x, at.y); return true; };
   const PREV = '[data-para-prev]', NEXT = '[data-para-next]', RANDOM = '[data-para-random]';
@@ -976,19 +977,19 @@ if (itemPage('p3')) {
   const go = async (i) => { await q.evaluate((i) => window.mfPara.go(i), i); await settle(q); };
   const pause = () => new Promise((r) => setTimeout(r, 400));
   await q.tap('button[data-para]');
-  ok('items, phone: a tap on the button starts the mode on the first step', (await inMode(q)) && (await stepNow(q)) === 0 && (await onScreen(q)).length === 0);
+  ok(`items, phone, ${id}: a tap on the button starts the mode on the first step`, (await inMode(q)) && (await stepNow(q)) === 0 && (await onScreen(q)).length === 0);
   const all = await q.evaluate(() => window.mfPara.n);
   const bar = await q.evaluate(() => {
     const box = (sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); const r = e?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height } : null; };
     return { nav: ['prev', 'random', 'next'].map((n) => box(`[data-para-${n}]`)), top: ['count', 'off'].map((n) => box(`[data-para-${n}]`)), w: innerWidth, h: innerHeight };
   });
   const [bp, br, bn] = bar.nav;
-  ok('items, phone: the bar at the foot has previous, "Random" and next in one row, each 52 px high or more', bar.nav.every((r) => r && r.h >= 52 && r.t > bar.h / 2 && r.b <= bar.h + 1 && r.l >= 0 && r.r <= bar.w) && bp.r <= br.l && br.r <= bn.l, JSON.stringify(bar.nav));
-  ok('items, phone: the counter and the close button are in the top corner', bar.top.every((r) => r && r.b <= bar.h / 4 && r.l >= bar.w / 2 && r.r <= bar.w), JSON.stringify(bar.top));
+  ok(`items, phone, ${id}: the bar at the foot has previous, "Random" and next in one row, each 52 px high or more`, bar.nav.every((r) => r && r.h >= 52 && r.t > bar.h / 2 && r.b <= bar.h + 1 && r.l >= 0 && r.r <= bar.w) && bp.r <= br.l && br.r <= bn.l, JSON.stringify(bar.nav));
+  ok(`items, phone, ${id}: the counter and the close button are in the top corner`, bar.top.every((r) => r && r.b <= bar.h / 4 && r.l >= bar.w / 2 && r.r <= bar.w), JSON.stringify(bar.top));
   const disabled = (sel) => q.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true'); }, sel);
   const path = new URL(q.url()).pathname;
   const holds = async (sel, step) => { const off = await disabled(sel); await tap(sel); await pause(); return off && new URL(q.url()).pathname === path && (await stepNow(q)) === step; };
-  ok('items, phone: previous is off on the first step, and a tap on it stays', await holds(PREV, 0));
+  ok(`items, phone, ${id}: previous is off on the first step, and a tap on it stays`, await holds(PREV, 0));
   // Five items in a row that each fit above the bar, so that one tap or one swipe is one step.
   const run = await q.evaluate((sel) => {
     const items = [...document.querySelectorAll(sel)];
@@ -1002,7 +1003,7 @@ if (itemPage('p3')) {
     }
     return null;
   }, TOPS);
-  ok('items, phone: found five short items in a row for the taps and swipes', run !== null, String(run));
+  ok(`items, phone, ${id}: found five short items in a row for the taps and swipes`, run !== null, String(run));
   let item = run ?? 0;
   const stands = async (k) => (await waitFn(q, (i) => window.mfPara.i === i, k + 1)) && (await one()) === k;
   await go(item + 1);
@@ -1013,7 +1014,7 @@ if (itemPage('p3')) {
     if (!(await stands(item))) taps.push(`${sel} wanted item ${item}, got ${await one()}`);
     await settle(q);
   }
-  ok('items, phone: a tap on next shows the next item, and a tap on previous the one before', taps.length === 0, taps.join(' | '));
+  ok(`items, phone, ${id}: a tap on next shows the next item, and a tap on previous the one before`, taps.length === 0, taps.join(' | '));
   const finger = await q.createCDPSession();
   const touch = (type, touchPoints) => finger.send('Input.dispatchTouchEvent', { type, touchPoints });
   const swipes = [];
@@ -1028,9 +1029,9 @@ if (itemPage('p3')) {
     if (!got || (await one()) !== item) swipes.push(`${name} wanted item ${item}, got ${await one()}`);
     await go(item + 1);
   }
-  ok('items, phone: a swipe to the left is next, and a swipe to the right is previous', swipes.length === 0, swipes.join(' | '));
+  ok(`items, phone, ${id}: a swipe to the left is next, and a swipe to the right is previous`, swipes.length === 0, swipes.join(' | '));
   const controls = await practiceControls(q);
-  ok('items, phone: no "Tried", "Star" or "Starred only" on an item', controls.length === 0, JSON.stringify(controls));
+  ok(`items, phone, ${id}: no "Tried", "Star" or "Starred only" on an item`, controls.length === 0, JSON.stringify(controls));
   const rolls = [];
   for (const x of [0, 0.999999, null]) {
     await fixRandom(q, x);
@@ -1042,14 +1043,14 @@ if (itemPage('p3')) {
       if ((await stepNow(q)) === was || (await one()) === null) rolls.push(`random ${x} from step ${was}: step ${await stepNow(q)}, item ${await one()}`);
     }
   }
-  ok('items, phone: each tap on "Random" goes to another step that holds an item', rolls.length === 0, rolls.join(' | '));
+  ok(`items, phone, ${id}: each tap on "Random" goes to another step that holds an item`, rolls.length === 0, rolls.join(' | '));
   item = run ?? 0;
   await go(item + 1);
   await q.reload({ waitUntil: 'load' });
   await ready(q);
-  ok('items, phone: a reload keeps the step', (await inMode(q)) && (await stands(item)), `${await stepNow(q)} wants ${item + 1}`);
+  ok(`items, phone, ${id}: a reload keeps the step`, (await inMode(q)) && (await stands(item)), `${await stepNow(q)} wants ${item + 1}`);
   await go(all);
-  ok('items, phone: next is off on the end step, and a tap on it stays', await holds(NEXT, all));
+  ok(`items, phone, ${id}: next is off on the end step, and a tap on it stays`, await holds(NEXT, all));
   // Each item scrolled to its foot: the last line of its text is above the bar.
   const covered = await q.evaluate((sel) => {
     const items = [...document.querySelectorAll(sel)];
@@ -1065,16 +1066,16 @@ if (itemPage('p3')) {
     });
     return { looked: items.length, bad: bad.length, sample: bad.slice(0, 5) };
   }, TOPS);
-  ok('items, phone: the bar never covers the last line of an item', covered.looked > 0 && covered.bad === 0, JSON.stringify(covered));
+  ok(`items, phone, ${id}: the bar never covers the last line of an item`, covered.looked > 0 && covered.bad === 0, JSON.stringify(covered));
   await go(item + 1);
   await tap('[data-para-off]');
-  ok('items, phone: the close button ends the mode, and the two buttons show again', (await off(q)) && (await rendered(q, 'button[data-para]')) && (await rendered(q, 'button[data-item-random]')));
+  ok(`items, phone, ${id}: the close button ends the mode, and the two buttons show again`, (await off(q)) && (await rendered(q, 'button[data-para]')) && (await rendered(q, 'button[data-item-random]')));
   await q.tap('button[data-item-random]').catch(() => {});
-  ok(`items, phone: a tap on "${RANDOM_TEXT}" starts the mode on a step that holds an item`, (await inMode(q)) && (await one()) !== null, JSON.stringify(await onScreen(q)));
+  ok(`items, phone, ${id}: a tap on "${RANDOM_TEXT}" starts the mode on a step that holds an item`, (await inMode(q)) && (await one()) !== null, JSON.stringify(await onScreen(q)));
   await q.close();
 
   // A window low enough that the longest item does not fit: next scrolls first, and each line is above the bar before the step changes.
-  const low = await open(itemPage('p3').path, { ...PHONE, h: 420 });
+  const low = await open(itemPath, { ...PHONE, h: 420 });
   await ready(low);
   const long = await low.evaluate((sel) => [...document.querySelectorAll(sel)].reduce((best, li, k, items) => (li.textContent.length > items[best].textContent.length ? k : best), 0), TOPS);
   await low.evaluate((i) => window.mfPara.go(i), long + 1);
@@ -1089,6 +1090,9 @@ if (itemPage('p3')) {
     rects.forEach((r, j) => { if (r.top >= -1 && r.bottom <= foot + 1) window.__seen[j] = true; });
   }, TOPS, long);
   await see();
+  // A change of the book can leave no item that is taller than this window, and then one tap is right.
+  const tall = await low.evaluate((sel, k) => document.querySelectorAll(sel)[k].getBoundingClientRect().bottom > document.querySelector('[data-para-next]').getBoundingClientRect().top, TOPS, long);
+  if (!tall) console.log(`  note: no item of ${id} is taller than a window of 420 px, so nothing has to scroll there`);
   const next = () => low.evaluate(() => { const r = document.querySelector('[data-para-next]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   let taken = 0, onward = false;
   while (taken < 40 && !onward) {
@@ -1102,8 +1106,66 @@ if (itemPage('p3')) {
     if (!onward) await see();
   }
   const seen = await low.evaluate(() => window.__seen ?? []);
-  ok('items, low phone window: on the longest item next scrolls first, and each line was above the bar before the next step', taken > 1 && onward && (await stepNow(low)) === long + 2 && seen.length > 0 && seen.every(Boolean), `taps ${taken}, ${seen.filter((x) => !x).length} of ${seen.length} lines never above the bar, step ${await stepNow(low)} wants ${long + 2}`);
+  ok(`items, low phone window, ${id}: on the longest item next scrolls first, and each line was above the bar before the next step`, (!tall || taken > 1) && onward && (await stepNow(low)) === long + 2 && seen.length > 0 && seen.every(Boolean), `taps ${taken}, ${seen.filter((x) => !x).length} of ${seen.length} lines never above the bar, step ${await stepNow(low)} wants ${long + 2}`);
   await c.close();
+}
+
+// Lines 11 and 12 of the contract, at both widths.
+for (const { id, path: itemPath } of itemBuilt) {
+  for (const [where, size] of [['wide', {}], ['phone', { w: 390, h: 844, touch: true }]]) {
+    const c = await browser.createBrowserContext();
+    const q = await open(itemPath, { ...size, context: c });
+    await ready(q);
+    const count = await q.evaluate((sel) => document.querySelectorAll(sel).length, TOPS);
+    const spots = (fractions) => fractions.map((f) => Math.floor(count * f));
+    await q.click('button[data-para]');
+    await inMode(q);
+    const moved = [];
+    let at = 0;
+    for (const [round, k] of spots([0.15, 0.5, 0.85]).flatMap((k) => [0, 1, 2, 3, 4].map((r) => [r, k]))) {
+      if (round === 0) await q.evaluate((i) => window.mfPara.go(i), k + 1);
+      await settle(q);
+      at = await stepNow(q);
+      if (round % 2) await q.click('[data-para-off]');
+      else await q.keyboard.press('Escape');
+      await off(q);
+      await settle(q);
+      // A click of puppeteer scrolls to the button first, so the button is pressed in the page: nothing scrolls between.
+      if (round % 2) await q.keyboard.press('p');
+      else await q.evaluate(() => document.querySelector('button[data-para]').click());
+      await inMode(q);
+      await settle(q);
+      const now = await stepNow(q);
+      if (now !== at) moved.push(`item ${k} round ${round}: step ${at} came back as ${now}`);
+    }
+    ok(`items, ${where}, ${id}: leaving the mode and starting it again with no scroll gives the same step`, moved.length === 0, `${moved.length} of 15; ${moved.slice(0, 4).join(' | ')}`);
+
+    const lost = [];
+    for (const k of spots([0.05, 0.22, 0.4, 0.58, 0.76, 0.94])) {
+      // A new page in the same context has the stored place, and no mode: that choice belongs to a tab.
+      if (!(await q.evaluate(() => document.documentElement.classList.contains('pm')))) await q.keyboard.press('p');
+      await q.evaluate((i) => window.mfPara.go(i), k + 1);
+      await settle(q);
+      const home = await open('/', { ...size, context: c });
+      const followed = await Promise.all([home.waitForNavigation({ timeout: 5000, waitUntil: 'load' }), home.click('[data-resume]')]).then(() => true, () => false);
+      if (!followed || new URL(home.url()).pathname !== itemPath) lost.push(`item ${k}: "Continue reading" opened ${home.url()}`);
+      else {
+        await ready(home);
+        await home.evaluate(() => document.fonts.ready);
+        await settle(home);
+        const seen = await home.evaluate((sel, k) => {
+          const r = document.querySelectorAll(sel)[k].getBoundingClientRect();
+          const bar = Math.max(0, document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0);
+          return { in: Math.min(r.bottom, innerHeight) - Math.max(r.top, bar) >= Math.min(r.height, 20), top: Math.round(r.top), h: innerHeight, mode: document.documentElement.classList.contains('pm') };
+        }, TOPS, k);
+        if (!seen.in || seen.mode) lost.push(`item ${k}: top ${seen.top} in a window of ${seen.h}${seen.mode ? ', in the mode' : ''}`);
+      }
+      await home.close();
+      await q.bringToFront();
+    }
+    ok(`items, ${where}, ${id}: "Continue reading" from the home page shows the item that the reader was on`, lost.length === 0, `${lost.length} of 6; ${lost.slice(0, 4).join(' | ')}`);
+    await c.close();
+  }
 }
 
 await finish();
