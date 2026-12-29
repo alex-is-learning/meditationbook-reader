@@ -151,6 +151,15 @@ for (const [label, rel, from, to, expect] of featMutations) {
   const x = run('features.mjs', { DIST_DIR: d, FEATURES_FILE: list });
   must(`features catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
 }
+// A change of the book: no section is a page of list items any more. The card with {items} is then gone, and that is a note, not a fault.
+{
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(feats, d, { recursive: true });
+  wr(d, 'v/1/s1/index.html', rd(d, 'v/1/s1/index.html').replace(' data-one data-items', ''));
+  wr(d, 'features/index.html', rd(d, 'features/index.html').replace(featItem({ ...fItems, line: 'Long lists (s1) go step by step.' }, '/v/1/s1/'), ''));
+  const x = run('features.mjs', { DIST_DIR: d, FEATURES_FILE: featFile });
+  must('features passes with a note when no section is a page of list items', x.status === 0 && /note: items: not on the page/.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
 
 // check:items gets its own small site: the two listed pages, one normal section page and the page of the small practices.
 const items = path.join(tmp, 'items');
