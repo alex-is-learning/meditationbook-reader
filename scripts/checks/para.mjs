@@ -1141,7 +1141,10 @@ for (const { id, path: itemPath } of itemBuilt) {
     ok(`items, ${where}, ${id}: leaving the mode and starting it again with no scroll gives the same step`, moved.length === 0, `${moved.length} of 15; ${moved.slice(0, 4).join(' | ')}`);
 
     const lost = [];
-    for (const k of spots([0.05, 0.22, 0.4, 0.58, 0.76, 0.94])) {
+    // Six places spread over the page, and the three items with the most text: a tall item is the one that ends under the window.
+    const longest = await q.evaluate((sel) => [...document.querySelectorAll(sel)].map((li, k) => [li.textContent.length, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, k]) => k), TOPS);
+    const places = [...new Set([...spots([0.05, 0.22, 0.4, 0.58, 0.76, 0.94]), ...longest])];
+    for (const k of places) {
       // A new page in the same context has the stored place, and no mode: that choice belongs to a tab.
       if (!(await q.evaluate(() => document.documentElement.classList.contains('pm')))) await q.keyboard.press('p');
       await q.evaluate((i) => window.mfPara.go(i), k + 1);
@@ -1165,7 +1168,7 @@ for (const { id, path: itemPath } of itemBuilt) {
       await home.close();
       await q.bringToFront();
     }
-    ok(`items, ${where}, ${id}: "Continue reading" from the home page shows the item that the reader was on`, lost.length === 0, `${lost.length} of 6; ${lost.slice(0, 4).join(' | ')}`);
+    ok(`items, ${where}, ${id}: "Continue reading" from the home page shows the item that the reader was on`, lost.length === 0, `${lost.length} of ${places.length}; ${lost.slice(0, 4).join(' | ')}`);
     await c.close();
   }
 }
