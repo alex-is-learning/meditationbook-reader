@@ -60,6 +60,7 @@
       "title": "What it doesn’t do",
       "try": "See for yourself",
       "features": [
+        { "id": "words", "glyph": "✕", "name": "Rewrite the book", "line": "It doesn’t rewrite or summarise the book: each section is the book’s own text, in the order of Mark’s table of contents, with about 1,150 typos fixed (misspellings, doubled words, missed or wrong words) that Mark hasn’t checked. It also leaves out nearly all the notes for getting around his one long page (“go up”, “go back”, “scroll down”, and most of the notes at the very top)." },
         { "id": "original", "glyph": "✕", "name": "Drift from the original", "line": "It checks Mark’s text on GitHub once a day and rebuilds when it’s changed, and every section page links back to its spot on meditationbook.page.", "pick": "long" },
         { "id": "accounts", "glyph": "✕", "name": "Ask who you are", "line": "There are no accounts, no email addresses, no adverts and nothing to pay." },
         { "id": "money", "glyph": "✕", "name": "Make money", "line": "The donation links on each page go to Mark, and the site takes nothing." },
