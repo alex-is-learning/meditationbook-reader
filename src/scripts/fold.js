@@ -99,7 +99,7 @@ if (lines.length) {
   }
 
   const named = (hash) => { if (!hash || hash.length < 2) return null; try { return document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return null; } };
-  const toHash = () => { const el = named(location.hash); if (el && reveal(el)) el.scrollIntoView(); };
+  const toHash = () => { const el = named(location.hash); if (el && reveal(el) && !paused()) el.scrollIntoView(); };
   addEventListener('hashchange', toHash);
   // The last listener of a click, and still before the browser goes to the target. A click that another script cancelled goes nowhere
   // (a tap on a footnote mark only shows its card), so it opens no fold.
@@ -114,6 +114,7 @@ if (lines.length) {
     closed: () => [...folds.keys()].filter(folded),
     set: (key, close) => set(key, !!close),
     reveal,
+    hides: (el) => !!el.closest('.fd-off'),
     sync(target) { if (target) reveal(target); paint(); },
   };
 
