@@ -4,7 +4,14 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": true,
-  "regions": ["lhr1"],
+  "regions": [
+    "lhr1"
+  ],
+  "functions": {
+    "api/quote-card.js": {
+      "includeFiles": "{public/fonts/et-book-*.woff,scripts/pdf-fonts/*.ttf}"
+    }
+  },
   "headers": [
     { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/pdf/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
@@ -16,5 +23,7 @@
     { "source": "/q/:look/:id/:passage/", "destination": "/api/quote/?k=:look&s=:id&h=:passage" },
     { "source": "/q/:look/:id/:passage/card.png", "destination": "/api/quote-card/?k=:look&s=:id&h=:passage" }
   ],
-  "redirects": [{ "source": "/epub/", "destination": "/pdf/", "permanent": false }]
+  "redirects": [
+    { "source": "/epub/", "destination": "/pdf/", "permanent": false }
+  ]
 }

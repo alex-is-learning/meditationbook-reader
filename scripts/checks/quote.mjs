@@ -5,13 +5,14 @@ import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { cardOf, DESCRIPTION, GENERAL_ALT, handleQuote, handleQuoteCard, siteLoader } from '../../lib/quote.js';
 import { quotePath, readQuote } from '../../lib/quote-code.js';
 import { BOOK, LOOKS } from '../../lib/quote-draw.js';
+import { FONT_FILES, SERVER_FONTS } from '../../lib/quote-fonts.js';
 import { quoteAt, squash } from '../../src/scripts/hl-text.js';
 
 const DIST = process.env.DIST_DIR ?? 'dist';
 let bad = 0;
 const ok = (name, pass, detail = '') => { if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : `  (${detail})`}`); };
 
-for (const f of ['roman-line-figures', 'display-italic-old-style-figures']) GlobalFonts.register(readFileSync(`public/fonts/et-book-${f}.woff`), 'ET Book');
+for (const [f, name] of FONT_FILES) GlobalFonts.register(readFileSync(f), name);
 
 const file = async (url) => {
   try { return new Response(readFileSync(`${DIST}${url.pathname}`)); } catch { return new Response(null, { status: 404 }); }
@@ -20,7 +21,7 @@ const loader = siteLoader(file);
 const call = async (path, method = 'GET', load = null) => {
   const request = new Request(`http://x${path}`, { method });
   const card = /card\.png(\?|$)|^\/api\/quote-card\//.test(path);
-  const r = await (card ? handleQuoteCard(request, load ?? loader(request), { createCanvas }) : handleQuote(request, load ?? loader(request)));
+  const r = await (card ? handleQuoteCard(request, load ?? loader(request), { createCanvas, fonts: SERVER_FONTS }) : handleQuote(request, load ?? loader(request)));
   const bytes = Buffer.from(await r.arrayBuffer());
   return { status: r.status, bytes, text: bytes.toString('utf8'), header: (n) => r.headers.get(n) };
 };
@@ -43,7 +44,8 @@ const cardFor = (path) => {
 };
 
 // 1 and 2: a short passage and a long one.
-const short = pick(100, 70), long = pick(400, 700);
+// The link picture in the look "map" holds about 650 characters, so the long one is below that. A longer passage gets the general picture (see below).
+const short = pick(100, 70), long = pick(400, 500);
 for (const [name, e] of [['short', short], ['long', long]]) {
   const path = quotePath('map', main.id, e);
   const page = await call(path);
