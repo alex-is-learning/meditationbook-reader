@@ -1156,9 +1156,11 @@ for (const { id, path: itemPath } of itemBuilt) {
         const seen = await home.evaluate((sel, k) => {
           const r = document.querySelectorAll(sel)[k].getBoundingClientRect();
           const bar = Math.max(0, document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0);
-          return { in: Math.min(r.bottom, innerHeight) - Math.max(r.top, bar) >= Math.min(r.height, 20), top: Math.round(r.top), h: innerHeight, mode: document.documentElement.classList.contains('pm') };
+          // An item that fits under the header is wholly in the window, and a taller one starts in it. 2 px is for rounding.
+          const fits = r.height <= innerHeight - bar;
+          return { in: r.top >= bar - 2 && (fits ? r.bottom <= innerHeight + 2 : r.top < innerHeight), top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(bar), h: innerHeight, mode: document.documentElement.classList.contains('pm') };
         }, TOPS, k);
-        if (!seen.in || seen.mode) lost.push(`item ${k}: top ${seen.top} in a window of ${seen.h}${seen.mode ? ', in the mode' : ''}`);
+        if (!seen.in || seen.mode) lost.push(`item ${k}: from ${seen.top} to ${seen.bottom}, header ${seen.bar}, in a window of ${seen.h}${seen.mode ? ', in the mode' : ''}`);
       }
       await home.close();
       await q.bringToFront();
