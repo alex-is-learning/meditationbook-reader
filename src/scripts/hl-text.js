@@ -37,6 +37,7 @@ export function textOf(root) {
 // When the words occur more than once, the characters around them (p before, x after) choose, then the old place (o).
 // The characters around a passage also find it when a word in it was changed, doubled or missed (exact: false): all of p, then all of x, when each has 16 or more.
 // If a second change sits in the far half of p or x, the 16 characters next to the passage on each side do the same, but only when the exact words are nowhere: in repetitive text those 16 can stand around other words.
+// A share link stores only 16 characters on each side, so for a link those are all of p and x, and they can win over exact words by the rule below.
 // The span between them must be within 12 characters or 15% of the old length. The one nearest to the old length wins, then the one nearest to o.
 // A share link has no o: two spans that are equally near to its length give none.
 // Such a span also wins over exact words that have neither all of p before them nor all of x after them, because a corrected slip can still stand elsewhere in the section.
