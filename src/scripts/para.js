@@ -260,10 +260,13 @@ else {
       const sub = named()?.closest('.sub[data-p]'), r = sub?.getBoundingClientRect();
       if (r && r.height > 0 && r.bottom > 0 && r.top < innerHeight) linked = sub;
     }
-    const seen = auto ? null : units.find((u) => { const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
+    // A folded part keeps a place in the layout for the browser's search, and its units report positions there. The reader does not see them.
+    const seen = auto ? null : units.find((u) => { if (window.mfFold?.hides(u.el)) return false; const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
     on = true;
     session(FLAG, '1');
     root.classList.add('pm');
+    // The mode shows each part, also one that the reader folded on the normal page.
+    window.mfFold?.sync();
     hud = document.createElement('div');
     hud.className = 'pm-hud';
     hud.innerHTML = '<button type="button" data-para-prev aria-label="Previous">←</button><span data-para-count></span><button type="button" data-para-next aria-label="Next">→</button><button type="button" data-para-off>Esc</button>';
@@ -311,6 +314,7 @@ else {
     for (const el of toggles) strip(el);
     root.classList.remove('pm', 'pm-end', 'pm-ready', 'pm-thumb');
     if (!root.classList.length) root.removeAttribute('class');
+    window.mfFold?.sync(target);
     hud.remove();
     head.remove();
     hud = null;

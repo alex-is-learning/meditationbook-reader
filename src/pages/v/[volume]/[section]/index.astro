@@ -6,6 +6,7 @@ import { epubOfSection, epubClickName, epubHref } from '../../../../lib/epubs.js
 import { inOrder, bySection, volumeOf, crumbOf, timeOf as time, kindOf, onTour, to, withStates } from '../../../../lib/book.js';
 import { glossaryMarker } from '../../../../lib/glossary.js';
 import { footnoteMarker } from '../../../../lib/footnotes.js';
+import { markFolds } from '../../../../lib/folds.js';
 import { PAGE, aux, auxSection, backOf } from '../../../../lib/practices.js';
 export const getStaticPaths = () => inOrder.map((s, i) => ({ params: { volume: String(s.volume), section: s.id }, props: { s, prev: inOrder[i - 1], next: inOrder[i + 1] } }));
 const { s, prev, next } = Astro.props;
@@ -25,6 +26,9 @@ const parts = s.subItems.filter((x) => /\p{L}{2}/u.test(x.title) && x.id);
 // A footnote mark finds its line in its own section. On the page of the small practices, each practice is its own section.
 const notes = footnoteMarker();
 const [body, ...subs] = directory ? [s.html, ...s.subItems.map((x) => x.html)].map((h) => notes([h])[0]) : notes([s.html, ...s.subItems.map((x) => x.html)]);
+// The page of the small practices has no fold lines, and its marks are made below, one practice at a time.
+const text = (html) => mark(withStates(html));
+const folds = directory ? null : markFolds({ id: s.id, title: s.title, body: s.html.trim() ? text(body) : '', parts: s.subItems.map((x, n) => ({ heading: x.headingHtml, html: x.html.trim() ? text(subs[n]) : '' })) });
 ---
 <Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs} pp={back ?? undefined} one={small}>
   <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
@@ -39,12 +43,12 @@ const [body, ...subs] = directory ? [s.html, ...s.subItems.map((x) => x.html)].m
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>
     )}
-    {s.html.trim() && <div class="prose" data-book set:html={mark(withStates(body))} />}
+    {s.html.trim() && <div class="prose" data-book set:html={folds ? folds.body : text(body)} />}
     {directory && <p class="filter" data-pagefind-ignore><input type="search" data-filter placeholder={`Filter ${s.subItems.length} practices`} aria-label="Filter the practices"><span role="status"></span></p>}
     {s.subItems.map((x, n) => (
       <section class="sub" data-p={small ? aux[n].key : undefined} id={small && !aux[n].ownId ? aux[n].anchor : undefined}>
-        <h2 data-book id={x.headingHtml.includes(` id="${x.id}"`) ? x.id : undefined} set:html={x.headingHtml.replace(` id="${x.id}"`, '')} />
-        {x.html.trim() && <div class="prose" data-book set:html={mark(withStates(subs[n]))} />}
+        <h2 data-book id={x.headingHtml.includes(` id="${x.id}"`) ? x.id : undefined} data-fold={folds?.parts[n].fold?.level} data-fk={folds?.parts[n].fold?.key} set:html={x.headingHtml.replace(` id="${x.id}"`, '')} />
+        {x.html.trim() && <div class="prose" data-book set:html={folds ? folds.parts[n].html : text(subs[n])} />}
       </section>
     ))}
   </article>

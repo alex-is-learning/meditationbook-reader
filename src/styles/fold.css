@@ -1,0 +1,15 @@
+/* Folds: the button at the start of a heading or a bold lead line, and the parts that a reader folded. The button sits in the margin, so no word of Mark's moves. */
+:is(.prose, .sub) > [data-fk] { position: relative; }
+.fd { position: absolute; left: -26px; top: 0; width: 24px; height: 1.58em; height: 1lh; padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; line-height: inherit; color: var(--mute); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fd::before { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translate(-50%, -70%) rotate(45deg); transition: transform .12s; }
+.fd[aria-expanded=false]::before { transform: translate(-70%, -50%) rotate(-45deg); }
+.fd:hover { color: var(--ink); background: color-mix(in srgb, var(--mute) 14%, transparent); }
+.fd:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.fd-shut::after { content: '\00a0\2026'; color: var(--mute); font-style: normal; font-weight: 400; }
+/* site.css hides each [hidden] element with display: none. A folded element with hidden="until-found" must keep a box, or the browser's find-in-page does not look in it. */
+.fd-off:not([hidden]) { display: none !important; }
+.fd-off[hidden] { display: revert !important; height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; }
+html.pm .fd { display: none; }
+@media (pointer: coarse) { .fd::after { content: ''; position: absolute; inset: -12px -4px -12px -10px; } }
+@media (max-width: 700px) { .fd { left: -18px; width: 18px; } .fd::before { width: 5px; height: 5px; } }
+@media print { .fd { display: none; } .fd-shut::after { content: none; } }

@@ -271,7 +271,9 @@ function start() {
     shared.hidden = false;
     shared.querySelector('p').textContent = shareSpan ? WORDS.shared : WORDS.gone;
     shared.querySelector('[data-add]').hidden = !shareSpan;
-    article.querySelector('mark.shared')?.scrollIntoView({ block: 'center' });
+    const at = article.querySelector('mark.shared');
+    window.mfFold?.reveal(at);
+    at?.scrollIntoView({ block: 'center' });
   }
   shared.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) endShare();
@@ -285,6 +287,7 @@ function start() {
     const id = /^#hl=([a-z0-9]+)$/.exec(location.hash)?.[1];
     const m = id && article.querySelector(`mark.hl[data-hl~="${id}"]`);
     if (!m) return;
+    window.mfFold?.reveal(m);
     m.scrollIntoView({ block: 'center' });
     m.classList.add('flash');
     setTimeout(() => m.classList.remove('flash'), 2000);

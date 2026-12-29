@@ -2,6 +2,7 @@
 import '../styles/site.css';
 import '../styles/para.css';
 import '../styles/fn.css';
+import '../styles/fold.css';
 import { book, longDate } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
 import { epubs } from '../lib/epubs.js';
@@ -52,6 +53,12 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
     try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && (document.documentElement.hasAttribute('data-one') || (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches))) document.documentElement.classList.add('pm'); } catch {}
     try { if (JSON.parse(localStorage.getItem('mfcstcm_sync_v1')).code) document.documentElement.setAttribute('data-saved', ''); } catch {}
+    try {
+      const at = /^\/v\/[^/]+\/([^/]+)\/$/.exec(location.pathname), all = at && !document.documentElement.classList.contains('pm') && JSON.parse(localStorage.getItem('mfcstcm_fold_v1'));
+      const mine = all && Object.hasOwn(all, decodeURIComponent(at[1])) && all[decodeURIComponent(at[1])], key = (k) => /^[0-9a-z-]{1,24}$/.test(k);
+      const css = mine && typeof mine === 'object' ? Object.entries(mine).filter(([k, end]) => key(k) && (end === '' || key(end))).map(([k, end]) => `[data-fk="${k}"]~${end ? `:not([data-fk="${end}"],[data-fk="${end}"]~*)` : '*'}{display:none}`).join('') : '';
+      if (css) { const pre = document.createElement('style'); pre.id = 'fd-pre'; pre.textContent = css; document.head.append(pre); setTimeout(() => { if (!window.mfFold) pre.remove(); }, 4000); }
+    } catch {}
     try { const h = JSON.parse(localStorage.getItem('mfcstcm_hl_v1')); if (h && h.hl && Object.keys(h.hl).length) document.documentElement.setAttribute('data-highlighted', ''); } catch {}
   </script>
   <slot name="head" />
@@ -132,7 +139,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
 
   <aside id="card" hidden></aside>
   <aside id="fn-card" hidden></aside>
-  <script>import '../scripts/app.js'; import '../scripts/para.js'; import '../scripts/hl-page.js'; import '../scripts/hl-link.js'; import '../scripts/hl-count.js'; import '../scripts/fn.js';</script>
+  <script>import '../scripts/app.js'; import '../scripts/fold.js'; import '../scripts/para.js'; import '../scripts/hl-page.js'; import '../scripts/hl-link.js'; import '../scripts/hl-count.js'; import '../scripts/fn.js';</script>
   {counter && <script is:inline data-goatcounter={`https://${counter}.goatcounter.com/count`} async src="//gc.zgo.at/count.js"></script>}
 </body>
 </html>
