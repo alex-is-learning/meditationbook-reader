@@ -36,21 +36,23 @@ export function textOf(root) {
 // First the exact words. If Mark changed a word inside a long passage, its first and last 40 characters still find it (exact: false).
 // When the words occur more than once, the characters around them (p before, x after) choose, then the old place (o).
 // The characters around a passage also find it when a word in it was changed, doubled or missed (exact: false): all of p, then all of x, when each has 16 or more.
+// If a second change sits in the far half of p or x, the 16 characters next to the passage on each side do the same.
 // The span between them must be within 12 characters or 15% of the old length. The one nearest to the old length wins, then the one nearest to o.
 // A share link has no o: two spans that are equally near to its length give none.
-// Such a span also wins over exact words with other characters around them, because a corrected slip can still stand elsewhere in the section.
+// Such a span also wins over exact words that have neither all of p before them nor all of x after them, because a corrected slip can still stand elsewhere in the section.
+// Exact words with all of p or all of x next to them stay: the change is then on their other side, and the span would lose or gain a word at that edge.
 export function locate(text, e) {
   const q = squash(e.q), p = e.p ?? '', x = e.x ?? '', o = e.o ?? 0;
   const fit = (start, end) => {
-    let s = 0;
-    for (let k = 1; k <= p.length && text[start - k] === p[p.length - k]; k++) s++;
-    for (let k = 0; k < x.length && text[end + k] === x[k]; k++) s++;
-    return s;
+    let sp = 0, sx = 0;
+    while (sp < p.length && text[start - 1 - sp] === p[p.length - 1 - sp]) sp++;
+    while (sx < x.length && text[end + sx] === x[sx]) sx++;
+    return { s: sp + sx, held: sp === p.length || sx === x.length };
   };
   let best = null;
   const offer = (start, end, exact) => {
-    const s = fit(start, end);
-    if (!best || s > best.s || (s === best.s && Math.abs(start - o) < Math.abs(best.start - o))) best = { start, end, exact, s };
+    const f = fit(start, end);
+    if (!best || f.s > best.s || (f.s === best.s && Math.abs(start - o) < Math.abs(best.start - o))) best = { start, end, exact, ...f };
   };
   if (q) for (let i = text.indexOf(q), n = 0; i >= 0 && n < 5000; i = text.indexOf(q, i + 1), n++) offer(i, i + q.length, true);
   if (!best) {
@@ -65,20 +67,23 @@ export function locate(text, e) {
       if (end >= 0) offer(i, end, false);
     }
   }
-  if (p.length >= 16 && x.length >= 16 && (!best || (best.exact && best.s < p.length + x.length))) {
+  if (p.length >= 16 && x.length >= 16 && (!best || (best.exact && !best.held))) {
     const len = e.l ?? q.length, slack = Math.max(12, len * 0.15);
-    let near = null, off = Infinity, tie = false;
-    for (let i = text.indexOf(p), n = 0; i >= 0 && n < 5000; i = text.indexOf(p, i + 1), n++) {
-      const start = i + p.length;
-      for (let end = text.indexOf(x, start + Math.max(1, Math.ceil(len - slack))); end >= 0 && end - start <= len + slack; end = text.indexOf(x, end + 1)) {
-        if (!text.slice(start, end).trim()) continue;
-        const d = Math.abs(end - start - len), far = Math.abs(start - o);
-        if (d === off) tie = true;
-        if (d < off) tie = false;
-        if (d < off || (d === off && far < Math.abs(near.start - o))) { near = { start, end, exact: false }; off = d; }
+    const between = (before, after) => {
+      let near = null, off = Infinity, tie = false;
+      for (let i = text.indexOf(before), n = 0; i >= 0 && n < 5000; i = text.indexOf(before, i + 1), n++) {
+        const start = i + before.length;
+        for (let end = text.indexOf(after, start + Math.max(1, Math.ceil(len - slack))); end >= 0 && end - start <= len + slack; end = text.indexOf(after, end + 1)) {
+          if (!text.slice(start, end).trim()) continue;
+          const d = Math.abs(end - start - len);
+          if (d === off) tie = true;
+          if (d < off) tie = false;
+          if (d < off || (d === off && Math.abs(start - o) < Math.abs(near.start - o))) { near = { start, end, exact: false }; off = d; }
+        }
       }
-    }
-    if (near && !(tie && e.o === undefined)) best = near;
+      return near && !(tie && e.o === undefined) ? near : null;
+    };
+    best = between(p, x) ?? (p.length > 16 || x.length > 16 ? between(p.slice(-16), x.slice(0, 16)) : null) ?? best;
   }
   return best && { start: best.start, end: best.end, exact: best.exact };
 }
