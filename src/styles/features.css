@@ -30,9 +30,12 @@
 .feat p { grid-column: 1 / -1; margin: 0; font-size: 1rem; line-height: 1.42; text-wrap: pretty; }
 .feat a[data-try] { grid-column: 1 / -1; justify-self: start; padding: 3px 0; font: 600 13px/1.4 var(--sans); color: var(--g-mark); text-decoration: none; }
 .feat a[data-try]:hover { text-decoration: underline; }
-[data-group=take] .feat a[data-try], [data-group=not] .feat a[data-try] { color: var(--link); }
+/* A link of the two groups with no hue has the colour of the text: a blue link there reads as a part of the first group. */
+[data-group=take] .feat a[data-try], [data-group=not] .feat a[data-try] { color: var(--ink); }
 /* Paragraph mode on a section page needs a wide screen with no touch, the rule of para.js. */
 @media (max-width: 899px), (pointer: coarse) { .feat[data-wide] a[data-try] { display: none; } }
+/* The card of the keys is of no use on a touch screen, where the site shows no key hint. */
+@media (pointer: coarse) { .feat[data-feature=keys] { display: none; } }
 
 .feat-glyph { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 30px; height: 26px; padding: 0 7px; border-radius: 5px; background: var(--g-tint); color: var(--g-mark); font: 600 13px/1 var(--sans); font-variant-emoji: text; white-space: nowrap; }
 [data-group=take] .feat-glyph, [data-group=not] .feat-glyph { box-shadow: inset 0 0 0 1px var(--rule); background: none; }

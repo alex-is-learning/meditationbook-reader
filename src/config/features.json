@@ -45,7 +45,7 @@
     },
     {
       "id": "take",
-      "title": "Take it with you",
+      "title": "Take it with you, or share it",
       "features": [
         { "id": "pdfs", "glyph": "PDF", "name": "PDFs", "line": "A PDF for each volume, each appendix and the guided tour, or all of them in one zip, and every section page links to a PDF of its own.", "href": "/pdf/", "needs": "pdfs" },
         { "id": "wide", "glyph": "✎", "name": "Wider margins", "line": "The volume, appendix and tour PDFs also come sized for a reMarkable 2, with room to scribble notes.", "href": "/pdf/wider-margins/", "needs": "pdfs" },
@@ -57,6 +57,7 @@
     {
       "id": "not",
       "title": "What it doesn’t do",
+      "try": "See for yourself",
       "features": [
         { "id": "words", "glyph": "✕", "name": "Touch Mark’s words", "line": "It doesn’t change, cut, reorder or summarise a word of Mark’s: everything above sits around his text." },
         { "id": "original", "glyph": "✕", "name": "Drift from the original", "line": "It rebuilds from Mark’s text on GitHub once a day, and every page links back to its spot on meditationbook.page.", "pick": "long" },

@@ -24,7 +24,7 @@ const glyphOf = (g) => (g.includes(':') ? g.split(':') : [g === 'die' || g === '
                 </span>
                 <h3 data-name>{f.name}</h3>
                 <p data-line>{f.line}</p>
-                {f.href && <a data-try href={f.href} aria-label={`${label}: ${f.name}`}>{label}<span aria-hidden="true"> →</span></a>}
+                {f.href && <a data-try href={f.href} aria-label={`${g.try ?? label}: ${f.name}`}>{g.try ?? label}<span aria-hidden="true"> →</span></a>}
               </li>
             );
           })}
