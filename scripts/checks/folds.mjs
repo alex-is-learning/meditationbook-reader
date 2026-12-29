@@ -18,14 +18,21 @@ export const squash = (s) => s.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim(
 const wordsIn = (s) => squash(s).split(' ').filter(Boolean).length;
 const hasWords = (els) => /[\p{L}\p{N}]/u.test(els.map(textOf).join(''));
 
-const allBold = (p) => {
-  let bare = false;
-  (function rec(n, bold) {
-    if (n.nodeName === '#text') { if (!bold && /[^\s:\u200b]/.test(n.value)) bare = true; return; }
-    kids(n).forEach((c) => rec(c, bold || n.tagName === 'strong' || n.tagName === 'b'));
-  })(p, false);
-  const text = squash(textOf(p));
-  return !bare && /[\p{L}\p{N}]/u.test(text) && wordsIn(text) <= MAX_WORDS;
+// The level of a lead paragraph: 7 when all of it is bold, 8 when all of it is italic, else null.
+const leadOf = (p) => {
+  let chars = false, plain = false, upright = false;
+  (function rec(n, bold, italic) {
+    if (n.nodeName === '#text') {
+      if (!/[^\s:\u200b]/.test(n.value)) return;
+      chars = true;
+      if (!bold) plain = true;
+      if (!italic) upright = true;
+      return;
+    }
+    kids(n).forEach((c) => rec(c, bold || n.tagName === 'strong' || n.tagName === 'b', italic || n.tagName === 'em' || n.tagName === 'i'));
+  })(p, false, false);
+  if (!chars || wordsIn(textOf(p)) > MAX_WORDS) return null;
+  return !plain ? 7 : !upright ? 8 : null;
 };
 
 const speaker = (text) => {
@@ -47,15 +54,17 @@ export function readPage(html) {
   const small = all.filter((x) => isSub(x.el)).length > SMALL_PARTS;
   const dialogue = /dialogue/i.test(title);
   const proses = all.filter((x) => isProse(x.el)).map((x) => x.el);
-  const bolds = proses.flatMap((b) => elements(b).filter((c) => c.tagName === 'p' && allBold(c))).map((p) => squash(textOf(p)));
+  const leads = proses.flatMap((b) => elements(b).filter((c) => c.tagName === 'p' && leadOf(c))).map((p) => squash(textOf(p)));
   const seen = new Map();
-  for (const t of bolds) seen.set(t, (seen.get(t) ?? 0) + 1);
-  const repeated = bolds.length > 0 && bolds.filter((t) => seen.get(t) > 1).length / bolds.length >= REPEATED;
-  const boldOff = dialogue || repeated;
+  for (const t of leads) seen.set(t, (seen.get(t) ?? 0) + 1);
+  const repeated = leads.length > 0 && leads.filter((t) => seen.get(t) > 1).length / leads.length >= REPEATED;
+  const leadsOff = dialogue || repeated;
   const bareBlock = (b) => kids(b).some((c) => c.nodeName === '#text' && squash(c.value));
   const levelOf = (el) => {
+    // A line with no letter or digit (a rule of dashes) is not a fold line and ends no range.
+    if (!hasWords([el])) return null;
     if (/^h[2-6]$/.test(el.tagName)) return Number(el.tagName[1]);
-    return el.tagName === 'p' && !boldOff && allBold(el) && !speaker(squash(textOf(el))) ? 7 : null;
+    return el.tagName === 'p' && !leadsOff && !speaker(squash(textOf(el))) ? leadOf(el) : null;
   };
 
   const lines = [], empty = new Set();
@@ -80,7 +89,7 @@ export function readPage(html) {
       }
     }
     for (const { el, parent } of all) {
-      if (el.tagName !== 'h2' || !hasAttr(el, 'data-book') || !isSub(parent)) continue;
+      if (el.tagName !== 'h2' || !hasAttr(el, 'data-book') || !isSub(parent) || !hasWords([el])) continue;
       const row = elements(parent);
       add(el, 2, row.slice(row.indexOf(el) + 1), null, true);
     }
@@ -94,14 +103,15 @@ export function readPage(html) {
     const part = el.tagName === 'h2' && hasAttr(el, 'data-book') && isSub(parent);
     if (small) return 'the page of the small practices has no fold lines';
     if (empty.has(el)) return 'its range has no letter or digit';
+    if (!hasWords([el])) return 'the line has no letter or digit';
     if (part) return 'unexpected';
     if (!isProse(parent)) return `<${el.tagName}> is not a direct child of div.prose[data-book]`;
     if (bareBlock(parent)) return 'its prose block has bare text at its top level';
     if (/^h[2-6]$/.test(el.tagName)) return 'unexpected';
     if (el.tagName !== 'p') return `<${el.tagName}> is not a heading or a paragraph`;
-    if (!allBold(el)) return `not an all-bold paragraph of ${MAX_WORDS} words at most`;
-    if (dialogue) return 'a bold line on a page with "dialogue" in its title';
-    if (repeated) return 'a bold line on a page where 40% or more of the bold paragraphs repeat';
+    if (!leadOf(el)) return `not an all-bold or all-italic paragraph of ${MAX_WORDS} words at most`;
+    if (dialogue) return 'a lead line on a page with "dialogue" in its title';
+    if (repeated) return 'a lead line on a page where 40% or more of the lead paragraphs repeat';
     return 'a speaker name';
   };
 
@@ -123,7 +133,8 @@ function main() {
   const dir = distDir();
   const list = process.argv.includes('--list');
   const faults = [], out = [];
-  let pages = 0, total = 0;
+  let pages = 0, total = 0, italic = 0;
+  const italicPages = new Set();
 
   for (const { route, section, html } of sectionPages(dir)) {
     const fault = (msg) => faults.push(`${route}: ${msg}`);
@@ -155,13 +166,14 @@ function main() {
     const n = page.marked.filter((el) => hasAttr(el, 'data-fold')).length;
     if (n) pages++;
     total += n;
+    for (const el of page.marked) if (attr(el, 'data-fold') === '8') { italic++; italicPages.add(section); }
     if (list) for (const l of page.lines) out.push(`${section}  ${l.level}  ${attr(l.el, 'data-fk') ?? '-'}  ${l.words.slice(0, 60)}  (${l.rangeWords} words)`);
   }
 
   if (pages < MIN_PAGES) faults.push(`only ${pages} pages have a fold line, need at least ${MIN_PAGES}`);
   if (total < MIN_LINES) faults.push(`only ${total} fold lines in the book, need at least ${MIN_LINES}`);
   if (out.length) console.log(out.join('\n') + '\n');
-  report(`folds (${total} fold lines on ${pages} pages)`, faults);
+  report(`folds (${total} fold lines on ${pages} pages, ${italic} of level 8 in ${italicPages.size} sections)`, faults);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
