@@ -7,14 +7,15 @@ import { runsOf } from '../lib/quote-code.js';
 // The host has no system fonts, so the pictures here use registered files only. The switch must be set before the package loads.
 process.env.DISABLE_SYSTEM_FONTS_LOAD = '1';
 export const { createCanvas, GlobalFonts, loadImage } = await import('@napi-rs/canvas');
-// Roman and italic have their own names: under one name, this canvas draws one of the two files for both styles.
+// Each file has one name, and roman and italic never share one: under one name, this canvas draws one of the two files for both styles.
+// Never register a file twice: the second name changes what the first one draws.
 for (const [file, name] of [
-  ['public/fonts/et-book-roman-line-figures.woff', 'ET Book Roman'], ['public/fonts/et-book-display-italic-old-style-figures.woff', 'ET Book Italic'],
+  ['public/fonts/et-book-roman-line-figures.woff', 'ET Book'], ['public/fonts/et-book-display-italic-old-style-figures.woff', 'ET Book Italic'],
   ['scripts/pdf-fonts/Tinos-Regular.ttf', 'Tinos'], ['scripts/pdf-fonts/Tinos-Italic.ttf', 'Tinos Italic'],
   ['scripts/pdf-fonts/NotoSerifJP-Regular-subset.ttf', 'Noto Serif JP'], ['scripts/pdf-fonts/NotoEmoji-Regular-subset.ttf', 'Noto Emoji'],
   ['scripts/pdf-fonts/NotoMusic-Regular-subset.ttf', 'Noto Music'],
 ]) GlobalFonts.register(readFileSync(file), name);
-export const FONTS = { roman: '"ET Book Roman"', italic: '"ET Book Italic", "Tinos Italic"' };
+export const FONTS = { italic: '"ET Book Italic", "Tinos Italic"' };
 
 export const map = JSON.parse(readFileSync('dist/quote/map.json', 'utf8'));
 export const section = (id) => JSON.parse(readFileSync(`dist/quote/s/${id}.json`, 'utf8'));

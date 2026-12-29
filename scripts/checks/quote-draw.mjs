@@ -79,10 +79,25 @@ for (const look of LOOKS) {
   ok(`${look}: a line breaks at a zero width space`, drawn.some((s) => s.endsWith('word/')), 'no line ends with "word/"');
 }
 
-// The trap of this canvas: one family name for two files measures and draws one of them for both.
-const probe = createCanvas(1, 1).getContext('2d');
-const wide = (f) => { probe.font = f; return probe.measureText('the same words in two styles').width; };
-ok('the roman and the italic names give two different fonts', [['ET Book Roman', 'ET Book Italic'], ['Tinos', 'Tinos Italic']].every(([a, b]) => wide(`400 40px "${a}"`) !== wide(`italic 400 40px "${b}"`)) || wide('400 40px "ET Book Roman"') !== wide('italic 400 40px "ET Book Italic"'));
+// The trap of this canvas: under one family name for two files, it measures one and draws the other. So compare the measure with the pixels.
+const probe = createCanvas(1400, 70).getContext('2d');
+const set = (font, s) => {
+  probe.clearRect(0, 0, 1400, 70); probe.font = font; probe.fillText(s, 20, 50);
+  const { data } = probe.getImageData(0, 0, 1400, 70);
+  let right = 0;
+  for (let k = 3; k < data.length; k += 4) if (data[k] > 40) right = Math.max(right, ((k - 3) / 4) % 1400);
+  return { width: probe.measureText(s).width, drawn: right + 1 - 20 };
+};
+const words = 'minimum minimum minimum minimum minimum minimum minimum mill';
+const tail = ', "Tinos", "Noto Serif JP", "Noto Emoji", "Noto Music"';
+const measured = [
+  ['roman', `400 44px "ET Book"${tail}`, words],
+  ['italic', `italic 400 44px "ET Book Italic", "Tinos Italic"${tail}`, words],
+  ['fallback roman', `400 44px "ET Book"${tail}`, `${'\u0101\u0161\u010d\u2192'.repeat(12)} mill`],
+  ['fallback italic', `italic 400 44px "ET Book Italic", "Tinos Italic"${tail}`, `${'\u0101\u0161\u010d\u2192'.repeat(12)} mill`],
+].map(([name, font, s]) => ({ name, ...set(font, s) }));
+for (const m of measured) ok(`${m.name}: the measured width is the drawn width (${m.width.toFixed(1)} and ${m.drawn} px)`, Math.abs(m.width - m.drawn) <= 6);
+ok('the italic run has its own width, not the roman one', Math.abs(measured[0].width - measured[1].width) > 20);
 
 ok('an empty quote gives no card', drawCard(render({ ...cards[0], look: 'map', shape: 'wide' }).canvas.getContext('2d'), { ...cards[0], look: 'map', shape: 'wide', runs: [] }).ok === false);
 
