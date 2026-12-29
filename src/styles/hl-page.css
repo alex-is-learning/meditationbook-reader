@@ -24,7 +24,7 @@ mark.hl.has-note::after { content: ""; display: inline-block; width: .38em; heig
 #hl-pop textarea { resize: vertical; min-height: 4.5em; }
 #hl-pop .hl-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #hl-pop .hl-actions a { font: 13px/1.4 var(--sans); margin-left: auto; }
-#hl-bar [data-note] { border: 0; background: none; font: 13px/1.4 var(--sans); padding: 0 6px; color: var(--ink); cursor: pointer; }
+#hl-bar [data-note], #hl-bar [data-quote] { border: 0; background: none; font: 13px/1.4 var(--sans); padding: 0 6px; color: var(--ink); cursor: pointer; white-space: nowrap; }
 
 mark.hl.flash { outline: 2px solid var(--ink); outline-offset: 2px; }
 mark.hl.shared { outline: 1.5px dashed var(--ink); outline-offset: 0; cursor: default; }
@@ -37,5 +37,6 @@ mark.hl.shared { outline: 1.5px dashed var(--ink); outline-offset: 0; cursor: de
 #hl-shared button:hover { border-color: var(--mute); }
 
 @media (pointer: coarse) {
-  #hl-bar button[data-c], #hl-pop .hl-colours button { width: 40px; height: 40px; min-height: 40px; } #hl-bar [data-note], #hl-shared button { min-height: 40px; }
+  #hl-bar button[data-c], #hl-pop .hl-colours button { width: 40px; height: 40px; min-height: 40px; } #hl-bar [data-note], #hl-bar [data-quote], #hl-shared button { min-height: 40px; }
+  #hl-bar [data-quote] { min-height: 44px; }
 }
