@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { buildFakeDist, makeMiniUpstream } from './fake-dist.mjs';
+import { ITEM_IDS, PARA_TEXT, RANDOM_TEXT } from './items.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const full = process.argv.includes('--full');
@@ -103,6 +104,38 @@ for (const [label, from, to, expect] of foldMutations) {
   wr(d, foldPage, rd(d, foldPage).replace(from, to));
   const x = run('folds.mjs', { DIST_DIR: d });
   must(`folds catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
+
+// check:items gets its own small site: the two listed pages, one normal section page and the page of the small practices.
+const items = path.join(tmp, 'items');
+const itemsPage = (route, htmlAttrs, buttons, count) => {
+  fs.mkdirSync(path.join(items, route), { recursive: true });
+  wr(items, `${route}/index.html`, `<!doctype html><html${htmlAttrs}><body><article class="page"><p class="lede">${buttons}</p><div class="prose" data-book><ol>${'<li>some words</li>'.repeat(count)}</ol></div></article></body></html>`);
+};
+const itemButtons = `<button data-para>${PARA_TEXT}<kbd>P</kbd></button><button data-item-random>${RANDOM_TEXT}</button>`;
+for (const id of ITEM_IDS) itemsPage(`v/4/${id}`, ' data-one data-items', itemButtons, 60);
+itemsPage('v/4/other', '', '<button data-para>Paragraph mode</button>', 60);
+itemsPage('v/9/small', ' data-one', '<button data-para>One practice at a time</button>', 60);
+r = run('items.mjs', { DIST_DIR: items });
+must('baseline items passes', r.status === 0, '\n' + r.out.slice(-800));
+const first = `v/4/${ITEM_IDS[0]}/index.html`;
+const swap = (file, from, to) => (d) => wr(d, file, rd(d, file).replace(from, to));
+const itemMutations = [
+  ['a page that qualifies and lacks data-items', swap(first, ' data-items', ''), /no data-items/],
+  ['a page that qualifies and lacks data-one', swap(first, ' data-one', ''), /no data-one/],
+  ['the random button gone', swap(first, /<button data-item-random>[^<]*<\/button>/, ''), /0 of button\[data-item-random\]/],
+  ['other words on the mode button', swap(first, PARA_TEXT, 'Paragraph mode'), /reads "Paragraph mode"/],
+  ['data-items on a page that is not listed', swap('v/4/other/index.html', '<html', '<html data-one data-items'), /v\/4\/other\/: has data-items/],
+  ['data-items on the page of the small practices', swap('v/9/small/index.html', ' data-one', ' data-one data-items'), /v\/9\/small\/: has data-items/],
+  ['a listed page with too few items', swap(first, /(<li>some words<\/li>){11}/, ''), /49 top-level list items/],
+  ['a listed page gone', (d) => fs.rmSync(path.join(d, first)), /no built section page/],
+];
+for (const [label, fn, expect] of itemMutations) {
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(items, d, { recursive: true });
+  fn(d);
+  const x = run('items.mjs', { DIST_DIR: d });
+  must(`items catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
 }
 
 const repo = path.join(tmp, 'repo');
