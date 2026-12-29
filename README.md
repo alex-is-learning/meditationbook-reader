@@ -12,7 +12,7 @@ This repo holds the reader, not the book. Each build downloads the text from the
 
 Checks: `npm run check` (every word of the original is on the site, links, the notice), `npm run check:pages` (the pages in Chrome) and `npm run check:sync` (the sync endpoint).
 
-Instructions for changes: `AGENTS.md`.
+Instructions for changes: `AGENTS.md`, and one file for each feature in `.claude/rules/`.
 
 ## Licence
 
