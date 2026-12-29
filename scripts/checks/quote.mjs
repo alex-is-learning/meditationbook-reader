@@ -145,6 +145,11 @@ if (joined2) {
   ok('a share link with the short form of p and x finds them too', found(locate(t, { q: now.replace('brown', 'qzx'), p: P.slice(-16), x: X.slice(0, 16) })));
   ok('a length far from the real one is not found', locate(t, entry('qzx '.repeat(30))) === null);
   ok('p or x shorter than 16 characters are not used', locate(t, { ...entry(now.replace('brown', 'qzx')), p: P.slice(-15) }) === null && locate(t, { ...entry(now.replace('brown', 'qzx')), x: X.slice(0, 15) }) === null);
+  const moved = `${P}its${X}. Then it's here again, far from there.`, place = P.length;
+  ok('the surroundings win over the stored word at another place', ((r) => !!r && !r.exact && r.start === place && r.end === place + 3)(locate(moved, { q: "it's", p: P, x: X, o: place })));
+  const both = `Other red owl stands here. ${P}red owl${X}.`, mine = both.lastIndexOf('red owl');
+  ok('an exact match with all of p and x around it wins', ((r) => !!r && r.exact && r.start === mine)(locate(both, { q: 'red owl', p: P, x: X, o: 0 })));
+  ok('exact words with changed surroundings and no span stay found', locate(`Zulu. red owl. Zulu.`, { q: 'red owl', p: P, x: X, o: 0 })?.exact === true);
   ok('a span of only white space is not found', locate(`${P} ${X}`, entry('qzx')) === null);
   const two = `${P}red fox${X} and ${P}red cat${X}`, second = two.lastIndexOf('red');
   ok('of two places of the same length the old place chooses', locate(two, { q: 'red owl', p: P, x: X, o: second }).start === second);
