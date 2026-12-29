@@ -97,8 +97,18 @@ await step('1 the page', async () => {
   }
 });
 
+// The first one of a thing is whole inside the window after the page opens.
+const inWindow = (sel) => async (p) => {
+  const good = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+  const seen = await until(p, good, 3000, sel);
+  return [seen, await p.evaluate((sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? `${sel} at ${Math.round(r.top)} to ${Math.round(r.bottom)} of ${innerHeight}` : `no ${sel}`; }, sel)];
+};
+
 // What a name in ?try= must do on the page it opens. Each gives [passed, what was found].
 const DOES = {
+  gloss: inWindow('.prose[data-book] span.gl[data-gl]'),
+  preview: inWindow('article[data-previews] .prose a[data-preview]'),
+  fold: inWindow('article.page button.fd'),
   async tour(p) {
     const good = () => document.querySelector('button[data-lens="tour"]')?.getAttribute('aria-checked') === 'true'
       && document.querySelector('.front')?.dataset.lensNow === 'tour' && sessionStorage.getItem('mfcstcm_lens_v1') === 'tour';
@@ -120,7 +130,7 @@ const DOES = {
     const on = await until(p, () => !!window.mfPara?.on, 5000);
     await wait(500);
     const got = await p.evaluate((PARA) => ({ on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm'), tab: sessionStorage.getItem(PARA) }), PARA);
-    const pass = on && got.on && (id === 'one' || (got.pm && got.tab === '1'));
+    const pass = on && got.on && (id === 'one' || id === 'items' || (got.pm && got.tab === '1'));
     return [pass, JSON.stringify(got)];
   },
   async select(p, size) {
@@ -237,6 +247,8 @@ await step('7 the footnote link', async () => {
     await wait(1000);
     const got = await p.evaluate(() => { const r = document.getElementById('fnr-1')?.getBoundingClientRect(); return { hash: location.hash, top: r && Math.round(r.top), bottom: r && Math.round(r.bottom), h: innerHeight }; });
     ok(`7 ${name} px: the footnotes link keeps #fnr-1, and the mark is inside the window`, got.hash === '#fnr-1' && got.top >= 0 && got.bottom <= got.h, `${new URL(p.url()).pathname} ${JSON.stringify(got)}`);
+    // The browser puts the focus on the mark of the address, so the card of that footnote is open with no action of the reader.
+    ok(`7 ${name} px: the card of that footnote is open on arrival`, await p.evaluate(() => { const c = document.getElementById('fn-card'); return !!c && !c.hidden && c.getClientRects().length > 0; }));
     await context.close();
   }
 });

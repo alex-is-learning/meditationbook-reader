@@ -1,6 +1,6 @@
 {
   "title": "Features",
-  "intro": "Everything this site adds around Mark’s book, each with a link that opens the real thing.",
+  "intro": "Everything this site adds around Mark’s book, most with a link that opens the real thing.",
   "try": "Try it",
   "groups": [
     {
@@ -10,7 +10,7 @@
         { "id": "volumes", "glyph": "1–9", "name": "Nine volumes on one page", "line": "The home page draws the whole book to scale as nine rows of bars, one little block for each section.", "href": "/" },
         { "id": "colours", "glyph": "squares:tour,rough,stub", "name": "Colours that mean something", "line": "Green is Mark’s guided tour, amber is a draft, red is a stub, and a section goes from pale to full colour when you tick it.", "href": "/" },
         { "id": "tour", "glyph": "squares:tour", "name": "Mark’s guided tour", "line": "Mark’s own picks in his own order, under the questions he asks, with a reading time for each.", "href": "/tour/" },
-        { "id": "lens", "glyph": "squares:plain-un,tour,plain-un", "name": "Lenses", "line": "Four buttons on the home page and on each volume (All, Guided tour, No drafts or stubs, Unread) fade or hide everything else.", "href": "/", "do": "tour" },
+        { "id": "lens", "glyph": "squares:plain-un,tour,plain-un", "name": "Lenses", "line": "Four buttons on the home page and on most volumes (All, Guided tour, No drafts or stubs, Unread) fade or hide everything else.", "href": "/", "do": "tour" },
         { "id": "search", "glyph": "key:/", "name": "Search", "line": "Press / on any page to search the whole book: titles first, then matches in the text.", "href": "/", "do": "search" },
         { "id": "random", "glyph": "die", "name": "Random section", "line": "The die (or the r key) opens a section at random, and never a stub.", "href": "/random/" },
         { "id": "practices", "glyph": "≡", "name": "The .beauty practice page", "line": "Mark’s practices on one page, big and small, under his own headings, with filters and a Random practice button.", "href": "/practices/" },
@@ -24,10 +24,11 @@
         { "id": "look", "glyph": "Aa", "name": "Text and colours", "line": "Dark mode, bigger or smaller text, serif or sans, wider or narrower lines: it’s all behind the Aa button at the top.", "pick": "long", "do": "look" },
         { "id": "para", "glyph": "key:p", "name": "Paragraph mode", "line": "On a wide screen, press p (or the Paragraph mode button) to read one chunk at a time and step through with the arrow keys, without ever skipping a thing.", "pick": "long", "do": "para", "wide": true },
         { "id": "one", "glyph": "1 / n", "name": "One practice at a time", "line": "The page of small practices can show you one practice at a time, and on a phone you swipe between them.", "pick": "small", "do": "para" },
-        { "id": "folds", "glyph": "fold", "name": "Folds", "line": "Click the little arrow in the margin beside a heading to fold away what’s under it; everything starts open, and your folds stay on this device.", "pick": "folds" },
+        { "id": "items", "glyph": "•", "name": "One item at a time", "line": "Two sections that are one long list (p3 and p8) can show one item at a time, and “Random one” picks an item for you.", "pick": "items", "do": "para" },
+        { "id": "folds", "glyph": "fold", "name": "Folds", "line": "Click the little arrow in the margin beside a heading to fold away what’s under it; everything starts open, and your folds stay on this device.", "pick": "folds", "do": "fold" },
         { "id": "footnotes", "glyph": "*", "name": "Footnote cards", "line": "Hover one of Mark’s footnote marks, or tap it, and the footnote pops up right where you are.", "pick": "footnote" },
-        { "id": "gloss", "glyph": "dotted:abc", "name": "Definitions on the spot", "line": "A dotted line under a word means there’s a plain-English definition: hover over it or tap it.", "pick": "glossary" },
-        { "id": "previews", "glyph": "◱", "name": "Link previews", "line": "Hover a link in Mark’s text, or tap it once, to peek at the section it goes to before you leave the page.", "pick": "preview" },
+        { "id": "gloss", "glyph": "dotted:abc", "name": "Definitions on the spot", "line": "A dotted line under a word means there’s a plain-English definition: hover over it or tap it.", "pick": "glossary", "do": "gloss" },
+        { "id": "previews", "glyph": "link:link", "name": "Link previews", "line": "Hover a link in Mark’s text, or tap it once, to peek at the section it goes to before you leave the page.", "pick": "preview", "do": "preview" },
         { "id": "keys", "glyph": "key:→", "name": "Keys", "line": "→ and ← take you to the next and previous section, / opens search, r rolls the die, and p starts Paragraph mode.", "pick": "long", "wide": true }
       ]
     },
@@ -35,7 +36,7 @@
       "id": "keep",
       "title": "Keep track",
       "features": [
-        { "id": "ticks", "glyph": "✓", "name": "Ticks", "line": "Mark a section as read and it fills in with colour everywhere, and the header counts how many you’ve done.", "pick": "volume" },
+        { "id": "ticks", "glyph": "✓", "name": "Ticks", "line": "Mark a section as read and its colour fills in on the home page, the volume pages and the tour, and the header counts how many you’ve done.", "pick": "volume" },
         { "id": "resume", "glyph": "↺", "name": "Continue reading", "line": "The home page remembers where you stopped and takes you back to that spot." },
         { "id": "stars", "glyph": "★", "name": "Stars", "line": "Star a section to keep it on your Starred page, and copy a link to send someone the list.", "href": "/starred/" },
         { "id": "highlights", "glyph": "squares:hl1,hl2,hl3", "name": "Highlights and notes", "line": "Select some words to highlight them in blue, violet or pink, or to hang a note on them.", "pick": "long", "do": "select" },
@@ -48,7 +49,7 @@
       "title": "Take it with you, or share it",
       "features": [
         { "id": "pdfs", "glyph": "PDF", "name": "PDFs", "line": "A PDF for each volume, each appendix and the guided tour, or all of them in one zip, and every section page links to a PDF of its own.", "href": "/pdf/", "needs": "pdfs" },
-        { "id": "wide", "glyph": "✎", "name": "Wider margins", "line": "The volume, appendix and tour PDFs also come sized for a reMarkable 2, with room to scribble notes.", "href": "/pdf/wider-margins/", "needs": "pdfs" },
+        { "id": "wide", "glyph": "✎", "name": "Wider margins", "line": "The volume, appendix and tour PDFs also come sized for a reMarkable 2, with room to scribble notes.", "href": "/pdf/", "needs": "pdfs" },
         { "id": "epubs", "glyph": "EPUB", "name": "EPUBs", "line": "The whole book as one EPUB for your e-reader, or one file for each volume, each appendix and the guided tour.", "href": "/pdf/", "needs": "epubs" },
         { "id": "quote", "glyph": "“ ”", "name": "Quote cards", "line": "Turn a passage into a picture to post on X or send to a friend, with @meditationstuff credited on every card.", "pick": "long", "do": "quote" },
         { "id": "share", "glyph": "↗", "name": "Send a passage", "line": "Copy a link to one of your highlights, and whoever opens it sees that passage marked on the page." }
@@ -59,10 +60,10 @@
       "title": "What it doesn’t do",
       "try": "See for yourself",
       "features": [
-        { "id": "words", "glyph": "✕", "name": "Touch Mark’s words", "line": "It doesn’t change, cut, reorder or summarise a word of Mark’s: everything above sits around his text." },
-        { "id": "original", "glyph": "✕", "name": "Drift from the original", "line": "It rebuilds from Mark’s text on GitHub once a day, and every page links back to its spot on meditationbook.page.", "pick": "long" },
+        { "id": "words", "glyph": "✕", "name": "Change Mark’s writing", "line": "It doesn’t change, reorder or summarise Mark’s writing. The only lines it leaves out are the “go up”, “go back” and “scroll down” notes that get you around his one long page, and everything above sits around his text." },
+        { "id": "original", "glyph": "✕", "name": "Drift from the original", "line": "It checks Mark’s text on GitHub once a day and rebuilds when it’s changed, and every section page links back to its spot on meditationbook.page.", "pick": "long" },
         { "id": "accounts", "glyph": "✕", "name": "Ask who you are", "line": "There are no accounts, no email addresses, no adverts and nothing to pay." },
-        { "id": "money", "glyph": "✕", "name": "Make money", "line": "The donation links at the foot of each page go to Mark, and the site takes nothing." },
+        { "id": "money", "glyph": "✕", "name": "Make money", "line": "The donation links on each page go to Mark, and the site takes nothing." },
         { "id": "official", "glyph": "✕", "name": "Speak for Mark", "line": "This isn’t Mark’s site, he hasn’t signed off on it, and the glossary definitions aren’t his.", "href": "/about/" }
       ]
     }

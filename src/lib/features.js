@@ -7,16 +7,17 @@ import { glossaryMarker } from './glossary.js';
 import { footnoteMarker } from './footnotes.js';
 import { markFolds } from './folds.js';
 import { auxSection } from './practices.js';
+import { hasItems } from './items.js';
 import { pdfs } from './pdfs.js';
 import { epubs } from './epubs.js';
 
-export const DO = ['search', 'progress', 'look', 'tour', 'para', 'select', 'quote'];
+export const DO = ['search', 'progress', 'look', 'tour', 'para', 'select', 'quote', 'gloss', 'preview', 'fold'];
 // The same number as in try.js: the "select" and "quote" demos use the first paragraph with this many words.
 const OPENING = 12;
 
 const words = (html) => (html.replace(/<[^>]+>/g, ' ').match(/\S+/g) ?? []).length;
 const htmls = (s) => [s.html, ...s.subItems.map((x) => x.html)];
-const normal = (s) => s.subItems.length <= 100;
+const normal = (s) => s.subItems.length <= 100 && !hasItems(s);
 const count = (s, re) => htmls(s).join('').match(re)?.length ?? 0;
 const opening = (s) => htmls(s).some((h) => (h.match(/<p[\s>][\s\S]*?<\/p>/g) ?? []).some((p) => words(p) >= OPENING));
 
@@ -32,6 +33,7 @@ const rules = {
   footnote: (s) => normal(s) && footnoteMarker()(htmls(s)).some((h) => h.includes('class="fn" id="fnr-1"')) && `${s.route}#fnr-1`,
   glossary: (s) => { const mark = glossaryMarker(); return normal(s) && htmls(s).map(mark).join('').split('class="gl').length > 3 && s.route; },
   preview: (s) => normal(s) && count(s, /<a [^>]*data-preview/g) >= 2 && s.route,
+  items: (s) => hasItems(s) && s.route,
 };
 const fixed = {
   small: () => auxSection?.route ?? null,

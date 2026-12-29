@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import Die from '../components/Die.astro';
 import '../styles/features.css';
 import { title, intro, label, groups } from '../lib/features.js';
-// A glyph is the look of the real control where it has one: a key, the squares of a state or of a highlight, the die, the fold sign.
+// A glyph is the look of the real control where it has one: a key, the squares of a state or of a highlight, a word with a definition, a link, the die, the fold sign.
 const glyphOf = (g) => (g.includes(':') ? g.split(':') : [g === 'die' || g === 'fold' ? g : 'text', g]);
 ---
 <Base title={title} crumbs={[{ href: '/features/', title }]}>
@@ -20,7 +20,7 @@ const glyphOf = (g) => (g.includes(':') ? g.split(':') : [g === 'die' || g === '
             return (
               <li class="feat" data-feature={f.id} data-wide={f.wide ? '' : undefined}>
                 <span class="feat-glyph" data-kind={kind} aria-hidden="true">
-                  {kind === 'key' ? <span class="feat-key">{v}</span> : kind === 'squares' ? v.split(',').map((c) => <i style={`background:var(--${c})`}></i>) : kind === 'dotted' ? <u>{v}</u> : kind === 'die' ? <Die /> : kind === 'fold' ? <b></b> : v}
+                  {kind === 'key' ? <span class="feat-key">{v}</span> : kind === 'squares' ? v.split(',').map((c) => <i style={`background:var(--${c})`}></i>) : kind === 'dotted' || kind === 'link' ? <u>{v}</u> : kind === 'die' ? <Die /> : kind === 'fold' ? <b></b> : v}
                 </span>
                 <h3 data-name>{f.name}</h3>
                 <p data-line>{f.line}</p>

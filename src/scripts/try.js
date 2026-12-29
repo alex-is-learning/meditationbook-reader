@@ -5,6 +5,8 @@ import { textOf, spanOf, rangeOf } from './hl-text.js';
 const name = new URLSearchParams(location.search).get('try');
 const $ = (sel) => document.querySelector(sel);
 const click = (sel) => () => $(sel)?.click();
+// The first one of a thing comes to the middle of the window, so a reader sees it with no search down the page.
+const see = (sel) => () => $(sel)?.scrollIntoView({ block: 'center', behavior: 'instant' });
 // The same number as in src/lib/features.js.
 const OPENING = 12;
 
@@ -29,6 +31,9 @@ const ways = {
   progress: click('[data-open="progress"]'),
   look: click('[data-open="look"]'),
   tour: click('[data-lens="tour"]'),
+  gloss: see('.prose[data-book] .gl'),
+  preview: see('article[data-previews] .prose a[data-preview]'),
+  fold: see('article.page button.fd'),
   para: () => { if (window.mfPara && !window.mfPara.on) $('[data-para]')?.click(); },
   // The bar of hl-page.js shows by itself on a selection.
   select: () => {

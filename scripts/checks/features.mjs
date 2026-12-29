@@ -8,7 +8,7 @@ import { distDir, listFiles, routeOf, report } from './lib.mjs';
 const DIST = distDir();
 const file = JSON.parse(fs.readFileSync(process.env.FEATURES_FILE ?? 'src/config/features.json', 'utf8'));
 const FIXED = ['/', '/tour/', '/random/', '/practices/', '/glossary/', '/starred/', '/highlights/', '/pdf/', '/pdf/wider-margins/', '/about/'];
-const DO = ['search', 'progress', 'look', 'tour', 'para', 'select', 'quote'];
+const DO = ['search', 'progress', 'look', 'tour', 'para', 'select', 'quote', 'gloss', 'preview', 'fold'];
 const RUN = 8;
 
 const faults = [];
@@ -42,6 +42,7 @@ const PROOF = {
   look: all(section, has('button[data-open="look"]'), has('dialog#look')),
   para: all(section, has('button[data-para]'), has('article.page:not(.directory)'), ($) => longWords($) >= 400),
   one: all(has('article.page.directory .sub[data-p]', 100), has('button[data-para]')),
+  items: all(section, has('html[data-one][data-items]'), has('button[data-para]'), has('button[data-item-random]')),
   folds: has('article [data-fold][data-fk]', 3),
   footnotes: ($) => /^#fn-\d+$/.test($('a.fn#fnr-1[data-fn]').attr('href') ?? '') && $(`a.fn-back[id="${$('a.fn#fnr-1').attr('href').slice(1)}"]`).length === 1,
   gloss: has('.prose[data-book] span.gl[data-gl]', 3),
@@ -60,8 +61,6 @@ const PROOF = {
   official: has('[data-about]'),
 };
 const NO_LINK = new Set(['resume', 'share', 'words', 'accounts', 'money']);
-// The wide PDFs have their own page, and the proof of their files is on /pdf/.
-const PROOF_AT = { wide: '/pdf/' };
 
 const pdfPage = page('/pdf/');
 const built = { pdfs: !!pdfPage, epubs: !!pdfPage && epubLinks(pdfPage) > 0 };
@@ -137,8 +136,7 @@ for (const g of file.groups) {
       if (href !== `${target}${query}${hash}`) faults.push(`${f.id}: the address is ${href}, want ${target}${query}${hash}`);
     }
     if (!routes.has(target)) { faults.push(`${f.id}: the address ${href} has no page in dist`); continue; }
-    const at = PROOF_AT[f.id] ?? target;
-    if (proof && !(page(at) && proof(page(at)))) faults.push(`${f.id}: ${at} does not hold the proof of the feature`);
+    if (proof && !proof(page(target))) faults.push(`${f.id}: ${target} does not hold the proof of the feature`);
   }
 }
 
