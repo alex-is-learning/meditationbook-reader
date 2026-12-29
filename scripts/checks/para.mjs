@@ -122,7 +122,7 @@ const WALK = (src) => {
     base: baseNodes.length,
     n,
     endOk,
-    steps: steps.map(({ words, media, tall }) => ({ words, media, tall })),
+    steps: steps.map(({ words, media, tall, height }) => ({ words, media, tall, height })),
     missing: [missing.length, missing.slice(0, 3).map(snip)],
     orderBad: [orderBad, orderSample],
     repeats: [repeats.length, repeats.slice(0, 3).map(snip)],
