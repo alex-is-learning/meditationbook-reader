@@ -132,6 +132,19 @@ await step('1 fresh reader', async () => {
   }
 });
 
+await step('1b an italic lead line', async () => {
+  const l = lines.find((x) => x.level === 8 && lines.some((y) => y.route === x.route && y.key === x.enderKey && y.level === 8));
+  ok('the book has an italic lead line whose range ends at the next one', !!l);
+  if (!l) return;
+  console.log(`     ${l.route}`);
+  const p = await visit(l.route);
+  await press(p, l);
+  const s = await look(p, l);
+  const next = await p.$eval(`[data-fk="${l.enderKey}"]`, (e) => ({ level: e.dataset.fold, tall: e.getBoundingClientRect().height > 0 }));
+  ok('1b a click on an italic lead line folds its range', s.exact && s.flat && s.shut, JSON.stringify(s));
+  ok('1b and the range ends at the next italic line, which stays', next.level === '8' && next.tall, JSON.stringify(next));
+});
+
 await step('2 and 3: fold, reload, open', async () => {
   const context = await fresh();
   const p = await open(metaRoute, { context });
@@ -556,6 +569,48 @@ await step('15 a word of the site search', async () => {
   await wait(300);
   ok('15d a text hit of the search loads the page with the fold open', new URL(q.url()).pathname === metaRoute && (await isOpen(q, meta)) && (await state(q)) === item, JSON.stringify(await look(q, meta)));
   ok('15d and the search item is gone', await q.evaluate((FOUND) => sessionStorage.getItem(FOUND) === null, FOUND));
+});
+
+// The mode started with the second fold line of the meta protocol at the top of the window, with and without the first one folded.
+const fromSecondLine = async (fold) => {
+  const [first, second] = of(metaRoute);
+  const p = await visit(metaRoute);
+  if (fold) await press(p, first);
+  const item = await state(p);
+  await p.$eval(`[data-fk="${second.key}"]`, (line) => scrollTo({ top: line.getBoundingClientRect().top + scrollY - document.querySelector('.bar').offsetHeight, behavior: 'instant' }));
+  await wait(200);
+  await paraOn(p);
+  const got = await p.$eval(`[data-fk="${second.key}"]`, (line) => ({ i: window.mfPara.i, holds: !line.closest('.pm-off') && line.getClientRects().length > 0 }));
+  return { p, item, first, second, ...got };
+};
+
+await step('16 Paragraph mode starts at the text on the screen', async () => {
+  const control = await fromSecondLine(false);
+  await control.p.keyboard.press('Escape');
+  await control.p.close();
+  console.log(`     with no fold: chunk ${control.i}, ${control.holds ? 'holds' : 'does not hold'} the second line`);
+  const got = await fromSecondLine(true);
+  const { p, first, second } = got;
+  console.log(`     with the first part folded: chunk ${got.i}, ${got.holds ? 'holds' : 'does not hold'} the second line`);
+  ok('16 the mode starts after the start of the page', got.i > 0, `chunk ${got.i}`);
+  // The mode cuts the same chunks with and without a fold, so the same text on the screen gives the same chunk.
+  ok('16 it starts at the same chunk as with no fold', got.i === control.i && got.holds === control.holds, `chunk ${got.i}, with no fold ${control.i}`);
+  ok('16 that chunk holds the line at the top of the window', got.holds, `chunk ${got.i}`);
+  await p.keyboard.press('Escape');
+  await wait(300);
+  ok('16 after Escape the first part is still folded, and the stored item is the same', (await closed(p)).includes(first.key) && (await isShut(p, first)) && (await state(p)) === got.item, `${await closed(p)}`);
+  const hides = await p.evaluate(({ line, next }) => {
+    const l = document.querySelector(`[data-fk="${line}"]`);
+    return { inside: window.mfFold.hides(l.nextElementSibling), deep: window.mfFold.hides(l.nextElementSibling.querySelector('*') ?? l.nextElementSibling), line: window.mfFold.hides(l), after: window.mfFold.hides(document.querySelector(`[data-fk="${next}"]`)) };
+  }, { line: first.key, next: first.enderKey });
+  ok('16 hides() is true in the folded part and false for its line and for what comes after', first.enderKey === second.key && hides.inside && hides.deep && !hides.line && !hides.after, JSON.stringify(hides));
+
+  const phone = await visit(metaRoute, { w: 390, h: 844, touch: true });
+  await press(phone, first);
+  await phone.keyboard.press('p');
+  await wait(500);
+  if (await phone.evaluate(() => window.mfPara.on)) ok('16 at 390 px the mode does not start at the first chunk', await phone.evaluate(() => window.mfPara.i > 0));
+  else console.log('note: the mode is not able at 390 px on that page, so that case is skipped');
 });
 
 await finish();

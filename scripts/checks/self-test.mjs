@@ -76,12 +76,13 @@ for (const [label, checker, fn, expect] of mutations) {
   must(`${checker} catches: ${label}`, r.status === 1 && expect.test(r.out), `(status ${r.status}) ${r.out.slice(-500)}`);
 }
 
-// The fake site above has no section pages with fold lines, so check:folds gets its own: 26 pages of 6 lines each.
+// The fake site above has no section pages with fold lines, so check:folds gets its own: 26 pages of 7 lines each.
 const folds = path.join(tmp, 'folds');
 for (let s = 0; s < 26; s++) {
   const line = (tag, k, words) => `<${tag} data-fold="${tag === 'p' ? 7 : tag[1]}" data-fk="fold000${s}x${k}">${words}</${tag}>`;
   const body = [1, 2, 3, 4, 5].map((k) => `${line('h3', k, `Part ${k}`)}<p>some words here</p>`).join('')
-    + `${line('p', 6, '<strong>A bold title:</strong>')}<ul><li><strong>Bold item</strong></li></ul><p><strong>S:</strong></p><p>more words</p><h2>Nothing below</h2>`;
+    + `${line('p', 6, '<strong>A bold title:</strong>')}<ul><li><strong>Bold item</strong></li></ul><p><strong>S:</strong></p><p>more words</p><p><em>PK:</em></p><h3>---</h3><p>more words</p>`
+    + `${line('p', 7, '<em>An italic title</em>').replace('data-fold="7"', 'data-fold="8"')}<p>more words</p><h2>Nothing below</h2>`;
   fs.mkdirSync(path.join(folds, `v/1/s${s}`), { recursive: true });
   wr(folds, `v/1/s${s}/index.html`, `<!doctype html><html><body><article class="page"><h1 data-book>Title ${s}</h1><div class="prose" data-book>${body}</div></article></body></html>`);
 }
@@ -93,6 +94,8 @@ const foldMutations = [
   ['a fold line on a speaker name', '<p><strong>S:', '<p data-fold="7" data-fk="fold0000x9"><strong>S:', /a speaker name/],
   ['a key twice on one page', 'data-fk="fold0000x2"', 'data-fk="fold0000x1"', /more than once/],
   ['a fold line with an empty range', '<h2>Nothing', '<h2 data-fold="2" data-fk="fold0000x9">Nothing', /no letter or digit/],
+  ['a fold line on an italic speaker name', '<p><em>PK:', '<p data-fold="8" data-fk="fold0000x9"><em>PK:', /a speaker name/],
+  ['a fold line on a heading of dashes', '<h3>---', '<h3 data-fold="3" data-fk="fold0000x9">---', /the line has no letter or digit/],
 ];
 for (const [label, from, to, expect] of foldMutations) {
   const d = path.join(tmp, `m${n++}`);
