@@ -39,6 +39,8 @@ else {
   const able = () => solo || wide();
   const thumb = () => solo && !wide();
   let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
+  // A page of list items: the step and the scroll position of the last stop.
+  let left = null;
 
   const leaf = (el, ctx) => {
     const text = el.textContent.trim();
@@ -118,6 +120,23 @@ else {
     });
     if (small) return buildSmall(shown);
     chunks = listed ? buildItems(shown, soft) : cut(shown, soft);
+    if (listed) placeItems();
+  }
+
+  // A page of list items has hundreds of steps of a line or two, and "Continue reading" scrolls the normal page to the stored fraction.
+  // So the place of each step is measured on the normal page, with the classes of the mode off for that moment (no paint comes between).
+  // It is the scroll position that shows the top of the step between the header and the middle of the window, higher up for an earlier step.
+  // So each step has its own value, and no value needs a limit at an end of the page.
+  function placeItems() {
+    const held = ['pm', 'pm-thumb', 'pm-ready'].filter((c) => root.classList.contains(c));
+    root.classList.remove(...held);
+    const high = (document.querySelector('.bar')?.offsetHeight ?? 0) + 16, low = innerHeight / 2;
+    const height = root.scrollHeight, max = Math.max(1, height - innerHeight);
+    chunks.forEach((c, k) => {
+      const top = (c.item ?? c.units[0].el).getBoundingClientRect().top + scrollY;
+      c.at = k ? Math.min(1, Math.max(0, (top - high - (low - high) * (top / height)) / max)) : 0;
+    });
+    root.classList.add(...held);
   }
 
   const group = (us) => ({ units: us, words: us.reduce((sum, u) => sum + u.words, 0), media: us.some((u) => u.media) });
@@ -161,7 +180,7 @@ else {
     let carry = [];
     const short = (us) => { const g = group(us); return g.words < SHORT && !g.media; };
     runs.forEach(({ li, units: us }, n) => {
-      if (li) { out.push({ ...group([...carry, ...us]), item: true }); carry = []; return; }
+      if (li) { out.push({ ...group([...carry, ...us]), item: li }); carry = []; return; }
       if (!n) { out.push(...cut(us, soft)); return; }
       if (n === runs.length - 1) { if (short(us)) out.at(-1).units.push(...us); else out.push(...cut(us, soft)); return; }
       let k = us.length;
@@ -252,9 +271,10 @@ else {
   const span = () => (chunks.length ? Math.max(1, chunks.at(-1).units.at(-1).bottom - chunks[0].units[0].top) : 1);
   // A reload keeps the reader's chunk: app.js keeps the stored place of this section and sets 0 for a new one.
   const placed = () => { try { const p = JSON.parse(localStorage.getItem(PLACE)); return p?.id === here && p.at > 0 ? p.at : 0; } catch { return 0; } };
-  const byFrac = (frac) => Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001));
-  // A page of list items has hundreds of steps of a line or two, too close in height for a reload to find, so its place is the number of the step.
-  const fracOf = (k) => (k >= chunks.length ? 1 : listed ? k / chunks.length : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
+  // On a page of list items the steps are too close for a margin, so there the nearest value is the step, and 1 is the end.
+  const nearest = (frac) => (frac >= 1 ? chunks.length : chunks.reduce((best, c, k) => (Math.abs(c.at - frac) < Math.abs(chunks[best].at - frac) ? k : best), 0));
+  const byFrac = (frac) => (listed ? nearest(frac) : Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001)));
+  const fracOf = (k) => (k >= chunks.length ? 1 : listed ? chunks[k].at : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
 
   function show(k) {
     i = Math.max(0, Math.min(chunks.length, k));
@@ -288,6 +308,8 @@ else {
 
   function start(auto = false) {
     if (on || !able()) { if (!on) root.classList.remove('pm'); return; }
+    // With no scroll since the last stop, a new start is on the same step: the rule below can find the item above it.
+    const again = !auto && left && Math.abs(scrollY - left.y) < 2 ? left.k : null;
     collect();
     // The reader's eyes are below the top edge: a paragraph with only its last lines under the header is behind them.
     const bar = document.querySelector('.bar')?.offsetHeight ?? 0;
@@ -338,7 +360,8 @@ else {
     document.body.append(head, hud);
     lay();
     build();
-    let k = (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
+    let k = again ?? (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
+    const want = auto && listed && !session(BACK) && location.hash.length < 2 ? placed() : null;
     const kept = auto && small ? stored() : null;
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
@@ -349,11 +372,18 @@ else {
     show(k);
     root.classList.add('pm-ready');
     // A font that arrives late changes the heights, so the chunks are cut again around the same first unit.
-    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (on) rebuild(); });
+    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => {
+      if (!on) return;
+      const still = i === k;
+      rebuild();
+      // The stored place was read with the heights of the other font.
+      if (still && want !== null) show(byFrac(want));
+    });
   }
 
   function stop() {
     if (!on) return;
+    const was = i;
     const target = i >= chunks.length ? end : i > 0 ? chunks[i].units[0].el : null;
     on = false;
     session(FLAG, null);
@@ -368,6 +398,7 @@ else {
     scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
     for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
     units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
+    if (listed) left = { k: was, y: scrollY };
   }
 
   const leave = (link, back) => { if (!link || thumb()) return; if (back) session(BACK, '1'); location.href = link.href; };
