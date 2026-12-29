@@ -130,7 +130,7 @@ const DOES = {
     const on = await until(p, () => !!window.mfPara?.on, 5000);
     await wait(500);
     const got = await p.evaluate((PARA) => ({ on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm'), tab: sessionStorage.getItem(PARA) }), PARA);
-    const pass = on && got.on && (id === 'one' || id === 'items' || (got.pm && got.tab === '1'));
+    const pass = on && got.on && (id === 'one' || (got.pm && got.tab === '1'));
     return [pass, JSON.stringify(got)];
   },
   async select(p, size) {
