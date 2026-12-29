@@ -8,10 +8,11 @@ const click = (sel) => () => $(sel)?.click();
 // The same number as in src/lib/features.js.
 const OPENING = 12;
 
-// The first sentence of the first paragraph of the section with 12 words or more, as places in textOf(article).text.
+// The first sentence of the first paragraph on the screen with 12 words or more, as places in textOf(article).text.
+// A paragraph that the page hides (a fold, Paragraph mode, a line that Mark's page hides too) has no box and is passed over.
 function opening() {
   const article = $('article.page');
-  const p = article && [...article.querySelectorAll('.prose[data-book] p')].find((x) => (x.textContent.match(/\S+/g) ?? []).length >= OPENING);
+  const p = article && [...article.querySelectorAll('.prose[data-book] p')].find((x) => (x.textContent.match(/\S+/g) ?? []).length >= OPENING && x.getClientRects().length);
   if (!p) return null;
   const index = textOf(article), all = document.createRange();
   all.selectNodeContents(p);
