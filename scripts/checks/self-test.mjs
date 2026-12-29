@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { buildFakeDist, makeMiniUpstream } from './fake-dist.mjs';
@@ -179,6 +180,47 @@ r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env:
 must('older fails on 8 volumes', r.status === 1 && /8 volumes/.test(r.stdout));
 r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~40'], { env: { ...process.env, ...oenv }, encoding: 'utf8' });
 must('older fails on an unknown commit', r.status === 1 && /cannot resolve/.test(r.stdout));
+
+// check:corrections gets its own small book: one misspelt word in index.md and index.html, a list of one record, and the real apply step.
+const fixBook = path.join(tmp, 'fixbook');
+fs.mkdirSync(fixBook);
+const bookGit = (...a) => execFileSync('git', ['-C', fixBook, ...a], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }, stdio: 'pipe' });
+const place = (file) => {
+  const bytes = Buffer.from(file);
+  const p = bytes.indexOf('wrod');
+  let a = 0x811c9dc5;
+  for (const c of bytes.subarray(Math.max(0, p - 32), p)) a = Math.imul(a ^ c, 0x01000193) >>> 0;
+  return { a, h: createHash('sha256').update(bytes.subarray(Math.max(0, p - 32), p + 36)).digest('hex').slice(0, 24), d: 4, i: 'word' };
+};
+const fixMd = '# a title\n\nhere is one wrod in a line of text\n';
+const fixHtml = '<h1 id="a">a title</h1>\n<p>here is one wrod in a line of text</p>\n';
+wr(fixBook, 'index.md', fixMd);
+wr(fixBook, 'index.html', fixHtml);
+wr(fixBook, 'other.md', 'another file\n');
+bookGit('init', '-q');
+bookGit('add', '.');
+bookGit('commit', '-q', '-m', 'book');
+const fixList = path.join(tmp, 'fix-list.json');
+const record = { t: 'misspelt', f: 'index.md', md: place(fixMd), html: place(fixHtml) };
+const writeList = (r) => fs.writeFileSync(fixList, JSON.stringify({ v: 1, base: '', window: 32, fixes: [r] }));
+writeList(record);
+const fenv = { UPSTREAM_DIR: fixBook, CORRECTIONS_FILE: fixList, CORRECTIONS_OUT: path.join(tmp, 'fix-counts.json'), CORRECTIONS: '1' };
+const applyFix = () => spawnSync(process.execPath, ['scripts/apply-corrections.mjs'], { env: { ...process.env, ...fenv } });
+applyFix();
+r = run('corrections.mjs', fenv);
+must('baseline corrections passes', r.status === 0 && /1 applied/.test(r.out), '\n' + r.out.slice(-800));
+for (const [label, fn, expect] of [
+  ['one more changed byte in a working file', () => wr(fixBook, 'index.html', rd(fixBook, 'index.html').replace('line', 'lime')), /not the original with the corrections/],
+  ['a file outside the list changed', () => wr(fixBook, 'other.md', 'another pile\n'), /other\.md is not the original/],
+  ['old words in a record', () => writeList({ ...record, old: 'wrod' }), /has the key\(s\) old/],
+  ['a wrong count', () => wr(tmp, 'fix-counts.json', rd(tmp, 'fix-counts.json').replace('"applied":1', '"applied":2')), /the counts file says applied 2/],
+]) {
+  writeList(record);
+  applyFix();
+  fn();
+  const x = run('corrections.mjs', fenv);
+  must(`corrections catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
 
 if (full) {
   const fd = path.join(tmp, 'fulldist');

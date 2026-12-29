@@ -160,7 +160,7 @@ if (page && (want.changes.get(PAGE) ?? []).length) {
     const end = x.p + x.d;
     if (x.r.t === 'link') {
       if (!hrefs.some(([from, to]) => x.p >= from && end <= to)) faults.push(`record ${x.r.k + 1}: a link correction at byte ${x.p} of ${PAGE} is not inside the value of an href`);
-    } else if (tags.some(([from, to]) => x.p < to && end > from && !(x.d === 0 && x.p === from))) faults.push(`record ${x.r.k + 1}: the place at byte ${x.p} of ${PAGE} is inside a tag`);
+    } else if (tags.some(([from, to]) => x.p < to && end > from)) faults.push(`record ${x.r.k + 1}: the place at byte ${x.p} of ${PAGE} is inside a tag`);
   }
 }
 const idsOf = (bytes) => [...bytes.toString('utf8').matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].map((m) => m[1] ?? m[2] ?? m[3]).join('\n');
