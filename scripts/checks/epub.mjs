@@ -130,8 +130,8 @@ const checkEpub = (f, dir, names) => {
   sameText('notice', front('.pdf-front .notice').text().replace('this PDF', 'this EPUB'));
   const links = hrefs(tp, 'p.notice');
   if (links.join(' ') !== hrefs(front, '.pdf-front .notice').join(' ') || links[0] !== 'https://meditationbook.page/' || !/\/commit\/[0-9a-f]{40}$/.test(links[1] ?? '') || links[2] !== SITE) fail(`the notice links are ${links.join(' ')}`);
-  if (!/This is an unofficial.*this EPUB\. Copied from version [0-9a-f]{7,}, [^.]+\. (?:This copy also fixes [\d,]+ typos? \(misspellings, doubled words, missed words\) that (?:is|are) still in the original\. Mark hasn’t checked the fixes\. )?This copy comes from meditationbookdotpage\.beauty\. All rights in the text belong to “meditationstuff” and collaborators\.$/.test(squash(tp('p.notice').text()))) fail('the notice does not have the version, the source sentence and the rights line in that order');
-  const fixedSaid = squash(tp('p.notice').text()).match(/This copy also fixes ([\d,]+) typo/)?.[1] ?? '0';
+  if (!/This is an unofficial.*this EPUB\. Copied from version [0-9a-f]{7,}, [^.]+\. (?:Across the whole book, this edition fixes [\d,]+ typos? that (?:is|are) still in the original \(misspellings, doubled words, missed or wrong words\)\. Mark hasn’t checked the fixes\. )?This copy comes from meditationbookdotpage\.beauty\. All rights in the text belong to “meditationstuff” and collaborators\.$/.test(squash(tp('p.notice').text()))) fail('the notice does not have the version, the source sentence and the rights line in that order');
+  const fixedSaid = squash(tp('p.notice').text()).match(/this edition fixes ([\d,]+) typo/)?.[1] ?? '0';
   if (fixedSaid !== fixedCount.toLocaleString('en-GB')) fail(`the notice says ${fixedSaid} typos, the build corrected ${fixedCount}`);
 
   for (const n of names.filter((x) => !x.endsWith('.png') && !x.endsWith('/'))) {

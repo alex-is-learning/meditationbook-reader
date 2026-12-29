@@ -13,7 +13,9 @@ const HTML = 'index.html';
 
 const uint = (x, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(x) && x >= min && x <= max;
 const sideOk = (s) => !!s && uint(s.a, 0, 0xffffffff) && /^[0-9a-f]{24}$/.test(s.h) && uint(s.d) && typeof s.i === 'string' && (s.n === undefined || uint(s.n, 1));
-const recordOk = (r) => !!r && KINDS.includes(r.t) && /^[^./\\:][^/\\:]*\.md$/.test(r.f) && sideOk(r.md) && sideOk(r.html);
+// The new letters of a link are a piece of an address inside the page (`#id`): no colon and no slash, so a record cannot make a link that leaves the page or runs a script.
+const linkOk = (r) => r.t !== 'link' || [r.md.i, r.html.i].every((i) => /^[#\w-]*$/.test(i));
+const recordOk = (r) => !!r && KINDS.includes(r.t) && /^[^./\\:][^/\\:]*\.md$/.test(r.f) && sideOk(r.md) && sideOk(r.html) && linkOk(r);
 
 let list;
 try {

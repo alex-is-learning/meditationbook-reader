@@ -39,7 +39,7 @@ fixes.forEach((r, k) => {
     if (s.n !== undefined && !whole(s.n, 1, 1000)) faults.push(`${who}, ${name}: n is not a count`);
     const max = r.t === 'link' ? 120 : 40;
     if (typeof s.i !== 'string' || Buffer.byteLength(s.i) > max) faults.push(`${who}, ${name}: i is not a string of at most ${max} bytes`);
-    else if (r.t === 'link' ? /[<>"'\s]/.test(s.i) : /[<>]/.test(s.i)) faults.push(`${who}, ${name}: i holds a character that can change the markup`);
+    else if (r.t === 'link' ? !/^[#\w-]*$/.test(s.i) : /[<>]/.test(s.i)) faults.push(`${who}, ${name}: i holds a character that can change the markup, or for a link a character that is not of an address in the page`);
   }
 });
 if (faults.length) {

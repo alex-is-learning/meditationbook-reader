@@ -16,7 +16,7 @@ const fixedLine = () => {
   const file = process.env.CORRECTIONS_OUT ?? 'src/generated/corrections.json';
   const n = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).typos ?? 0 : 0;
   if (!n) return '';
-  return `This copy also fixes ${n.toLocaleString('en-GB')} ${n === 1 ? 'typo' : 'typos'} (misspellings, doubled words, missed words) that ${n === 1 ? 'is' : 'are'} still in the original. Mark hasn’t checked the fixes.\n`;
+  return `Across the whole book, this edition fixes ${n.toLocaleString('en-GB')} ${n === 1 ? 'typo' : 'typos'} that ${n === 1 ? 'is' : 'are'} still in the original (misspellings, doubled words, missed or wrong words). Mark hasn’t checked the fixes.\n`;
 };
 
 // kind is the word for the file: “PDF” or “EPUB”. The rights line stays last: check:pdf takes the text after it as the text of the book.
