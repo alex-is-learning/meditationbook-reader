@@ -115,15 +115,17 @@ const featList = {
     { id: 'tour', name: 'Tour', line: 'A list of picks.', href: '/tour/' },
     { id: 'folds', name: 'Folds', line: 'Fold a part away.', pick: 'folds' },
     { id: 'words', name: 'Words', line: 'No word changes.' },
+    { id: 'items', name: 'Items', line: 'Long lists ({items}) go step by step.', pick: 'items' },
   ] }],
 };
-const featPage = (body, head = '') => `<!doctype html><html><head>${head}</head><body><main>${body}</main><footer data-notice><a data-feats href="/features/">Features</a></footer></body></html>`;
+const featPage = (body, head = '', root = '') => `<!doctype html><html${root}><head>${head}</head><body><main>${body}</main><footer data-notice><a data-feats href="/features/">Features</a></footer></body></html>`;
 const featItem = (f, href) => `<li data-feature="${f.id}"><h3 data-name>${f.name}</h3><p data-line>${f.line}</p>${href ? `<a data-try href="${href}">Try it</a>` : ''}</li>`;
-const [fTour, fFolds, fWords] = featList.groups[0].features;
+const [fTour, fFolds, fWords, fItems] = featList.groups[0].features;
 for (const [rel, html] of [
-  ['features/index.html', featPage(`<div data-features><h1>Features</h1><p data-intro>What the site adds.</p><nav class="feat-jump"><a href="#find">Find</a></nav><section data-group="find" id="find"><h2>Find</h2><ul>${featItem(fTour, '/tour/')}${featItem(fFolds, '/v/1/s0/')}${featItem(fWords)}</ul></section></div>`, '<meta name="robots" content="noindex">')],
+  ['features/index.html', featPage(`<div data-features><h1>Features</h1><p data-intro>What the site adds.</p><nav class="feat-jump"><a href="#find">Find</a></nav><section data-group="find" id="find"><h2>Find</h2><ul>${featItem(fTour, '/tour/')}${featItem(fFolds, '/v/1/s0/')}${featItem(fWords)}${featItem({ ...fItems, line: 'Long lists (s1) go step by step.' }, '/v/1/s1/')}</ul></section></div>`, '<meta name="robots" content="noindex">')],
   ['tour/index.html', featPage('<section class="tour" id="q1"></section>')],
-  ['v/1/s0/index.html', featPage(`<article><div data-book>${[1, 2, 3].map((k) => `<h3 data-fold="3" data-fk="k${k}">Part ${k}</h3><p>some words of the book here</p>`).join('')}</div></article>`)],
+  ['v/1/s0/index.html', featPage(`<button data-mark="s0"></button><article><div data-book>${[1, 2, 3].map((k) => `<h3 data-fold="3" data-fk="k${k}">Part ${k}</h3><p>some words of the book here</p>`).join('')}</div></article>`)],
+  ['v/1/s1/index.html', featPage('<button data-mark="s1"></button><button data-para></button><button data-item-random></button><article><div data-book><ul><li>one item of a list</li></ul></div></article>', '', ' data-one data-items')],
   ['about/index.html', featPage('<p data-about-feats><a href="/features/">features page</a></p>')],
 ]) {
   fs.mkdirSync(path.dirname(path.join(feats, rel)), { recursive: true });
@@ -137,6 +139,8 @@ const featMutations = [
   ['a feature of the file that is missing from the page', 'features/index.html', featItem(fWords), '', /features of the group "find"/],
   ['a sentence that differs from the file', 'features/index.html', 'Fold a part away.', 'Fold any part away.', /folds: \[data-line\]/],
   ['a section address in features.json', null, '"href":"/tour/"', '"href":"/v/1/s0/"', /names a section address/],
+  ['the id of a section in a sentence of features.json', null, 'A list of picks.', 'A list of picks, as in s0.', /names the section "s0"/],
+  ['a sentence that names a section that is not an items page', 'features/index.html', 'Long lists (s1) go', 'Long lists (s0 and s1) go', /items: \[data-line\] names "s0 and s1"/],
 ];
 for (const [label, rel, from, to, expect] of featMutations) {
   const d = path.join(tmp, `m${n++}`);

@@ -7,7 +7,7 @@ import { glossaryMarker } from './glossary.js';
 import { footnoteMarker } from './footnotes.js';
 import { markFolds } from './folds.js';
 import { auxSection } from './practices.js';
-import { hasItems } from './items.js';
+import { ITEM_SECTIONS, hasItems } from './items.js';
 import { pdfs } from './pdfs.js';
 import { epubs } from './epubs.js';
 
@@ -54,6 +54,19 @@ function pick(rule) {
 }
 
 const has = { pdfs: pdfs.length > 0, epubs: epubs.length > 0 };
+// A name in braces in a sentence is a value from today's book, so features.json holds no id of a section and the sentence cannot go stale.
+// A feature whose value is empty is not on the page.
+const listOf = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] ?? '');
+const fills = { items: listOf(ITEM_SECTIONS.filter((id) => hasItems({ id }))) };
+function lineOf(f) {
+  let whole = true;
+  const line = f.line.replace(/\{(\w+)\}/g, (m, k) => {
+    if (!Object.hasOwn(fills, k)) throw new Error(`features.json: no value for "{${k}}"`);
+    if (!fills[k]) whole = false;
+    return fills[k];
+  });
+  return whole ? line : null;
+}
 function hrefOf(f) {
   if (f.do && !DO.includes(f.do)) throw new Error(`features.json: try.js has no "${f.do}"`);
   const base = f.pick ? pick(f.pick) : f.href ?? null;
@@ -66,5 +79,5 @@ export const { title, intro } = config;
 export const label = config.try;
 export const groups = config.groups.map((g) => ({
   ...g,
-  features: g.features.filter((f) => !f.needs || has[f.needs]).map((f) => ({ ...f, href: hrefOf(f) })),
+  features: g.features.filter((f) => !f.needs || has[f.needs]).map((f) => ({ ...f, line: lineOf(f), href: hrefOf(f) })).filter((f) => f.line !== null),
 }));

@@ -36,7 +36,7 @@ const PROOF = {
   tour: has('section.tour[id^="q"]'),
   lens: all(...['all', 'tour', 'done', 'unread'].map((l) => has(`button[data-lens="${l}"]`))),
   search: all(has('button[data-open="search"]'), has('dialog#search')),
-  random: () => true,
+  random: has('[data-random-page]'),
   practices: has('[data-practices]'),
   glossary: has('article[data-glossary-page]'),
   look: all(section, has('button[data-open="look"]'), has('dialog#look')),
@@ -66,10 +66,29 @@ const pdfPage = page('/pdf/');
 const built = { pdfs: !!pdfPage, epubs: !!pdfPage && epubLinks(pdfPage) > 0 };
 
 // ---------- the file ----------
+// The file names no section: not by address, and not by id. A name in braces in a sentence is a value that the build takes
+// from the book of the day. This check works each value out again from the built pages.
+const ids = new Set();
+const itemPages = [];
+for (const route of routes) {
+  if (!/^\/v\/[^/]+\/[^/]+\/$/.test(route)) continue;
+  const html = fs.readFileSync(path.join(DIST, relOf(route)), 'utf8');
+  const id = /<button\b[^>]*\bdata-mark="([^"]+)"/.exec(html)?.[1];
+  if (!id) continue;
+  ids.add(id);
+  if (/<html\b[^>]*\bdata-items\b/.test(html)) itemPages.push(id);
+}
+const FILLS = { items: itemPages };
+const keysOf = (line) => [...line.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+const filled = (f) => keysOf(f.line).every((k) => FILLS[k]?.length);
 const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
-for (const s of strings(file)) if (s.includes('/v/')) faults.push(`features.json names a section address: "${s}"`);
+for (const s of strings(file)) {
+  if (s.includes('/v/')) faults.push(`features.json names a section address: "${s}"`);
+  for (const w of s.split(/[^\p{L}\p{N}]+/u)) if (/\d/.test(w) && ids.has(w)) faults.push(`features.json names the section "${w}" in "${s}". Write a name in braces that the build fills`);
+}
 const features = file.groups.flatMap((g) => g.features);
 for (const f of features) {
+  for (const k of keysOf(f.line)) if (!Object.hasOwn(FILLS, k)) faults.push(`${f.id}: the sentence has "{${k}}", and this check has no value for that name`);
   if (f.href !== undefined && !FIXED.includes(f.href)) faults.push(`${f.id}: href "${f.href}" is not in the list of fixed pages of this check`);
   if (f.do !== undefined && !DO.includes(f.do)) faults.push(`${f.id}: do "${f.do}" is not a known name`);
   if (!Object.hasOwn(PROOF, f.id) && !NO_LINK.has(f.id)) faults.push(`${f.id}: this check has no proof for that feature. Give it a line in PROOF (or in NO_LINK) in scripts/checks/features.mjs`);
@@ -83,6 +102,19 @@ if (!$) {
   process.exit(1);
 }
 const same = (what, got, want) => { if (got !== want) faults.push(`${what} is ${JSON.stringify(got)}, the file has ${JSON.stringify(want)}`); };
+// A sentence with a name in braces: the words around the name as the file has them, and in its place the names that this check found, in any order.
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function sameLine(f, got) {
+  const keys = keysOf(f.line);
+  if (!keys.length) return same(`${f.id}: [data-line]`, got, f.line);
+  const m = new RegExp(`^${f.line.split(/\{\w+\}/).map(esc).join('(.+)')}$`).exec(got);
+  if (!m) return faults.push(`${f.id}: [data-line] is ${JSON.stringify(got)}, the file has ${JSON.stringify(f.line)}`);
+  keys.forEach((k, i) => {
+    const got1 = m[i + 1].split(/, | and /).sort().join();
+    const want1 = [...(FILLS[k] ?? [])].sort().join();
+    if (got1 !== want1) faults.push(`${f.id}: [data-line] names "${m[i + 1]}" for {${k}}, and the built pages give "${(FILLS[k] ?? []).join(', ')}"`);
+  });
+}
 const root = $('[data-features]');
 if (root.length !== 1) faults.push(`${root.length} [data-features] roots, want 1`);
 if (root.find('h1').length !== 1) faults.push(`${root.find('h1').length} h1 in [data-features], want 1`);
@@ -98,13 +130,14 @@ for (const g of file.groups) {
   const box = root.find(`section[data-group="${g.id}"]`);
   same(`the id of the group "${g.id}"`, box.attr('id'), g.id);
   same(`the h2 of the group "${g.id}"`, box.find('h2').text(), g.title);
-  const want = g.features.filter((f) => !f.needs || built[f.needs]);
+  const want = g.features.filter((f) => (!f.needs || built[f.needs]) && filled(f));
+  for (const f of g.features) if (Object.keys(FILLS).some((k) => keysOf(f.line).includes(k)) && !filled(f)) console.log(`  note: ${f.id}: not on the page, because no page of the site gives a value for its sentence`);
   same(`the features of the group "${g.id}"`, box.find('li[data-feature]').toArray().map((e) => e.attribs['data-feature']).join(), want.map((f) => f.id).join());
   for (const f of want) {
     const li = box.find(`li[data-feature="${f.id}"]`);
     if (!li.length) continue;
     same(`${f.id}: [data-name]`, li.find('[data-name]').text(), f.name);
-    same(`${f.id}: [data-line]`, li.find('[data-line]').text(), f.line);
+    sameLine(f, li.find('[data-line]').text());
     if ((li.attr('data-wide') !== undefined) !== (f.wide === true)) faults.push(`${f.id}: data-wide ${li.attr('data-wide') === undefined ? 'is missing' : 'is there, and the file does not say wide'}`);
     const a = li.find('a[data-try]');
     const query = f.do ? `?try=${f.do}` : '';
