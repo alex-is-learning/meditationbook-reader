@@ -154,6 +154,12 @@ if (joined2) {
   const two = `${P}red fox${X} and ${P}red cat${X}`, second = two.lastIndexOf('red');
   ok('of two places of the same length the old place chooses', locate(two, { q: 'red owl', p: P, x: X, o: second }).start === second);
   ok('a share link that fits two places of the same length is not found', locate(two, { q: 'red owl', p: P, x: X }) === null);
+  const grown = `${P}red owl and${X}`;
+  ok('exact words with all of p before them stay when a word after them is new', ((r) => !!r && r.exact && r.start === P.length && r.end === P.length + 7)(locate(grown, { q: 'red owl', p: P, x: X, o: P.length })));
+  const near = `Zulu red owl yankee. x${P.slice(-16)}red cat${X.slice(0, 16)}y.`;
+  ok('for a stored highlight the 16 characters next to a passage do not win over exact words', ((r) => !!r && r.exact && near.slice(r.start, r.end) === 'red owl')(locate(near, { q: 'red owl', p: P, x: X, o: 0 })));
+  const far = `Start. omega${P.slice(5)}${now}${X}. End.`;
+  ok('the 16 characters next to a passage find it when its words are nowhere and a far word of p is new', ((r) => !!r && !r.exact && far.slice(r.start, r.end) === now)(locate(far, { ...entry(now.replace('brown', 'qzx')), o: far.indexOf(now) })));
 }
 // The highlights find a passage of 80 characters or more by its two ends when its middle changed. That is right for a reader's own highlight, and it is not exact enough for a card.
 const middle = pick(100, 120);
