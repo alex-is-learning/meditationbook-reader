@@ -22,18 +22,6 @@
 .feat-group { background: var(--g-tint); border-radius: 10px; padding: 16px 18px 18px; margin-bottom: 16px; scroll-margin-top: 56px; }
 .feat-group h2 { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-style: italic; margin-bottom: 12px; }
 .feat-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 10px; }
-/* On a wide screen the four groups stand side by side, so one screen shows the whole map before a reader reads a card.
-   The last group is a row of its own below them. */
-@media (min-width: 1100px) {
-  .feats { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 14px; align-items: start; max-width: 1360px; }
-  .feats > :not(.feat-group), .feat-group[data-group=not] { grid-column: 1 / -1; }
-  .feat-group { padding: 12px 12px 14px; }
-  .feat-group h2 { font-size: 1.25rem; margin-bottom: 9px; }
-  .feat-group ul { grid-template-columns: 1fr; gap: 8px; }
-  .feat-group[data-group=not] ul { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-  .feat { padding: 10px 12px 8px; gap: 5px 9px; }
-  .feat p { font-size: .94rem; line-height: 1.36; }
-}
 .feat-group[data-group=not] { padding-inline: 0; border-top: 1px solid var(--rule); border-radius: 0; padding-top: 20px; margin-top: 26px; }
 
 .feat { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; gap: 7px 10px; padding: 13px 15px 11px; border-radius: 7px; background: var(--bg); }
@@ -55,6 +43,19 @@
 .feat-glyph i { width: 10px; height: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
 .feat-glyph u { text-decoration: underline dotted; text-underline-offset: 3px; font-weight: 400; }
 .feat-glyph b { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+
+/* On a wide screen the four groups stand side by side, so one screen shows the whole map before a reader reads a card.
+   The last group is a row of its own below them. */
+@media (min-width: 1100px) {
+  .feats { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 14px; align-items: start; max-width: 1360px; }
+  .feats > :not(.feat-group), .feat-group[data-group=not] { grid-column: 1 / -1; }
+  .feat-group { padding: 12px 12px 14px; }
+  .feat-group h2 { font-size: 1.25rem; margin-bottom: 9px; }
+  .feat-group ul { grid-template-columns: 1fr; gap: 8px; }
+  .feat-group[data-group=not] ul { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .feat { padding: 10px 12px 8px; gap: 5px 9px; }
+  .feat p { font-size: .94rem; line-height: 1.36; }
+}
 
 @media (max-width: 700px) {
   .feats { padding: 24px 16px 36px; }
