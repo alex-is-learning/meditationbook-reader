@@ -10,9 +10,9 @@ paths:
 
 # Corrections
 
-The site shows Mark's book with a list of small corrections: a misspelt word, a word typed twice, a missed or wrong word, and the address of a link that opens no place or the wrong practice. The owner chose this on 29 Dec 2026, because the same corrections wait as pull requests on Mark's repo. The text has no mark at a corrected place. The About page and the title page of each PDF and EPUB say that typos are corrected.
+The site shows Mark's book with a list of small corrections: a misspelt word, a word typed twice, a missed or wrong word, and the address of a link that opens no place or the wrong practice. The owner chose this on 29 Dec 2026: most of them wait as pull requests on Mark's repo, and he does not expect an answer soon. The text has no mark at a corrected place. The About page and the title page of each PDF and EPUB say that typos are corrected.
 
-- The list is `src/config/corrections.json`. It holds no text of Mark: each record has a fingerprint of the place, the number of bytes to take out, and the letters to put in. Never add the old words, a line of the book or a piece of context to it, and never add a record by hand. A private tool of the owner makes the whole file. This repo has no part of that tool.
+- The list is `src/config/corrections.json`. It holds no sentence and no context of the book: each record has a fingerprint of the place, the number of bytes to take out, and the letters to put in (40 bytes at most, or the new address of a link). For a fix of word order, the letters are two or three of his words in their new order. Never add the old words, a line of the book or a piece of context to it, and never add a record by hand. A private tool of the owner makes the whole file. This repo has no part of that tool.
 - A correction is never made in `scripts/compile-book.mjs`, in a page or in a check. The one place is `scripts/apply-corrections.mjs`, which changes the fetched files in `.upstream/` before the compile step. So the pages, the search, the quote cards, the PDFs and the EPUBs all get the same text, and the checks compare the site with the corrected copy of his page.
 - No correction changes an `id`. A section keeps its address.
 
@@ -49,7 +49,7 @@ When Mark merges his pull requests, the records match nothing and drop out by th
 ## The check and the commands
 
 - `npm run fetch` gets the book and then applies the list (`scripts/apply-corrections.mjs`). `UPSTREAM_DIR` names another checkout, `CORRECTIONS_FILE` another list and `CORRECTIONS_OUT` another counts file. The step writes `index.html` and each `.md` file of the book on every run, so a second run, or a run with `CORRECTIONS=0`, leaves no old correction behind.
-- The counts file is `{ "total", "applied", "dropped", "doubled", "misspelt", "missed", "link" }`. The last four count the applied records of each kind.
+- The counts file is `{ "total", "applied", "dropped", "doubled", "misspelt", "missed", "link", "typos" }`. The four kinds count the applied records of each kind. `typos` is the number of changed places in the `.md` files for the three kinds that are not `link`: one record can stand for the same slip in two places.
 - "Touch the same bytes" (rule 5): the byte ranges of two places overlap, or two places start at the same byte.
 - `npm run check:corrections` (`scripts/checks/corrections.mjs`) is the second opinion. It has its own matcher: change both when a rule changes. It also asks that `i` holds no `<` or `>`, and for a link no quote and no space.
-- The title page of each PDF and EPUB says the number of applied corrections (`scripts/lib/notice.mjs`), and `check:pdf` and `check:epub` expect the same sentence. No correction, no sentence.
+- The title page of each PDF and EPUB says the number `typos` of the counts file (`scripts/lib/notice.mjs`), and `check:pdf` and `check:epub` expect the same sentence. No corrected typo, no sentence.

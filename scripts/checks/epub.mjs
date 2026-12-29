@@ -29,7 +29,7 @@ const $ = shownPage(raw);
 const donate = donateOf(raw);
 if (donate.length !== 2) faults.push(`his page has ${donate.length} donation addresses, need his Patreon link and his PayPal button`);
 const bookJson = JSON.parse(readFileSync('src/generated/book.json', 'utf8'));
-const fixedCount = existsSync('src/generated/corrections.json') ? JSON.parse(readFileSync('src/generated/corrections.json', 'utf8')).applied : 0;
+const fixedCount = existsSync('src/generated/corrections.json') ? JSON.parse(readFileSync('src/generated/corrections.json', 'utf8')).typos ?? 0 : 0;
 const volumesJson = JSON.parse(readFileSync('src/config/volumes.json', 'utf8'));
 const expectedLines = contentsRule(bookJson, volumesJson);
 const rule = linkRule($, bookJson, volumesJson);
@@ -132,7 +132,7 @@ const checkEpub = (f, dir, names) => {
   if (links.join(' ') !== hrefs(front, '.pdf-front .notice').join(' ') || links[0] !== 'https://meditationbook.page/' || !/\/commit\/[0-9a-f]{40}$/.test(links[1] ?? '') || links[2] !== SITE) fail(`the notice links are ${links.join(' ')}`);
   if (!/This is an unofficial.*this EPUB\. Copied from version [0-9a-f]{7,}, [^.]+\. (?:This copy also fixes [\d,]+ typos? \(misspellings, doubled words, missed words\) that (?:is|are) still in the original\. Mark hasn’t checked the fixes\. )?This copy comes from meditationbookdotpage\.beauty\. All rights in the text belong to “meditationstuff” and collaborators\.$/.test(squash(tp('p.notice').text()))) fail('the notice does not have the version, the source sentence and the rights line in that order');
   const fixedSaid = squash(tp('p.notice').text()).match(/This copy also fixes ([\d,]+) typo/)?.[1] ?? '0';
-  if (fixedSaid !== fixedCount.toLocaleString('en-GB')) fail(`the notice says ${fixedSaid} typos, the build applied ${fixedCount}`);
+  if (fixedSaid !== fixedCount.toLocaleString('en-GB')) fail(`the notice says ${fixedSaid} typos, the build corrected ${fixedCount}`);
 
   for (const n of names.filter((x) => !x.endsWith('.png') && !x.endsWith('/'))) {
     let t = read(n);

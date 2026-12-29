@@ -4,13 +4,13 @@ An unofficial, non-commercial reader for *Meditation from Cold Start to Complete
 
 The reader is live at https://meditationbookdotpage.beauty/.
 
-This repo holds the reader, not the book. Each build downloads the text from the original source.
+This repo holds the reader, not the book. Each build downloads the text from the original source. Then it applies the owner's list of small corrections to typos (`src/config/corrections.json`: fingerprints and new letters, no sentence of the book). A copy with `"fixes": []` in that file shows the original text.
 
     npm install
     npm run build
     npx astro preview
 
-Checks: `npm run check` (every word of the original is on the site, links, the notice), `npm run check:pages` (the pages in Chrome) and `npm run check:sync` (the sync endpoint).
+Checks: `npm run check` (every word of the book is on the site, the corrections change no other character, links, the notice), `npm run check:pages` (the pages in Chrome) and `npm run check:sync` (the sync endpoint).
 
 Instructions for changes: `AGENTS.md`, and one file for each feature in `.claude/rules/`.
 

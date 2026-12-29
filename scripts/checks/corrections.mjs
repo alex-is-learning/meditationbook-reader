@@ -132,7 +132,7 @@ for (const [f, bytes] of want.files) {
 }
 
 // c. The counts.
-const expectCounts = { total: fixes.length, applied: want.applied.length, dropped: off ? 0 : fixes.length - want.applied.length, ...Object.fromEntries(KINDS.map((t) => [t, want.applied.filter((r) => r.t === t).length])) };
+const expectCounts = { total: fixes.length, applied: want.applied.length, dropped: off ? 0 : fixes.length - want.applied.length, ...Object.fromEntries(KINDS.map((t) => [t, want.applied.filter((r) => r.t === t).length])), typos: want.applied.filter((r) => r.t !== 'link').reduce((n, r) => n + r.sides[0].places.length, 0) };
 const counts = existsSync(countsFile) ? JSON.parse(readFileSync(countsFile, 'utf8')) : null;
 if (!counts) faults.push(`no counts file ${countsFile}`);
 else for (const k of new Set([...Object.keys(expectCounts), ...Object.keys(counts)])) if (counts[k] !== expectCounts[k]) faults.push(`the counts file says ${k} ${counts[k]}, this check counts ${expectCounts[k]}`);

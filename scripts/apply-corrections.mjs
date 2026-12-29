@@ -95,6 +95,8 @@ for (const [file, bytes] of originals) {
 
 const counts = { total: list.fixes.length, applied: applied.length, dropped: off ? 0 : list.fixes.length - applied.length };
 for (const t of KINDS) counts[t] = applied.filter((r) => r.t === t).length;
+// What the title page says: the changed places of the book's text. One record can stand for the same slip in two places, and a link is no typo.
+counts.typos = applied.filter((r) => r.t !== 'link').reduce((n, r) => n + r.sides[0].at.length, 0);
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${JSON.stringify(counts)}\n`);
 console.log(`corrections${off ? ' (off)' : ''}: ${counts.total} in the list, ${counts.applied} applied, ${counts.dropped} dropped; ${KINDS.map((t) => `${t} ${counts[t]}`).join(', ')}`);

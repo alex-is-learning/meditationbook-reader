@@ -8,7 +8,7 @@ Your call: a place is a fingerprint of its bytes, and a correction goes into his
 Don't touch: nothing goes to Mark. No word of the owner's About text changes without him. Nothing goes live before the owner gives his About sentence and reads the title-page sentence. No text of Mark in a tracked file.
 
 ## Rubric
-- [ ] `src/config/corrections.json` holds no text of Mark: each record has only the kind, the file name, two fingerprints, two byte counts and the new letters (mechanical: `npm run check:corrections` reads the shape of each record)
+- [ ] `src/config/corrections.json` holds no sentence and no context of the book: each record has only the kind, the file name, two fingerprints, two byte counts and the new letters, 40 bytes at most or the address of a link (mechanical: `npm run check:corrections` reads the shape of each record)
 - [ ] A build applies the list before the compile step, and the corrected words are in the section pages, the search index, the quote text, the PDFs and the EPUBs (mechanical: a build on a server, then a word of each kind is read from `dist/`, from a PDF and from an EPUB)
 - [ ] The corrected files differ from Mark's original only at the places of the list: a second-opinion check finds each place again in the original bytes and gets the same files byte for byte, and each used record is in his `.md` file and in his page (mechanical: `npm run check:corrections`, part of `npm run check`)
 - [ ] Each old check passes with the list on: `npm run check`, `npm run check:chrome`, `npm run check:sync` and the self-test (mechanical: `gh workflow run checks.yml` on the branch, `RESULT: success`)
