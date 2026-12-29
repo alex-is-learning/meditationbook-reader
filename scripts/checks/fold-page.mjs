@@ -482,4 +482,66 @@ await step('14 a highlight over a fold line', async () => {
   ok('14 a highlight over a fold line stores only the words of the line', q !== null && squash(q) === meta.words, `${q?.length} letters, the line has ${meta.words.length}`);
 });
 
+// The words come from the built page: ones that only the range holds, and one that only the rest holds.
+const wordsOf = (p, l) => p.evaluate(({ key, len }) => {
+  const range = [];
+  for (let e = document.querySelector(`[data-fk="${key}"]`).nextElementSibling; e && range.length < len; e = e.nextElementSibling) range.push(e);
+  const held = range.map((e) => e.textContent).join(' ').toLowerCase();
+  const copy = document.querySelector('article.page').cloneNode(true);
+  const all = [...document.querySelectorAll('article.page *')];
+  const copies = [...copy.querySelectorAll('*')];
+  for (const e of range) copies[all.indexOf(e)].remove();
+  const rest = [...copy.querySelectorAll('[data-book]')].map((e) => e.textContent).join(' ').toLowerCase();
+  const words = (t) => [...new Set(t.match(/(?<![\p{L}\p{N}])\p{L}{6,}(?![\p{L}\p{N}])/gu) ?? [])].sort((a, b) => b.length - a.length);
+  return {
+    inside: words(held).filter((w) => !rest.includes(w)),
+    outside: words(rest).find((w) => !held.includes(w.slice(0, Math.max(4, Math.ceil(w.length * 0.7))))) ?? null,
+  };
+}, { key: l.key, len: l.len });
+const FOUND = 'mfcstcm_found_v1';
+const arrive = async (p, at, q) => {
+  await p.evaluate((FOUND, at, q) => sessionStorage.setItem(FOUND, JSON.stringify({ at, q })), FOUND, at, q);
+  await p.reload({ waitUntil: 'load' });
+  return p.evaluate((FOUND) => sessionStorage.getItem(FOUND), FOUND);
+};
+
+await step('15 a word of the site search', async () => {
+  const { context, p } = await folded(meta);
+  const item = await state(p);
+  const { inside: ins, outside } = await wordsOf(p, meta);
+  if (!ins.length || !outside) throw new Error(`no word to search for: ${ins.length} inside, outside ${!!outside}`);
+
+  let left = await arrive(p, metaRoute, ins[0]);
+  ok('15a a word of the folded range opens the fold', (await isOpen(p, meta)) && !(await closed(p)).includes(meta.key), JSON.stringify(await look(p, meta)));
+  ok('15a the stored fold is the same, and the search item is gone', (await state(p)) === item && left === null, `${await state(p)}, ${left}`);
+  await p.reload({ waitUntil: 'load' });
+  ok('15a a reload folds it again', await isShut(p, meta));
+
+  left = await arrive(p, metaRoute, outside);
+  ok('15b a word from outside the range leaves the fold closed, and the item is gone', (await isShut(p, meta)) && left === null, `${left}`);
+
+  left = await arrive(p, pair.route === metaRoute ? part.route : pair.route, ins[0]);
+  ok('15c the item of another page leaves the fold closed', (await isShut(p, meta)) && left === null, `${left}`);
+
+  const q = await open('/about/', { context });
+  await q.keyboard.press('/');
+  await q.waitForSelector('#search[open]');
+  let word = null;
+  for (const w of ins.slice(0, 10)) {
+    await q.$eval('#search input', (i, v) => { i.value = v; i.dispatchEvent(new Event('input')); }, w);
+    await q.waitForFunction((v) => document.querySelector('#search').dataset.done === v, { timeout: 5000 }, w);
+    const there = await q.evaluate((route) => {
+      const hit = [...document.querySelectorAll('.hits a[data-text]')].find((a) => a.pathname === route && !a.hash);
+      if (hit) hit.id = 'fd-hit';
+      return !!hit;
+    }, metaRoute);
+    if (there) { word = w; break; }
+  }
+  if (!word) { console.log(`skip 15d: the search gives no text hit for the page with ${Math.min(10, ins.length)} words of the range`); return; }
+  await Promise.all([q.waitForNavigation({ waitUntil: 'load' }), q.click('#fd-hit')]);
+  await wait(300);
+  ok('15d a text hit of the search loads the page with the fold open', new URL(q.url()).pathname === metaRoute && (await isOpen(q, meta)) && (await state(q)) === item, JSON.stringify(await look(q, meta)));
+  ok('15d and the search item is gone', await q.evaluate((FOUND) => sessionStorage.getItem(FOUND) === null, FOUND));
+});
+
 await finish();
