@@ -45,3 +45,11 @@ The site shows Mark's book with a list of small corrections: a misspelt word, a 
 7. `CORRECTIONS=0` gives the original files and a count of 0.
 
 When Mark merges his pull requests, the records match nothing and drop out by themselves. To take every correction off the site, set `"fixes": []`.
+
+## The check and the commands
+
+- `npm run fetch` gets the book and then applies the list (`scripts/apply-corrections.mjs`). `UPSTREAM_DIR` names another checkout, `CORRECTIONS_FILE` another list and `CORRECTIONS_OUT` another counts file. The step writes `index.html` and each `.md` file of the book on every run, so a second run, or a run with `CORRECTIONS=0`, leaves no old correction behind.
+- The counts file is `{ "total", "applied", "dropped", "doubled", "misspelt", "missed", "link" }`. The last four count the applied records of each kind.
+- "Touch the same bytes" (rule 5): the byte ranges of two places overlap, or two places start at the same byte.
+- `npm run check:corrections` (`scripts/checks/corrections.mjs`) is the second opinion. It has its own matcher: change both when a rule changes. It also asks that `i` holds no `<` or `>`, and for a link no quote and no space.
+- The title page of each PDF and EPUB says the number of applied corrections (`scripts/lib/notice.mjs`), and `check:pdf` and `check:epub` expect the same sentence. No correction, no sentence.
