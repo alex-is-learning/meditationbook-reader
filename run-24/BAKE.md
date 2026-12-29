@@ -28,6 +28,15 @@ Don't touch: Mark's words, the owner's text on the About page (one new line only
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
+| Which features are on the page | 32 cards in five groups, from a list of 69 things that a reader can see or use (a Sonnet worker made the list from the 16 topic files and the page code). Small things (the header path, tooltips, the print rules, the skip link) are not cards | Add or remove an entry in `src/config/features.json`, and a proof line in `scripts/checks/features.mjs` |
+| The layout | Four filled columns side by side from 1100 px, the last group as a row below. Three layouts were compared as pictures at 1409 px and 390 px: A cards in a grid (2,402 px tall, one group on the first screen), B a ledger of rows (2,742 px, names in one column), C four columns (2,005 px, all four groups on the first screen). C won on "the structure shows before a reader reads". The pictures of A and B are in the review page | The block `@media (min-width: 1100px)` at the end of `src/styles/features.css` |
+| The colours of the groups | The three colours of the highlights (blue, violet, pink), the shade `--aside` for the fourth group, none for the last. Green, amber, red and grey mean the state of a section, so they are not a group colour | The five lines with `--g-tint` in `src/styles/features.css` |
+| The demo section | The first section in the order of Mark's guided tour with 400 words or more and a paragraph of 12 words or more. On 29 Dec 2026 that is "more compressed pith instructions" (volume 7), which also has the first footnote mark. A limit of 600 words gave "manipulation-themed pith instructions", a less central page for a first look | `rules.long` in `src/lib/features.js` |
+| How a link starts a control | `?try=<name>`, which `src/scripts/try.js` reads and takes out of the address. It clicks the real control, so no second code path starts a feature. No name changes a reader's data | Remove the import of `try.js` from `Base.astro`, and each `do` from `features.json` |
+| Search engines | The page keeps `noindex`. The rule of the repo says that each page other than the home page and the About page keeps it until the owner says otherwise. The page holds none of Mark's text, so the owner can list it with one word | `listed` on `<Base>` in `src/pages/features.astro`, and the line in `check:pages` |
+| The line on the About page | One sentence under the owner's list, with `data-about-feats`: "There’s a full list on the features page, with a link to try each one." The owner's own text is not changed | Remove the `<p data-about-feats>` |
+| A feature that needs a wide screen | The card stays on a phone and its link does not show (Paragraph mode on a section page, the keys) | `wide` in `features.json` |
+| What is not on the page | The items view of run 23 (not live). The possible fault that the first worker saw in the link previews of volume pages and `/contents/` is not examined in this run | Add a card when run 23 is live |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -35,3 +44,8 @@ Don't touch: Mark's words, the owner's text on the About page (one new line only
 
 ## Log
 - 06:57 UTC. Run 24 starts. Worktree `meditationbook-reader-features`, branch `features` from `cfa657d`. Run 23 (the items view) is live in its own worktree and is not touched.
+- 07:20 UTC. A Sonnet worker made a list of 69 reader-facing things from the 16 topic files and the page code (a file outside the repo). The lead chose 32 for the page and wrote the sentences from that list.
+- 07:45 UTC. First commit `a52409f`. A build on a server (no PDFs) passed, and each link had a real page. The limit of the demo section went from 600 to 400 words (`0aa83a1`).
+- 08:05 UTC. The lead's own journey (a script that is not in the repo) against the preview of `3779270`: 8 of 8 `try` links do their thing at 1409 px, 7 of 7 at 390 px with touch (the link of Paragraph mode is hidden there), 5 odd addresses do nothing, no page error. The owner got the preview address at this point.
+- 08:20 UTC. Three layouts as pictures; C (four columns) is in `d3be210` and `dd629f3`. Glyph faults seen in the first pictures and corrected: a `kbd` glyph was empty on a touch screen, the squares of the highlights did not show on a pink chip, and one symbol had no shape in the font.
+
