@@ -28,7 +28,7 @@
         { "id": "footnotes", "glyph": "*", "name": "Footnote cards", "line": "Hover one of Mark’s footnote marks, or tap it, and the footnote pops up right where you are.", "pick": "footnote" },
         { "id": "gloss", "glyph": "dotted:abc", "name": "Definitions on the spot", "line": "A dotted line under a word means there’s a plain-English definition: hover over it or tap it.", "pick": "glossary" },
         { "id": "previews", "glyph": "◱", "name": "Link previews", "line": "Hover a link in Mark’s text, or tap it once, to peek at the section it goes to before you leave the page.", "pick": "preview" },
-        { "id": "keys", "glyph": "key:→", "name": "Keys", "line": "→ and ← take you to the next and previous section, / opens search, r rolls the die, and p starts Paragraph mode.", "pick": "long" }
+        { "id": "keys", "glyph": "key:→", "name": "Keys", "line": "→ and ← take you to the next and previous section, / opens search, r rolls the die, and p starts Paragraph mode.", "pick": "long", "wide": true }
       ]
     },
     {
