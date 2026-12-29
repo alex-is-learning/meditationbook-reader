@@ -4,7 +4,7 @@ An unofficial, non-commercial reader for *Meditation from Cold Start to Complete
 
 The reader is live at https://meditationbookdotpage.beauty/.
 
-This repo holds the reader, not the book. Each build downloads the text from the original source. Then it applies the owner's list of small corrections to typos (`src/config/corrections.json`: fingerprints and new letters, no sentence of the book). A copy with `"fixes": []` in that file shows the original text.
+This repo holds the reader, not the book. Each build downloads the text from the original source. Then it applies the owner's list of small corrections to typos (`src/config/corrections.json`: fingerprints and new letters, no sentence of the book; a fix of word order holds two or three of its words in their new order). A copy with `"fixes": []` in that file shows the original text.
 
     npm install
     npm run build
