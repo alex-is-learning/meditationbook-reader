@@ -76,6 +76,32 @@ for (const [label, checker, fn, expect] of mutations) {
   must(`${checker} catches: ${label}`, r.status === 1 && expect.test(r.out), `(status ${r.status}) ${r.out.slice(-500)}`);
 }
 
+// The fake site above has no section pages with fold lines, so check:folds gets its own: 26 pages of 6 lines each.
+const folds = path.join(tmp, 'folds');
+for (let s = 0; s < 26; s++) {
+  const line = (tag, k, words) => `<${tag} data-fold="${tag === 'p' ? 7 : tag[1]}" data-fk="fold000${s}x${k}">${words}</${tag}>`;
+  const body = [1, 2, 3, 4, 5].map((k) => `${line('h3', k, `Part ${k}`)}<p>some words here</p>`).join('')
+    + `${line('p', 6, '<strong>A bold title:</strong>')}<ul><li><strong>Bold item</strong></li></ul><p><strong>S:</strong></p><p>more words</p><h2>Nothing below</h2>`;
+  fs.mkdirSync(path.join(folds, `v/1/s${s}`), { recursive: true });
+  wr(folds, `v/1/s${s}/index.html`, `<!doctype html><html><body><article class="page"><h1 data-book>Title ${s}</h1><div class="prose" data-book>${body}</div></article></body></html>`);
+}
+let r = run('folds.mjs', { DIST_DIR: folds });
+must('baseline folds passes', r.status === 0, '\n' + r.out.slice(-800));
+const foldPage = 'v/1/s0/index.html';
+const foldMutations = [
+  ['a fold line on a list item', '<li>', '<li data-fold="7" data-fk="fold0000x9">', /<li>.*not a direct child/],
+  ['a fold line on a speaker name', '<p><strong>S:', '<p data-fold="7" data-fk="fold0000x9"><strong>S:', /a speaker name/],
+  ['a key twice on one page', 'data-fk="fold0000x2"', 'data-fk="fold0000x1"', /more than once/],
+  ['a fold line with an empty range', '<h2>Nothing', '<h2 data-fold="2" data-fk="fold0000x9">Nothing', /no letter or digit/],
+];
+for (const [label, from, to, expect] of foldMutations) {
+  const d = path.join(tmp, `m${n++}`);
+  fs.cpSync(folds, d, { recursive: true });
+  wr(d, foldPage, rd(d, foldPage).replace(from, to));
+  const x = run('folds.mjs', { DIST_DIR: d });
+  must(`folds catches: ${label}`, x.status === 1 && expect.test(x.out), `(status ${x.status}) ${x.out.slice(-500)}`);
+}
+
 const repo = path.join(tmp, 'repo');
 fs.mkdirSync(repo);
 const genv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -97,7 +123,7 @@ fs.writeFileSync(process.env.OUT_DIR+'/book.json',JSON.stringify({upstream:{comm
 const cur = path.join(tmp, 'cur');
 spawnSync(process.execPath, [compiler], { env: { ...process.env, UPSTREAM_DIR: repo, OUT_DIR: cur } });
 const oenv = { UPSTREAM_DIR: repo, COMPILE_SCRIPT: compiler, CURRENT_BOOK: path.join(cur, 'book.json') };
-let r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env: { ...process.env, ...oenv }, encoding: 'utf8' });
+r = spawnSync(process.execPath, [path.join(here, 'older.mjs'), 'HEAD~2'], { env: { ...process.env, ...oenv }, encoding: 'utf8' });
 const o1 = r.stdout + r.stderr;
 must('older reports added, removed and changed', r.status === 0 && /added 1\n\s+c/.test(o1) && /removed 1\n\s+a/.test(o1) && /word count changed 1\n\s+b/.test(o1), o1);
 must('older leaves no worktree behind', g('worktree', 'list').split('\n').length === 1);

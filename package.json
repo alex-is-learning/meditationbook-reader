@@ -23,10 +23,12 @@
     "check:glossary": "node scripts/checks/glossary.mjs",
     "check:footnotes": "node scripts/checks/footnotes.mjs",
     "check:footnotes:page": "node scripts/checks/fn-page.mjs",
-    "check:para": "node scripts/checks/para.mjs",
+    "check:folds": "node scripts/checks/folds.mjs",
+    "check:folds:page": "node scripts/checks/fold-page.mjs",
+    "check:para":"node scripts/checks/para.mjs",
     "check:pdf": "node scripts/checks/pdf.mjs",
     "check:epub": "node scripts/checks/epub.mjs",
-    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:footnotes && npm run check:pdf && npm run check:epub"
+    "check": "npm run check:text && npm run check:links && npm run check:notice && npm run check:altered && npm run check:glossary && npm run check:footnotes && npm run check:folds && npm run check:pdf && npm run check:epub"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
