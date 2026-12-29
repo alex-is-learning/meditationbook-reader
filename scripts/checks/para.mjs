@@ -1,8 +1,10 @@
 // Paragraph mode in Chrome. Part A: on every section page, the steps together show each word of the normal page, in order. Part B: real key presses, clicks and reloads.
 // The page of small practices has its own chunk rule and its own journey (Part C).
+// An items page (html[data-items]) has one top-level list item on each step, and its own journeys (Parts E and F).
 // PARA_ONLY=id,id limits Part A to those section ids.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { chrome } from './chrome.mjs';
+import { ITEM_IDS, PARA_TEXT, RANDOM_TEXT } from './items.mjs';
 
 const { base, browser, open, ok, finish, DIST } = await chrome();
 const KEY = 'mfcstcm_para_v1';
@@ -39,6 +41,7 @@ const WALK = (src) => {
   const mf = window.mfPara;
   const baseNodes = [...new Set(collect().out)];
   const index = new Map(baseNodes.map((n, i) => [n, i]));
+  const tops = document.documentElement.hasAttribute('data-items') ? [...document.querySelectorAll('article.page .prose[data-book] > :is(ul, ol) > li')] : null;
   const subs = document.querySelector('article.directory .sub[data-p]') ? [...document.querySelectorAll('article.page .sub')] : null;
   mf.go(0);
   const n = mf.n;
@@ -95,12 +98,31 @@ const WALK = (src) => {
     const wrong = steps.flatMap((s, k) => (String([...s.idx].sort((a, b) => a - b)) === String(want[k]) ? [] : [k]));
     whole = { subs: subs.length, wrong: [wrong.length, wrong.slice(0, 5)] };
   }
+  // One top-level list item on each step: the item is whole in one step, in no other step, and no other item is there.
+  let items = null;
+  if (tops) {
+    const at = new Map(tops.map((el, k) => [el, k]));
+    const itemOf = baseNodes.map((x) => { let el = x.parentElement; while (el && !at.has(el)) el = el.parentElement; return el ? at.get(el) : null; });
+    const mine = tops.map(() => []), held = tops.map(() => new Set());
+    itemOf.forEach((k, x) => { if (k !== null) mine[k].push(x); });
+    steps.forEach((s, j) => s.idx.forEach((x) => { if (itemOf[x] !== null) held[itemOf[x]].add(j); }));
+    const split = [], shared = [];
+    mine.forEach((nodes, k) => {
+      const [j, ...more] = held[k];
+      if (j === undefined || more.length || nodes.some((x) => !steps[j].idx.includes(x))) split.push(k);
+      else if (steps[j].idx.some((x) => itemOf[x] !== null && itemOf[x] !== k)) shared.push(k);
+    });
+    const lead = itemOf.findIndex((k) => k !== null);
+    const head = lead > 0 && String([...steps[0].idx].sort((a, b) => a - b)) === String([...Array(lead).keys()]);
+    items = { count: tops.length, textless: mine.filter((m) => !m.length).length, split: [split.length, split.slice(0, 5)], shared: [shared.length, shared.slice(0, 5)], head };
+  }
   return {
+    items,
     whole,
     base: baseNodes.length,
     n,
     endOk,
-    steps: steps.map(({ words, media, tall }) => ({ words, media, tall })),
+    steps: steps.map(({ words, media, tall, height }) => ({ words, media, tall, height })),
     missing: [missing.length, missing.slice(0, 3).map(snip)],
     orderBad: [orderBad, orderSample],
     repeats: [repeats.length, repeats.slice(0, 3).map(snip)],
@@ -109,13 +131,16 @@ const WALK = (src) => {
 
 const dirs = (p) => readdirSync(p).filter((d) => statSync(`${p}/${d}`).isDirectory());
 const only = process.env.PARA_ONLY ? new Set(process.env.PARA_ONLY.split(',').map((s) => s.trim()).filter(Boolean)) : null;
-const pages = dirs(`${DIST}/v`).flatMap((v) => dirs(`${DIST}/v/${v}`).filter((id) => existsSync(`${DIST}/v/${v}/${id}/index.html`) && (!only || only.has(id))).map((id) => ({ id, path: `/v/${v}/${id}/` })));
+const built = dirs(`${DIST}/v`).flatMap((v) => dirs(`${DIST}/v/${v}`).filter((id) => existsSync(`${DIST}/v/${v}/${id}/index.html`)).map((id) => ({ id, path: `/v/${v}/${id}/` })));
+const pages = built.filter((pg) => !only || only.has(pg.id));
 ok(`found section pages to walk${only ? ' (PARA_ONLY)' : ''}`, pages.length > 0, `${pages.length} pages`);
 if (!pages.length) await finish();
 
 const fail = { load: [], coverage: [], order: [], repeats: [], small: [], n: [] };
 const empty = [];
 const nOf = new Map(), tall = [], words = [];
+const itemPages = new Map();
+const itemsBad = (i) => !i || i.split[0] || i.shared[0] || i.textless || !i.head;
 let practices = null;
 let chunks = 0;
 const p = await open('');
@@ -131,6 +156,7 @@ for (const [k, pg] of pages.entries()) {
     continue;
   }
   nOf.set(pg.path, r.n);
+  if (r.items) itemPages.set(pg.id, r.items);
   if (r.whole) practices = { id: pg.id, path: pg.path, n: r.n, ...r.whole };
   if (!r.base) empty.push(pg.id);
   if (r.missing[0]) fail.coverage.push(`${pg.id}: ${r.missing[0]} of ${r.base} missed [${r.missing[1].join(' | ')}]`);
@@ -141,7 +167,7 @@ for (const [k, pg] of pages.entries()) {
     chunks++;
     words.push(s.words);
     if (s.tall) tall.push({ path: pg.path, id: pg.id, step: i });
-    if (!r.whole && r.n > 1 && s.words < 25 && !s.media && s.height < 150) fail.small.push({ id: pg.id, step: i, words: s.words });
+    if (!r.whole && !r.items && r.n > 1 && s.words < 25 && !s.media && s.height < 150) fail.small.push({ id: pg.id, step: i, words: s.words });
   });
 }
 await p.close();
@@ -158,6 +184,13 @@ ok('n is at least 1, and the end step shows nav.end and not the article', fail.n
 const small = pages.find((pg) => readFileSync(`${DIST}${pg.path}index.html`, 'utf8').includes('data-p="aux:'));
 if (!only) ok('the page of small practices is in the build', !!small);
 if (small) ok('small practices: step 1 is the text before the first practice, each later step is the whole text of one practice, in page order', !!practices && practices.n === practices.subs + 1 && practices.wrong[0] === 0, JSON.stringify(practices));
+// A listed section that a change of the book made short is a normal page (check:items asks for the attributes), so here it is a note.
+const itemBuilt = built.filter((pg) => ITEM_IDS.includes(pg.id) && /<html[^>]*\sdata-items/.test(readFileSync(`${DIST}${pg.path}index.html`, 'utf8')));
+for (const id of ITEM_IDS) if (!itemBuilt.some((pg) => pg.id === id)) console.log(`  note: the built site has no items page for ${id}, so no item check runs on it`);
+for (const { id } of itemBuilt.filter((pg) => pages.includes(pg))) {
+  const i = itemPages.get(id);
+  ok(`items page ${id}: each top-level list item is whole in exactly one step, with no other item, and the first step is the text before the first item`, !itemsBad(i), JSON.stringify(i ?? 'no data-items on <html>'));
+}
 console.log(`pages ${pages.length}, chunks ${chunks}, median words per chunk ${median(words)}, chunks taller than the viewport ${tall.length}`);
 
 let journey = existsSync(`${DIST}${JOURNEY}index.html`) ? JOURNEY : [...nOf].find(([, n]) => n >= 5)?.[0];
@@ -803,6 +836,341 @@ if (small) {
   ok('phone: a tap on "One practice at a time" starts the mode', await inMode(bp2), await bp2.evaluate(() => `${window.mfPara.i}`));
   await bp2.close();
   await phone.close();
+}
+
+// ---------- Parts E and F: the items pages ----------
+// Runs in the page. The top-level list items, the ones on the screen, and the number that the list shows for each of those.
+const TOPS = 'article.page .prose[data-book] > :is(ul, ol) > li';
+const onScreen = (p) => p.evaluate((sel) => [...document.querySelectorAll(sel)].flatMap((li, k) => {
+  const cs = getComputedStyle(li);
+  if (cs.display === 'none' || cs.visibility === 'hidden' || li.getBoundingClientRect().height === 0) return [];
+  const list = li.parentElement;
+  // A list counts each item that is displayed as a list item, shown or not, so this is the number of the marker.
+  let number = null;
+  if (list.localName === 'ol') {
+    number = list.start - 1;
+    for (const item of list.children) {
+      if (getComputedStyle(item).display === 'list-item') number = item.hasAttribute('value') ? item.value : number + 1;
+      if (item === li) break;
+    }
+  }
+  return [{ k, number, marker: cs.display === 'list-item' && cs.listStyleType !== 'none' }];
+}), TOPS);
+const numbersOf = (p) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((li) => {
+  const list = li.parentElement;
+  if (list.localName !== 'ol') return null;
+  let n = list.start - 1;
+  for (const item of list.children) { n = item.hasAttribute('value') ? item.value : n + 1; if (item === li) return n; }
+}), TOPS);
+const stepNow = (p) => p.evaluate(() => window.mfPara.i);
+const storageKeys = (p) => p.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
+const wordsOf = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel)?.cloneNode(true); e?.querySelectorAll('kbd').forEach((k) => k.remove()); return e?.textContent.replace(/\s+/g, ' ').trim() ?? null; }, sel);
+const firstLine = async (p) => ({
+  para: (await rendered(p, '.lede button[data-para]')) ? await wordsOf(p, '.lede button[data-para]') : null,
+  random: (await rendered(p, '.lede button[data-item-random]')) ? await wordsOf(p, '.lede button[data-item-random]') : null,
+});
+// The buttons of a practice that are on the screen.
+const practiceControls = (p) => p.evaluate(() => [...document.querySelectorAll('button')]
+  .filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && (b.matches('[data-para-only]') || /^(✓ ?)?Tried\b|^[☆★] ?Star|^Star(red only)?\b/.test(b.textContent.trim())))
+  .map((b) => b.textContent.trim()));
+const fixRandom = (p, x) => p.evaluate((x) => { window.__random ??= Math.random; Math.random = x === null ? window.__random : () => x; }, x);
+
+// The names of the keys that the mode stores on a normal section page: an items page stores no other.
+const plainKeys = new Set();
+{
+  const c = await browser.createBrowserContext();
+  const q = await open(journey, { context: c });
+  await ready(q);
+  await q.keyboard.press('p');
+  await inMode(q);
+  await q.keyboard.press('ArrowRight');
+  await q.reload({ waitUntil: 'load' });
+  await ready(q);
+  for (const k of await storageKeys(q)) plainKeys.add(k);
+  await c.close();
+}
+
+for (const { id, path: itemPath } of itemBuilt) {
+  const c = await browser.createBrowserContext();
+  const q = await open(itemPath, { context: c });
+  await ready(q);
+  const want = await numbersOf(q);
+  const numbered = want.some((n) => n !== null);
+  const line = await firstLine(q);
+  ok(`items, wide, ${id}: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}"`, line.para === PARA_TEXT && line.random === RANDOM_TEXT, JSON.stringify(line));
+  // One item on the screen, with the number that it has on the normal page.
+  const one = async () => { const s = await onScreen(q); return s.length === 1 && s[0].number === want[s[0].k] && (want[s[0].k] === null || s[0].marker) ? s[0].k : null; };
+  await q.click('button[data-para]');
+  const started = await inMode(q);
+  const all = started ? await q.evaluate(() => window.mfPara.n) : 0;
+  ok(`items, wide, ${id}: the button starts the mode on the first step, with the title and no item`, started && (await counted(q)) === `1 / ${all}` && (await onScreen(q)).length === 0 && (await rendered(q, 'article.page h1')), await counted(q));
+  const walked = [];
+  for (const [key, step, item] of [['ArrowRight', 2, 0], ['ArrowRight', 3, 1], ['ArrowRight', 4, 2], ['ArrowLeft', 3, 1]]) {
+    const moved = await press(q, key, `${step} / ${all}`);
+    const got = await one();
+    if (!moved || got !== item) walked.push(`${key} wanted item ${item}, got ${got} at ${await counted(q)}`);
+  }
+  ok(`items, wide, ${id}: the arrows walk the items one by one${numbered ? ', each with its own number' : ''}`, walked.length === 0, walked.join(' | '));
+  const controls = await practiceControls(q);
+  ok(`items, wide, ${id}: "Random" shows, and no "Tried", "Star" or "Starred only"`, (await rendered(q, '[data-para-random]')) && controls.length === 0, JSON.stringify(controls));
+  const rolls = [];
+  const roll = async (how, press) => {
+    const was = await stepNow(q);
+    await press();
+    await waitFn(q, (was) => window.mfPara.i !== was, was);
+    await settle(q);
+    const got = await one();
+    if ((await stepNow(q)) === was || got === null) rolls.push(`${how} from step ${was}: step ${await stepNow(q)}, item ${got}`);
+  };
+  // With one fixed value of Math.random, a pick that can be the step on the screen is that step on the second press.
+  for (const x of [0, 0.999999, 0.5, null]) {
+    await fixRandom(q, x);
+    for (let k = 0; k < 3; k++) await roll(`r (random ${x})`, () => q.keyboard.press('r'));
+  }
+  await roll('a click on [data-para-random]', () => q.click('[data-para-random]').catch(() => {}));
+  await q.evaluate(() => window.mfPara.go(0));
+  await roll('r from the first step', () => q.keyboard.press('r'));
+  ok(`items, wide, ${id}: r and "Random" always go to another step that holds an item${numbered ? ', with its number' : ''}`, rolls.length === 0, rolls.join(' | '));
+  const far = Math.floor(want.length * 0.8);
+  await q.evaluate((i) => window.mfPara.go(i), far + 1);
+  const at = { step: await stepNow(q), item: await one() };
+  await q.reload({ waitUntil: 'load' });
+  await ready(q);
+  const kept = (await inMode(q)) && (await waitFn(q, (i) => window.mfPara.i === i, at.step));
+  ok(`items, wide, ${id}: a reload keeps the step${numbered ? ', with its number' : ''}`, kept && at.item !== null && (await one()) === at.item, JSON.stringify([at, kept, await one()]));
+  await q.keyboard.press('Escape');
+  ok(`items, wide, ${id}: Escape leaves the mode`, await off(q));
+  const starts = [];
+  for (const x of [0, 0.999999, null]) {
+    await q.reload({ waitUntil: 'load' });
+    await ready(q);
+    await fixRandom(q, x);
+    await q.click('button[data-item-random]').catch(() => {});
+    if (!(await inMode(q)) || (await one()) === null) starts.push(`random ${x}: ${JSON.stringify(await onScreen(q))}`);
+    await q.keyboard.press('Escape');
+    await off(q);
+  }
+  ok(`items, wide, ${id}: "${RANDOM_TEXT}" starts the mode on a step that holds an item`, starts.length === 0, starts.join(' | '));
+  const extra = (await storageKeys(q)).filter((k) => !plainKeys.has(k));
+  ok(`items, wide, ${id}: the page stores no key that a normal section page does not, so no star and no tick`, extra.length === 0, extra.join(', '));
+  await c.close();
+}
+
+for (const { id, path: itemPath } of itemBuilt) {
+  const c = await browser.createBrowserContext();
+  const PHONE = { w: 390, h: 844, touch: true, context: c };
+  {
+    const w = await open(itemPath, PHONE);
+    await ready(w);
+    const r = await w.evaluate(WALK, COLLECT.toString());
+    ok(`items, phone, ${id}: the text is whole and in order, one item on each step`, !itemsBad(r.items) && !r.missing[0] && !r.orderBad[0] && !r.repeats[0] && r.endOk, JSON.stringify([r.items, r.missing, r.orderBad, r.repeats, r.endOk]));
+    await w.close();
+  }
+  const q = await open(itemPath, PHONE);
+  await ready(q);
+  const line = await firstLine(q);
+  ok(`items, phone, ${id}: the first line has "${PARA_TEXT}" and "${RANDOM_TEXT}", with no key letter`, line.para === PARA_TEXT && line.random === RANDOM_TEXT && !(await rendered(q, '.lede button[data-para] kbd')), JSON.stringify(line));
+  const centre = (sel) => q.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); const r = e?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }, sel);
+  const tap = async (sel) => { const at = await centre(sel); if (!at) return false; await q.touchscreen.tap(at.x, at.y); return true; };
+  const PREV = '[data-para-prev]', NEXT = '[data-para-next]', RANDOM = '[data-para-random]';
+  const one = async () => { const s = await onScreen(q); return s.length === 1 ? s[0].k : null; };
+  const go = async (i) => { await q.evaluate((i) => window.mfPara.go(i), i); await settle(q); };
+  const pause = () => new Promise((r) => setTimeout(r, 400));
+  await q.tap('button[data-para]');
+  ok(`items, phone, ${id}: a tap on the button starts the mode on the first step`, (await inMode(q)) && (await stepNow(q)) === 0 && (await onScreen(q)).length === 0);
+  const all = await q.evaluate(() => window.mfPara.n);
+  const bar = await q.evaluate(() => {
+    const box = (sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); const r = e?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, r: r.right, b: r.bottom, h: r.height } : null; };
+    return { nav: ['prev', 'random', 'next'].map((n) => box(`[data-para-${n}]`)), top: ['count', 'off'].map((n) => box(`[data-para-${n}]`)), w: innerWidth, h: innerHeight };
+  });
+  const [bp, br, bn] = bar.nav;
+  ok(`items, phone, ${id}: the bar at the foot has previous, "Random" and next in one row, each 52 px high or more`, bar.nav.every((r) => r && r.h >= 52 && r.t > bar.h / 2 && r.b <= bar.h + 1 && r.l >= 0 && r.r <= bar.w) && bp.r <= br.l && br.r <= bn.l, JSON.stringify(bar.nav));
+  ok(`items, phone, ${id}: the counter and the close button are in the top corner`, bar.top.every((r) => r && r.b <= bar.h / 4 && r.l >= bar.w / 2 && r.r <= bar.w), JSON.stringify(bar.top));
+  const disabled = (sel) => q.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true'); }, sel);
+  const path = new URL(q.url()).pathname;
+  const holds = async (sel, step) => { const off = await disabled(sel); await tap(sel); await pause(); return off && new URL(q.url()).pathname === path && (await stepNow(q)) === step; };
+  ok(`items, phone, ${id}: previous is off on the first step, and a tap on it stays`, await holds(PREV, 0));
+  // Five items in a row that each fit above the bar, so that one tap or one swipe is one step.
+  const run = await q.evaluate((sel) => {
+    const items = [...document.querySelectorAll(sel)];
+    let len = 0;
+    for (let k = Math.floor(items.length / 3); k < items.length; k++) {
+      window.mfPara.go(k + 1);
+      scrollTo({ top: 0, behavior: 'instant' });
+      const foot = document.querySelector('[data-para-next]').getBoundingClientRect().top;
+      len = items[k].getBoundingClientRect().bottom <= foot - 40 ? len + 1 : 0;
+      if (len === 5) return k - 4;
+    }
+    return null;
+  }, TOPS);
+  ok(`items, phone, ${id}: found five short items in a row for the taps and swipes`, run !== null, String(run));
+  let item = run ?? 0;
+  const stands = async (k) => (await waitFn(q, (i) => window.mfPara.i === i, k + 1)) && (await one()) === k;
+  await go(item + 1);
+  const taps = [];
+  for (const [sel, move] of [[NEXT, 1], [NEXT, 1], [NEXT, 1], [PREV, -1], [PREV, -1]]) {
+    await tap(sel);
+    item += move;
+    if (!(await stands(item))) taps.push(`${sel} wanted item ${item}, got ${await one()}`);
+    await settle(q);
+  }
+  ok(`items, phone, ${id}: a tap on next shows the next item, and a tap on previous the one before`, taps.length === 0, taps.join(' | '));
+  const finger = await q.createCDPSession();
+  const touch = (type, touchPoints) => finger.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const swipes = [];
+  for (const [name, x, dx, move] of [['left', 260, -120, 1], ['left', 260, -120, 1], ['right', 130, 120, -1]]) {
+    const y = await q.evaluate((sel, k) => { const r = document.querySelectorAll(sel)[k].getClientRects()[0]; return r.top + Math.min(r.height / 2, 20); }, TOPS, item);
+    await touch('touchStart', [{ x, y }]);
+    for (let k = 1; k <= 6; k++) await touch('touchMove', [{ x: x + (dx * k) / 6, y }]);
+    await touch('touchEnd', []);
+    item += move;
+    const got = await stands(item);
+    await pause();
+    if (!got || (await one()) !== item) swipes.push(`${name} wanted item ${item}, got ${await one()}`);
+    await go(item + 1);
+  }
+  ok(`items, phone, ${id}: a swipe to the left is next, and a swipe to the right is previous`, swipes.length === 0, swipes.join(' | '));
+  const controls = await practiceControls(q);
+  ok(`items, phone, ${id}: no "Tried", "Star" or "Starred only" on an item`, controls.length === 0, JSON.stringify(controls));
+  const rolls = [];
+  for (const x of [0, 0.999999, null]) {
+    await fixRandom(q, x);
+    for (let k = 0; k < 2; k++) {
+      const was = await stepNow(q);
+      await tap(RANDOM);
+      await waitFn(q, (was) => window.mfPara.i !== was, was);
+      await settle(q);
+      if ((await stepNow(q)) === was || (await one()) === null) rolls.push(`random ${x} from step ${was}: step ${await stepNow(q)}, item ${await one()}`);
+    }
+  }
+  ok(`items, phone, ${id}: each tap on "Random" goes to another step that holds an item`, rolls.length === 0, rolls.join(' | '));
+  item = run ?? 0;
+  await go(item + 1);
+  await q.reload({ waitUntil: 'load' });
+  await ready(q);
+  ok(`items, phone, ${id}: a reload keeps the step`, (await inMode(q)) && (await stands(item)), `${await stepNow(q)} wants ${item + 1}`);
+  await go(all);
+  ok(`items, phone, ${id}: next is off on the end step, and a tap on it stays`, await holds(NEXT, all));
+  // Each item scrolled to its foot: the last line of its text is above the bar.
+  const covered = await q.evaluate((sel) => {
+    const items = [...document.querySelectorAll(sel)];
+    const bad = [];
+    items.forEach((li, k) => {
+      window.mfPara.go(k + 1);
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      const range = document.createRange();
+      range.selectNodeContents(li);
+      const last = Math.max(...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom));
+      const foot = Math.min(...[...document.querySelectorAll('[data-para-prev], [data-para-next], [data-para-random]')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top));
+      if (!(last <= foot + 1)) bad.push(k);
+    });
+    return { looked: items.length, bad: bad.length, sample: bad.slice(0, 5) };
+  }, TOPS);
+  ok(`items, phone, ${id}: the bar never covers the last line of an item`, covered.looked > 0 && covered.bad === 0, JSON.stringify(covered));
+  await go(item + 1);
+  await tap('[data-para-off]');
+  ok(`items, phone, ${id}: the close button ends the mode, and the two buttons show again`, (await off(q)) && (await rendered(q, 'button[data-para]')) && (await rendered(q, 'button[data-item-random]')));
+  await q.tap('button[data-item-random]').catch(() => {});
+  ok(`items, phone, ${id}: a tap on "${RANDOM_TEXT}" starts the mode on a step that holds an item`, (await inMode(q)) && (await one()) !== null, JSON.stringify(await onScreen(q)));
+  await q.close();
+
+  // A window low enough that the longest item does not fit: next scrolls first, and each line is above the bar before the step changes.
+  const low = await open(itemPath, { ...PHONE, h: 420 });
+  await ready(low);
+  const long = await low.evaluate((sel) => [...document.querySelectorAll(sel)].reduce((best, li, k, items) => (li.textContent.length > items[best].textContent.length ? k : best), 0), TOPS);
+  await low.evaluate((i) => window.mfPara.go(i), long + 1);
+  await settle(low);
+  const see = () => low.evaluate((sel, k) => {
+    if (window.mfPara.i !== k + 1) return;
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelectorAll(sel)[k]);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    const foot = document.querySelector('[data-para-next]').getBoundingClientRect().top;
+    window.__seen ??= rects.map(() => false);
+    rects.forEach((r, j) => { if (r.top >= -1 && r.bottom <= foot + 1) window.__seen[j] = true; });
+  }, TOPS, long);
+  await see();
+  // A change of the book can leave no item that is taller than this window, and then one tap is right.
+  const tall = await low.evaluate((sel, k) => document.querySelectorAll(sel)[k].getBoundingClientRect().bottom > document.querySelector('[data-para-next]').getBoundingClientRect().top, TOPS, long);
+  if (!tall) console.log(`  note: no item of ${id} is taller than a window of 420 px, so nothing has to scroll there`);
+  const next = () => low.evaluate(() => { const r = document.querySelector('[data-para-next]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  let taken = 0, onward = false;
+  while (taken < 40 && !onward) {
+    const y = await low.evaluate(() => scrollY);
+    const at = await next();
+    await low.touchscreen.tap(at.x, at.y);
+    taken++;
+    await waitFn(low, (y, i) => window.mfPara.i !== i || scrollY !== y, y, long + 1);
+    await settle(low);
+    onward = (await stepNow(low)) !== long + 1;
+    if (!onward) await see();
+  }
+  const seen = await low.evaluate(() => window.__seen ?? []);
+  ok(`items, low phone window, ${id}: on the longest item next scrolls first, and each line was above the bar before the next step`, (!tall || taken > 1) && onward && (await stepNow(low)) === long + 2 && seen.length > 0 && seen.every(Boolean), `taps ${taken}, ${seen.filter((x) => !x).length} of ${seen.length} lines never above the bar, step ${await stepNow(low)} wants ${long + 2}`);
+  await c.close();
+}
+
+// Lines 11 and 12 of the contract, at both widths.
+for (const { id, path: itemPath } of itemBuilt) {
+  for (const [where, size] of [['wide', {}], ['phone', { w: 390, h: 844, touch: true }]]) {
+    const c = await browser.createBrowserContext();
+    const q = await open(itemPath, { ...size, context: c });
+    await ready(q);
+    const count = await q.evaluate((sel) => document.querySelectorAll(sel).length, TOPS);
+    const spots = (fractions) => fractions.map((f) => Math.floor(count * f));
+    await q.click('button[data-para]');
+    await inMode(q);
+    const moved = [];
+    let at = 0;
+    for (const [round, k] of spots([0.15, 0.5, 0.85]).flatMap((k) => [0, 1, 2, 3, 4].map((r) => [r, k]))) {
+      if (round === 0) await q.evaluate((i) => window.mfPara.go(i), k + 1);
+      await settle(q);
+      at = await stepNow(q);
+      if (round % 2) await q.click('[data-para-off]');
+      else await q.keyboard.press('Escape');
+      await off(q);
+      await settle(q);
+      // A click of puppeteer scrolls to the button first, so the button is pressed in the page: nothing scrolls between.
+      if (round % 2) await q.keyboard.press('p');
+      else await q.evaluate(() => document.querySelector('button[data-para]').click());
+      await inMode(q);
+      await settle(q);
+      const now = await stepNow(q);
+      if (now !== at) moved.push(`item ${k} round ${round}: step ${at} came back as ${now}`);
+    }
+    ok(`items, ${where}, ${id}: leaving the mode and starting it again with no scroll gives the same step`, moved.length === 0, `${moved.length} of 15; ${moved.slice(0, 4).join(' | ')}`);
+
+    const lost = [];
+    // Six places spread over the page, and the three items with the most text: a tall item is the one that ends under the window.
+    const longest = await q.evaluate((sel) => [...document.querySelectorAll(sel)].map((li, k) => [li.textContent.length, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, k]) => k), TOPS);
+    const places = [...new Set([...spots([0.05, 0.22, 0.4, 0.58, 0.76, 0.94]), ...longest])];
+    for (const k of places) {
+      // A new page in the same context has the stored place, and no mode: that choice belongs to a tab.
+      if (!(await q.evaluate(() => document.documentElement.classList.contains('pm')))) await q.keyboard.press('p');
+      await q.evaluate((i) => window.mfPara.go(i), k + 1);
+      await settle(q);
+      const home = await open('/', { ...size, context: c });
+      const followed = await Promise.all([home.waitForNavigation({ timeout: 5000, waitUntil: 'load' }), home.click('[data-resume]')]).then(() => true, () => false);
+      if (!followed || new URL(home.url()).pathname !== itemPath) lost.push(`item ${k}: "Continue reading" opened ${home.url()}`);
+      else {
+        await ready(home);
+        await home.evaluate(() => document.fonts.ready);
+        await settle(home);
+        const seen = await home.evaluate((sel, k) => {
+          const r = document.querySelectorAll(sel)[k].getBoundingClientRect();
+          const bar = Math.max(0, document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0);
+          // An item that fits under the header is wholly in the window, and a taller one starts in it. 2 px is for rounding.
+          const fits = r.height <= innerHeight - bar;
+          return { in: r.top >= bar - 2 && (fits ? r.bottom <= innerHeight + 2 : r.top < innerHeight), top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(bar), h: innerHeight, mode: document.documentElement.classList.contains('pm') };
+        }, TOPS, k);
+        if (!seen.in || seen.mode) lost.push(`item ${k}: from ${seen.top} to ${seen.bottom}, header ${seen.bar}, in a window of ${seen.h}${seen.mode ? ', in the mode' : ''}`);
+      }
+      await home.close();
+      await q.bringToFront();
+    }
+    ok(`items, ${where}, ${id}: "Continue reading" from the home page shows the item that the reader was on`, lost.length === 0, `${lost.length} of ${places.length}; ${lost.slice(0, 4).join(' | ')}`);
+    await c.close();
+  }
 }
 
 await finish();

@@ -10,8 +10,9 @@ import Die from '../components/Die.astro';
 import donate from '../config/donate.json';
 import { PAGE } from '../lib/practices.js';
 // `pp` is the address of the header link to /practices/: a page that /practices/ opens gives the address of its own row.
-// `one` marks the page of the small practices, where the one-at-a-time mode runs at each width (para.js).
-const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [], pp = '/practices/', one = false } = Astro.props;
+// `one` marks a page where the one-at-a-time mode runs at each width (para.js): the page of the small practices, and each page with `items`.
+// `items` marks a section page where one step of the mode is one top-level list item (src/lib/items.js).
+const { title, canonical = book.upstream.canonicalUrl, home = false, listed = false, crumbs = [], pp = '/practices/', one = false, items = false } = Astro.props;
 const name = 'Meditation from Cold Start to Complete Mastery';
 const site = 'https://meditationbookdotpage.beauty';
 const description = 'An unofficial, non-commercial way to read Mark’s meditationbook.page, with nine volumes, search and ticks for what you’ve read.';
@@ -20,7 +21,7 @@ const counter = process.env.GOATCOUNTER;
 const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ---
 <!doctype html>
-<html lang="en" data-one={one ? '' : undefined}>
+<html lang="en" data-one={one ? '' : undefined} data-items={items ? '' : undefined}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

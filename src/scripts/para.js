@@ -1,5 +1,5 @@
 // Paragraph mode: on a wide screen a reader sees one chunk of a section at a time and walks the chunks with the arrow keys.
-// On the page of small practices the mode also runs on a phone, with a bar of buttons under the thumb and a swipe.
+// On the page of small practices and on a page of list items (data-items) the mode also runs on a phone, with a bar of buttons under the thumb and a swipe.
 // The owner's hard rule: the mode never makes a reader miss a part of a section. Each element of Mark's text is a unit, each unit is in one chunk,
 // and the mode only adds and removes classes. The one change to the tree is a span around a bare text node, which goes again when the mode ends.
 const FLAG = 'mfcstcm_para_v1';
@@ -30,10 +30,17 @@ else {
   const end = document.querySelector('nav.end');
   const here = document.querySelector('[data-mark]')?.dataset.mark;
   const small = article.matches('.directory') && !!article.querySelector('.sub[data-p]');
-  // The page of small practices has the mode at each width. On a narrow or touch screen its controls are a bar under the thumb.
-  const able = () => small || wide();
-  const thumb = () => small && !wide();
+  // A page of list items: one step is one top-level item of a list of the section.
+  const listed = root.hasAttribute('data-items');
+  const items = new Set(listed ? article.querySelectorAll(':scope > .prose[data-book] > :is(ul, ol) > li') : []);
+  const itemOf = (el) => { for (; el && el !== article; el = el.parentElement) if (items.has(el)) return el; return null; };
+  // Both have the mode at each width, one thing to a step. On a narrow or touch screen the controls are a bar under the thumb.
+  const solo = small || listed;
+  const able = () => solo || wide();
+  const thumb = () => solo && !wide();
   let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
+  // A page of list items: the step and the scroll position of the last stop.
+  let left = null;
 
   const leaf = (el, ctx) => {
     const text = el.textContent.trim();
@@ -50,7 +57,9 @@ else {
     const big = count(el.textContent) > SPLIT;
     const kids = [...el.children];
     const bare = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
-    if (big && el.matches('ul, ol, blockquote, div') && kids.length && !bare) {
+    // A short list of a page of list items is cut too, or its items would share a step.
+    const own = listed && el.matches('ul, ol') && el.parentElement.matches('.prose') && el.parentElement.parentElement === article;
+    if ((own || (big && el.matches('ul, ol, blockquote, div'))) && kids.length && !bare) {
       toggles.add(el);
       for (const kid of kids) walk(kid, ctx);
       return;
@@ -110,13 +119,37 @@ else {
       return u.el.getClientRects().length > 0;
     });
     if (small) return buildSmall(shown);
+    chunks = listed ? buildItems(shown, soft) : cut(shown, soft);
+    if (listed) placeItems();
+  }
+
+  // A page of list items has hundreds of steps of a line or two, and "Continue reading" scrolls the normal page to the stored fraction.
+  // So the place of each step is measured on the normal page, with the classes of the mode off for that moment (no paint comes between).
+  // It is the scroll position that shows the top of the step between the header and the middle of the window, higher up for an earlier step.
+  // So each step has its own value, and no value needs a limit at an end of the page. A tall step goes higher, so that its end is in view too.
+  function placeItems() {
+    const held = ['pm', 'pm-thumb', 'pm-ready'].filter((c) => root.classList.contains(c));
+    root.classList.remove(...held);
+    const high = (document.querySelector('.bar')?.offsetHeight ?? 0) + 16, low = innerHeight / 2;
+    const height = root.scrollHeight, max = Math.max(1, height - innerHeight);
+    chunks.forEach((c, k) => {
+      const r = (c.item ?? c.units[0].el).getBoundingClientRect();
+      const top = r.top + scrollY;
+      const shownAt = Math.max(high, Math.min(high + (low - high) * (top / height), innerHeight - r.height - 8));
+      c.at = k ? Math.min(1, Math.max(0, (top - shownAt) / max)) : 0;
+    });
+    root.classList.add(...held);
+  }
+
+  const group = (us) => ({ units: us, words: us.reduce((sum, u) => sum + u.words, 0), media: us.some((u) => u.media) });
+
+  function cut(shown, soft) {
     const atoms = [];
     let glued = false;
     for (const u of shown) {
       if (glued || (u.rule && atoms.length)) atoms.at(-1).push(u); else atoms.push([u]);
       if (!u.rule) glued = u.glue;
     }
-    const group = (us) => ({ units: us, words: us.reduce((sum, u) => sum + u.words, 0), media: us.some((u) => u.media) });
     const join = (a, b) => group([...a.units, ...b.units]);
     const fits = (a, b) => a.words + b.words <= MAX
       && b.units.at(-1).bottom - a.units[0].top + a.units[0].ctx.reduce((sum, c) => sum + c.bottom - c.top, 0) <= soft;
@@ -133,7 +166,32 @@ else {
       cur = a;
     }
     if (cur && !(cur.words < MIN && back(cur, tiny(cur)))) out.push(cur);
-    chunks = out;
+    return out;
+  }
+
+  // A page of list items: the text before the first item by the rules above, then each top-level item whole, however short.
+  // A later run of other text has those rules too. A heading, a line that ends with a colon or a very short run goes with the item after it,
+  // or at the end of the section with the item before it.
+  function buildItems(shown, soft) {
+    const runs = [];
+    for (const u of shown) {
+      const li = itemOf(u.el);
+      if (runs.length && runs.at(-1).li === li) runs.at(-1).units.push(u); else runs.push({ li, units: [u] });
+    }
+    const out = [];
+    let carry = [];
+    const short = (us) => { const g = group(us); return g.words < SHORT && !g.media; };
+    runs.forEach(({ li, units: us }, n) => {
+      if (li) { out.push({ ...group([...carry, ...us]), item: li }); carry = []; return; }
+      if (!n) { out.push(...cut(us, soft)); return; }
+      if (n === runs.length - 1) { if (short(us)) out.at(-1).units.push(...us); else out.push(...cut(us, soft)); return; }
+      let k = us.length;
+      while (k && us[k - 1].glue) k--;
+      if (short(us.slice(0, k))) k = 0;
+      carry = us.slice(k);
+      out.push(...cut(us.slice(0, k), soft));
+    });
+    return out;
   }
 
   // The page of small practices: the text before the first practice, then each practice whole, however short.
@@ -167,7 +225,8 @@ else {
     if (!hud) return;
     const list = walkOnly(), key = chunks[i]?.key;
     const group = ui('.pm-practice');
-    if (group) {
+    if (group && listed) group.hidden = thumb();
+    else if (group) {
       group.hidden = !key;
       if (key) {
         const tick = group.querySelector('[data-id]'), star = group.querySelector('[data-star]');
@@ -187,15 +246,16 @@ else {
   // Under the thumb: "Tried" and "Star" are one row of the bar, and "Random" stands between the two arrows.
   // The counter and the close button go to the top corner, where a thumb does not hit them by accident.
   function lay() {
-    if (!small) return;
+    if (!solo) return;
     const t = thumb(), group = ui('.pm-practice'), dice = ui('[data-para-random]'), count = ui('[data-para-count]'), off = ui('[data-para-off]');
     root.classList.toggle('pm-thumb', t);
-    if (t) { hud.prepend(group); hud.querySelector('[data-para-next]').before(dice); head.append(count, off); off.setAttribute('aria-label', 'Close'); }
-    else { head.append(group); group.querySelector('[data-para-only]').before(dice); hud.querySelector('[data-para-next]').before(count); hud.append(off); off.removeAttribute('aria-label'); }
+    if (t) { if (small) hud.prepend(group); hud.querySelector('[data-para-next]').before(dice); head.append(count, off); off.setAttribute('aria-label', 'Close'); }
+    else { head.append(group); group.insertBefore(dice, group.querySelector('[data-para-only]')); hud.querySelector('[data-para-next]').before(count); hud.append(off); off.removeAttribute('aria-label'); }
   }
 
-  function randomPractice() {
-    const pool = (walkOnly() ?? chunks.flatMap((c, k) => (c.key ? [k] : []))).filter((k) => k !== i);
+  // A random practice or list item, never the one on the screen.
+  function randomStep() {
+    const pool = (walkOnly() ?? chunks.flatMap((c, k) => (c.key || c.item ? [k] : []))).filter((k) => k !== i);
     if (pool.length) show(pool[Math.floor(Math.random() * pool.length)]);
   }
 
@@ -213,8 +273,10 @@ else {
   const span = () => (chunks.length ? Math.max(1, chunks.at(-1).units.at(-1).bottom - chunks[0].units[0].top) : 1);
   // A reload keeps the reader's chunk: app.js keeps the stored place of this section and sets 0 for a new one.
   const placed = () => { try { const p = JSON.parse(localStorage.getItem(PLACE)); return p?.id === here && p.at > 0 ? p.at : 0; } catch { return 0; } };
-  const byFrac = (frac) => Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001));
-  const fracOf = (k) => (k >= chunks.length ? 1 : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
+  // On a page of list items the steps are too close for a margin, so there the nearest value is the step, and 1 is the end.
+  const nearest = (frac) => (frac >= 1 ? chunks.length : chunks.reduce((best, c, k) => (Math.abs(c.at - frac) < Math.abs(chunks[best].at - frac) ? k : best), 0));
+  const byFrac = (frac) => (listed ? nearest(frac) : Math.max(0, chunks.findLastIndex((c, k) => fracOf(k) <= frac + 0.001)));
+  const fracOf = (k) => (k >= chunks.length ? 1 : listed ? chunks[k].at : (chunks[k].units[0].top - chunks[0].units[0].top) / span());
 
   function show(k) {
     i = Math.max(0, Math.min(chunks.length, k));
@@ -248,10 +310,13 @@ else {
 
   function start(auto = false) {
     if (on || !able()) { if (!on) root.classList.remove('pm'); return; }
+    // With no scroll since the last stop, a new start is on the same step: the rule below can find the item above it.
+    const again = !auto && left && Math.abs(scrollY - left.y) < 2 ? left.k : null;
     collect();
     // The reader's eyes are below the top edge: a paragraph with only its last lines under the header is behind them.
     const bar = document.querySelector('.bar')?.offsetHeight ?? 0;
-    let top = bar + (scrollY > 0 ? innerHeight * 0.25 : 8), linked = null;
+    // A list item is a line or two, so there the first one below the header is the one to show.
+    let top = bar + (scrollY > 0 && !listed ? innerHeight * 0.25 : 8), linked = null;
     if (small && !auto) {
       // A practice is a few lines, so a quarter of the window is two practices on. The first practice under the filter box is the one to show,
       // and the practice in the address wins while a part of it is on the screen: a link puts its name at the top edge, behind that box.
@@ -280,11 +345,16 @@ else {
     head.className = 'pm-head';
     head.append(document.createElement('span'));
     head.firstChild.textContent = (article.querySelector('h1')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    // On the page of small practices the controls of the practice stand beside its name, so they never cover text.
-    if (small) {
-      head.insertAdjacentHTML('beforeend', `<span class="pm-practice" hidden><span data-id=""><button type="button" class="tick">Tried</button></span><button type="button" data-star="">☆ Star</button><button type="button" data-para-random aria-label="Random practice">${DIE}Random</button><button type="button" data-para-only aria-pressed="false">Starred only</button></span>`);
+    // The controls of one practice or list item stand beside the title, so they never cover text.
+    if (solo) {
+      const random = `<button type="button" data-para-random${small ? ' aria-label="Random practice"' : ''}>${DIE}Random</button>`;
+      head.insertAdjacentHTML('beforeend', small
+        ? `<span class="pm-practice" hidden><span data-id=""><button type="button" class="tick">Tried</button></span><button type="button" data-star="">☆ Star</button>${random}<button type="button" data-para-only aria-pressed="false">Starred only</button></span>`
+        : `<span class="pm-practice">${random}</span>`);
       head.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-      head.querySelector('[data-para-random]').addEventListener('click', randomPractice);
+      head.querySelector('[data-para-random]').addEventListener('click', randomStep);
+    }
+    if (small) {
       head.querySelector('[data-para-only]').addEventListener('click', toggleOnly);
       // app.js toggles the star after this element has had the click.
       head.querySelector('[data-star]').addEventListener('click', () => setTimeout(paintBar));
@@ -292,7 +362,8 @@ else {
     document.body.append(head, hud);
     lay();
     build();
-    let k = (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
+    let k = again ?? (linked && chunkOfEl(linked)) ?? (seen ? chunkOf(seen) : 0);
+    const want = auto && listed && !session(BACK) && location.hash.length < 2 ? placed() : null;
     const kept = auto && small ? stored() : null;
     if (auto) {
       if (session(BACK)) k = chunks.length - 1;
@@ -303,11 +374,18 @@ else {
     show(k);
     root.classList.add('pm-ready');
     // A font that arrives late changes the heights, so the chunks are cut again around the same first unit.
-    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (on) rebuild(); });
+    if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => {
+      if (!on) return;
+      const still = i === k;
+      rebuild();
+      // The stored place was read with the heights of the other font.
+      if (still && want !== null) show(byFrac(want));
+    });
   }
 
   function stop() {
     if (!on) return;
+    const was = i;
     const target = i >= chunks.length ? end : i > 0 ? chunks[i].units[0].el : null;
     on = false;
     session(FLAG, null);
@@ -322,6 +400,7 @@ else {
     scrollTo(0, target ? Math.max(0, target.getBoundingClientRect().top + scrollY - (document.querySelector('.bar')?.offsetHeight ?? 0) - 16) : 0);
     for (const wrap of wraps) wrap.replaceWith(...wrap.childNodes);
     units = []; toggles = new Set(); wraps = []; chunks = []; i = 0;
+    if (listed) left = { k: was, y: scrollY };
   }
 
   const leave = (link, back) => { if (!link || thumb()) return; if (back) session(BACK, '1'); location.href = link.href; };
@@ -346,7 +425,7 @@ else {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (key === 'p') { e.preventDefault(); if (on) stop(); else start(); return; }
     if (!on) return;
-    if (small && key === 'r') { e.preventDefault(); e.stopPropagation(); randomPractice(); return; }
+    if (solo && key === 'r') { e.preventDefault(); e.stopPropagation(); randomStep(); return; }
     if (small && (key === 's' || key === 't') && chunks[i]?.key) {
       e.preventDefault();
       if (!e.repeat) ui(key === 's' ? '[data-star]' : '.tick').click();
@@ -378,9 +457,9 @@ else {
 
   // A click leaves the focus on the button, and Space on a focused button is a click, so the first Space would end the mode.
   button.addEventListener('click', () => { button.blur(); if (on) stop(); else start(); });
-  // The button in the first line of the page of small practices, which has the mode at each width.
-  const dice = article.querySelector('[data-practice-random]');
-  dice?.addEventListener('click', () => { dice.blur(); start(); randomPractice(); });
+  // The random button in the first line of a page that has the mode at each width.
+  const dice = article.querySelector('[data-practice-random], [data-item-random]');
+  dice?.addEventListener('click', () => { dice.blur(); start(); randomStep(); });
   const toTarget = (hash) => {
     if (!on || hash.length < 2) return;
     const target = named(hash);
@@ -396,13 +475,13 @@ else {
   let resized = null, width = innerWidth;
   addEventListener('resize', () => {
     // A phone changes the height of its window each time its address bar hides or shows, and a new cut puts the page at its top again.
-    // A practice is one chunk at each height, so on that page only a new width needs a new cut.
-    if (small && innerWidth === width) return;
+    // A practice or list item is one chunk at each height, so on those pages only a new width needs a new cut.
+    if (solo && innerWidth === width) return;
     width = innerWidth;
     clearTimeout(resized);
     resized = setTimeout(() => { if (on) rebuild(); }, 150);
   });
-  const onMedia = () => { if (!on) return; if (!able()) stop(); else if (small) { lay(); rebuild(); } };
+  const onMedia = () => { if (!on) return; if (!able()) stop(); else if (solo) { lay(); rebuild(); } };
   broad.addEventListener('change', onMedia);
   touch.addEventListener('change', onMedia);
 

@@ -3,11 +3,11 @@
 .lede .para kbd { display: inline-block; margin-left: 6px; }
 @media (min-width: 900px) { .lede .para { display: inline; } }
 @media (pointer: coarse) { .lede .para { display: none; } }
-/* The page of small practices (data-one) has the mode at each width, so its two buttons show on a phone too. A screen with no keys shows no key. */
+/* A page with data-one has the mode at each width, so its two buttons show on a phone too. A screen with no keys shows no key. */
 html[data-one] .lede .para, .lede .para[data-practice-random] { display: inline; }
 @media (max-width: 899px), (pointer: coarse) { .lede .para kbd { display: none; } }
-.lede .para[data-practice-random] { margin-left: .8em; white-space: nowrap; }
-.lede [data-practice-random] .die { width: .9em; height: .9em; margin-right: .3em; vertical-align: -.08em; }
+.lede .para:is([data-practice-random], [data-item-random]) { margin-left: .8em; white-space: nowrap; }
+.lede :is([data-practice-random], [data-item-random]) .die { width: .9em; height: .9em; margin-right: .3em; vertical-align: -.08em; }
 
 html.pm { --pm-top: clamp(64px, 15vh, 150px); }
 /* The page waits for the script before it shows. If the script never runs, the text comes back after two seconds. */
@@ -51,8 +51,8 @@ html.pm-end .end { display: grid; margin-top: 0; padding-top: var(--pm-top); }
 .pm-practice [data-para-random]::after { content: "R"; }
 .pm-practice [data-para-random] .die { display: inline-block; vertical-align: -.2em; margin-right: 5px; }
 
-/* Under the thumb (the page of small practices on a narrow or touch screen, class pm-thumb from para.js):
-   a bar at the foot of the window with "Tried" and "Star" in one row and previous, "Random", next in the row below it.
+/* Under the thumb (a page with data-one on a narrow or touch screen, class pm-thumb from para.js):
+   a bar at the foot of the window with previous, "Random", next, and on the page of small practices "Tried" and "Star" in a row above them.
    The counter and the close button are in the top corner, beside the link back. */
 html.pm-thumb { --pm-top: 64px; }
 html.pm-thumb .page { min-height: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
@@ -82,4 +82,6 @@ html.pm-thumb .pm-head { top: 2px; height: 44px; align-items: center; justify-co
 html.pm-thumb .pm-head > span:first-child { display: none; }
 html.pm-thumb .pm-head [data-para-off] { pointer-events: auto; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; font-size: 0; color: var(--mute); cursor: pointer; touch-action: manipulation; }
 html.pm-thumb .pm-head [data-para-off]::before { content: "×"; font: 26px/1 var(--sans); }
+/* A page of list items can have the link back. Its "Random practice" would meet the counter there, and the bar has "Random". */
+html.pm-thumb[data-items] .page .back .roll { display: none; }
 @media (max-width: 349px) { html.pm-thumb .pm-head [data-para-count] { display: none; } }

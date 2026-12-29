@@ -8,6 +8,7 @@ import { glossaryMarker } from '../../../../lib/glossary.js';
 import { footnoteMarker } from '../../../../lib/footnotes.js';
 import { markFolds } from '../../../../lib/folds.js';
 import { PAGE, aux, auxSection, backOf } from '../../../../lib/practices.js';
+import { hasItems, ONE_LABEL, RANDOM_LABEL } from '../../../../lib/items.js';
 export const getStaticPaths = () => inOrder.map((s, i) => ({ params: { volume: String(s.volume), section: s.id }, props: { s, prev: inOrder[i - 1], next: inOrder[i + 1] } }));
 const { s, prev, next } = Astro.props;
 const mark = glossaryMarker();
@@ -17,6 +18,7 @@ const crumbs = [crumbOf(v)];
 if (parent) crumbs.push({ href: parent.route, title: parent.title });
 const directory = s.subItems.length > 100;
 const small = directory && s.id === auxSection?.id;
+const items = hasItems(s);
 const kind = kindOf(s);
 // A page that /practices/ opens has a link back to it before its title.
 const back = backOf(s);
@@ -30,7 +32,7 @@ const [body, ...subs] = directory ? [s.html, ...s.subItems.map((x) => x.html)].m
 const text = (html) => mark(withStates(html));
 const folds = directory ? null : markFolds({ id: s.id, title: s.title, body: s.html.trim() ? text(body) : '', parts: s.subItems.map((x, n) => ({ heading: x.headingHtml, html: x.html.trim() ? text(subs[n]) : '' })) });
 ---
-<Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs} pp={back ?? undefined} one={small}>
+<Base title={s.title} canonical={s.canonicalUrl} crumbs={crumbs} pp={back ?? undefined} one={small || items} items={items}>
   <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
   <button slot="tools" class="mark head-star" type="button" data-star={s.id} aria-pressed="false">☆ Star</button>
   <article class:list={['page', { directory }]} data-pagefind-body data-previews={`${s.route}previews.json`}>
@@ -38,7 +40,7 @@ const folds = directory ? null : markFolds({ id: s.id, title: s.title, body: s.h
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>
-      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>}{epub && <> · <a href={epubHref(epub)} download data-goatcounter-click={epubClickName(epub)}>EPUB</a></>} <button class="para" type="button" data-para>{small ? 'One practice at a time' : 'Paragraph mode'}<kbd>P</kbd></button>{small && <button class="para" type="button" data-practice-random><Die />Random practice</button>}
+      {s.glossBy === 'collaborator' && <><i>{s.gloss}</i> (gloss by a collaborator, br)<br></>}{time(s)}. {onTour(s) && <><i class="k" data-tour data-id={s.id}></i><a href={`/tour/#q${s.guidedTourGroups[0] + 1}`}>On the guided tour</a>. </>}{kind !== 'done' && <><i class:list={['k', kind]} data-id={s.id}></i>{kind === 'draft' ? 'Draft' : 'Stub'}. </>}<a href={s.canonicalUrl}>Original</a>{pdf && <> · <a href={pdfHref(pdf)} download data-goatcounter-click={clickName(pdf)}>PDF, {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}</a></>}{epub && <> · <a href={epubHref(epub)} download data-goatcounter-click={epubClickName(epub)}>EPUB</a></>} <button class="para" type="button" data-para>{small ? 'One practice at a time' : items ? ONE_LABEL : 'Paragraph mode'}<kbd>P</kbd></button>{small && <button class="para" type="button" data-practice-random><Die />Random practice</button>}{items && <button class="para" type="button" data-item-random><Die />{RANDOM_LABEL}</button>}
     </p>
     {!directory && parts.length > 3 && s.id !== 'appendix-4-worst-case-culture-community-stuff' && (
       <nav class="parts" data-pagefind-ignore>{parts.map((x) => <a href={`#${x.id}`}>{x.title}</a>)}</nav>
