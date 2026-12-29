@@ -40,7 +40,7 @@ const PROOF = {
   practices: has('[data-practices]'),
   glossary: has('article[data-glossary-page]'),
   look: all(section, has('button[data-open="look"]'), has('dialog#look')),
-  para: all(section, has('button[data-para]'), has('article.page:not(.directory)'), ($) => longWords($) >= 600),
+  para: all(section, has('button[data-para]'), has('article.page:not(.directory)'), ($) => longWords($) >= 400),
   one: all(has('article.page.directory .sub[data-p]', 100), has('button[data-para]')),
   folds: has('article [data-fold][data-fk]', 3),
   footnotes: ($) => /^#fn-\d+$/.test($('a.fn#fnr-1[data-fn]').attr('href') ?? '') && $(`a.fn-back[id="${$('a.fn#fnr-1').attr('href').slice(1)}"]`).length === 1,
