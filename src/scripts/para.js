@@ -126,15 +126,17 @@ else {
   // A page of list items has hundreds of steps of a line or two, and "Continue reading" scrolls the normal page to the stored fraction.
   // So the place of each step is measured on the normal page, with the classes of the mode off for that moment (no paint comes between).
   // It is the scroll position that shows the top of the step between the header and the middle of the window, higher up for an earlier step.
-  // So each step has its own value, and no value needs a limit at an end of the page.
+  // So each step has its own value, and no value needs a limit at an end of the page. A tall step goes higher, so that its end is in view too.
   function placeItems() {
     const held = ['pm', 'pm-thumb', 'pm-ready'].filter((c) => root.classList.contains(c));
     root.classList.remove(...held);
     const high = (document.querySelector('.bar')?.offsetHeight ?? 0) + 16, low = innerHeight / 2;
     const height = root.scrollHeight, max = Math.max(1, height - innerHeight);
     chunks.forEach((c, k) => {
-      const top = (c.item ?? c.units[0].el).getBoundingClientRect().top + scrollY;
-      c.at = k ? Math.min(1, Math.max(0, (top - high - (low - high) * (top / height)) / max)) : 0;
+      const r = (c.item ?? c.units[0].el).getBoundingClientRect();
+      const top = r.top + scrollY;
+      const shownAt = Math.max(high, Math.min(high + (low - high) * (top / height), innerHeight - r.height - 8));
+      c.at = k ? Math.min(1, Math.max(0, (top - shownAt) / max)) : 0;
     });
     root.classList.add(...held);
   }
