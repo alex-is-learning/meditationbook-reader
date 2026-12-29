@@ -16,7 +16,7 @@ Don't touch: Mark's words, the storage keys, the page of small practices and the
 | Code: item view for p3 and p8 | Sonnet worker, branch `items` | `src/**`, `.claude/rules/**`, `AGENTS.md` (not the Commands table) | builds on a server, screenshots at 1409 px and 390 px | done, `05d548f` |
 | Checks from the contract | Sonnet worker, branch `items-checks` | `scripts/checks/**`, `package.json` scripts, the Commands table | new cases pass on the merged code, the self-test sees a broken page | done, `5de47f7` |
 | Merge, full gate, preview, review, live | lead | — | A1 to A3 | done: live from `a18eb5c` |
-| Follow-up of review 2: a reload on the last item in a tall window | lead (one line) and the checks worker (a case) | `src/scripts/para.js`, `scripts/checks/para.mjs` | the new case fails on `f9dd7ff` and passes on the fix | fix `d2814a0` on the branch; the case and the gate run |
+| Follow-up of review 2: a reload on the last item in a tall window | lead (one line) and the checks worker (a case) | `src/scripts/para.js`, `scripts/checks/para.mjs` | the new case fails on `f9dd7ff` and passes on the fix | done: gate 3 green on `bfc88b8`, live |
 
 ## Contract (item view)
 1. Pages: the section pages of `p3` and `p8` (`ITEM_SECTIONS` in `src/lib/items.js`). A page qualifies only when its section text has 50 or more top-level list items. A listed section that does not qualify is a normal section page and the build prints `WARNING`.
@@ -47,6 +47,7 @@ Don't touch: Mark's words, the storage keys, the page of small practices and the
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| Three defects of review 1 and one of review 2 were about the reader's place on a page of list items (after "Continue reading", after Esc, after a reload in a tall window). Each has a case in the check now, and each case fails on the code before its fix | 2, a check that can fail | `scripts/checks/para.mjs`, the cases for contract lines 11, 12 and 14 |
 | Seen once, fixed at rung 2 because it was one line: the rule of `check:para` against a short chunk never got the height that it tests, so it could not fail on any page. The code worker found it, the checks worker proved it, and with the height no page of 296 fails | 2, a check that can fail | `scripts/checks/para.mjs`, commit `621f2b2` |
 
 ## Log
@@ -69,3 +70,6 @@ The times are in UTC, from the commits and the run on GitHub. The first lines of
 - 07:57Z Live step: `git push origin items:main`, a fast-forward from `cfa657d` to `a18eb5c` (the code of `f9dd7ff` and the record). The host built the production site.
 - 08:04Z Live check passes (see A3). All three rubric lines are ticked.
 - 08:04Z Follow-up of review 2: commit `d2814a0` on the branch gives each step a place of its own under 1 (one line in `placeItems()`). Contract line 14. The checks worker adds a case for tall windows and proves that it fails before the fix. This commit is not on main until the gate passes with that case.
+- 08:13Z Fix round 2, checks worker, `d422dae`: one case for line 14 (each items page at 1024 by 1366 and at 2560 by 1440, the last three items and the end panel, a reload). On a server it fails on the code of `a18eb5c` with 3 lines (for example "step 461 of 462 came back as 462") and passes on `d2814a0`. Full proof there: `npm run check` exit 0, `npm run check:chrome` exit 0, the self-test passes.
+- 09:05Z The lead's probe (a reload on the last two items and on the end panel, p3 and p8, at 1024 by 1366, 2560 by 1440 and 820 by 1180): on the live site of that hour 6 of 18 cases lose the step, the same cases that the reviewer named. On the preview of `bfc88b8` 18 of 18 keep it.
+- 09:17Z Gate 3 on a GitHub machine for `bfc88b8`: `RESULT: success` (run 52487261236), with the four new lines of line 14.
