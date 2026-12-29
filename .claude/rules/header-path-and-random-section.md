@@ -7,6 +7,7 @@ paths:
   - "src/lib/book.js"
   - "src/scripts/app.js"
   - "src/styles/site.css"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Header path and random section

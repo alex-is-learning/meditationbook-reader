@@ -6,6 +6,9 @@ paths:
   - "src/components/Tree.astro"
   - "src/scripts/app.js"
   - "src/layouts/Base.astro"
+  - "lib/sync.js"
+  - "src/styles/para.css"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Practices

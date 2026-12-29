@@ -4,6 +4,7 @@ paths:
   - "src/layouts/Base.astro"
   - "src/styles/site.css"
   - "scripts/make-card.mjs"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Home page

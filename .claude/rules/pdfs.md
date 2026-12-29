@@ -9,6 +9,7 @@ paths:
   - "src/lib/pdfs.js"
   - "src/pages/pdf/**"
   - "src/layouts/Base.astro"
+  - "src/config/volumes.json"
 ---
 
 # PDFs

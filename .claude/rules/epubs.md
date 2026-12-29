@@ -7,6 +7,8 @@ paths:
   - "scripts/checks/epub.mjs"
   - "src/pages/pdf/index.astro"
   - "vercel.json"
+  - "scripts/make-pdfs.mjs"
+  - "scripts/lib/notice.mjs"
 ---
 
 # EPUBs

@@ -6,6 +6,7 @@ paths:
   - "lib/merge.js"
   - "src/layouts/Base.astro"
   - "src/styles/site.css"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Stars

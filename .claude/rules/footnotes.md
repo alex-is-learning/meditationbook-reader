@@ -6,6 +6,7 @@ paths:
   - "scripts/checks/footnotes.mjs"
   - "scripts/checks/fn-page.mjs"
   - "src/layouts/Base.astro"
+  - "src/scripts/para.js"
 ---
 
 # Footnotes

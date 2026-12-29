@@ -3,6 +3,7 @@ paths:
   - "src/scripts/app.js"
   - "src/pages/index.astro"
   - "src/pages/v/**"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Lens

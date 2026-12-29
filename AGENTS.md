@@ -58,7 +58,7 @@ Run the build and the checks on a GitHub machine or on a Linux server, not on th
 
 ## Topics
 
-The rules of each feature are in `.claude/rules/`, one file for each topic. Each was a section of this file, and the move changed no word.
+The rules of each feature are in `.claude/rules/`, one file for each topic. The text of each topic was in this file before, and the move changed no word of it.
 
 - Claude Code loads a topic file by itself when it reads or edits a file of that topic (the `paths` list at the top of the topic file).
 - Each other agent: before a change to a file in the last column, read the topic file of its row.
@@ -68,20 +68,20 @@ The rules of each feature are in `.claude/rules/`, one file for each topic. Each
 
 | Topic | File | Read it before a change to |
 |---|---|---|
-| Home page | `.claude/rules/home-page.md` | `src/pages/index.astro`, `src/layouts/Base.astro`, `src/styles/site.css`, `scripts/make-card.mjs` |
-| Header path and random section | `.claude/rules/header-path-and-random-section.md` | `src/layouts/Base.astro`, `src/components/Die.astro`, `src/pages/random.astro`, `src/config/volumes.json`, `src/lib/book.js`, `src/scripts/app.js`, `src/styles/site.css` |
-| Lens | `.claude/rules/lens.md` | `src/scripts/app.js`, `src/pages/index.astro`, `src/pages/v/**` |
+| Home page | `.claude/rules/home-page.md` | `src/pages/index.astro`, `src/layouts/Base.astro`, `src/styles/site.css`, `scripts/make-card.mjs`, `scripts/checks/pages.mjs` |
+| Header path and random section | `.claude/rules/header-path-and-random-section.md` | `src/layouts/Base.astro`, `src/components/Die.astro`, `src/pages/random.astro`, `src/config/volumes.json`, `src/lib/book.js`, `src/scripts/app.js`, `src/styles/site.css`, `scripts/checks/pages.mjs` |
+| Lens | `.claude/rules/lens.md` | `src/scripts/app.js`, `src/pages/index.astro`, `src/pages/v/**`, `scripts/checks/pages.mjs` |
 | Reader settings and place | `.claude/rules/reader-settings-and-place.md` | `src/layouts/Base.astro`, `src/scripts/app.js`, `src/styles/site.css` |
-| Paragraph mode | `.claude/rules/paragraph-mode.md` | `src/scripts/para.js`, `src/styles/para.css`, `scripts/checks/para.mjs`, `src/layouts/Base.astro` |
-| Footnotes | `.claude/rules/footnotes.md` | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `src/layouts/Base.astro` |
+| Paragraph mode | `.claude/rules/paragraph-mode.md` | `src/scripts/para.js`, `src/styles/para.css`, `scripts/checks/para.mjs`, `src/layouts/Base.astro`, `src/scripts/app.js` |
+| Footnotes | `.claude/rules/footnotes.md` | `src/lib/footnotes.js`, `src/scripts/fn.js`, `src/styles/fn.css`, `scripts/checks/footnotes.mjs`, `scripts/checks/fn-page.mjs`, `src/layouts/Base.astro`, `src/scripts/para.js` |
 | Sync code | `.claude/rules/sync-code.md` | `api/sync.js`, `lib/sync.js`, `lib/store.js`, `lib/merge.js`, `scripts/checks/sync.mjs`, `scripts/checks/sync-live.mjs`, `src/scripts/app.js`, `src/layouts/Base.astro` |
-| Stars | `.claude/rules/stars.md` | `src/pages/starred.astro`, `src/components/Row.astro`, `src/scripts/app.js`, `lib/merge.js`, `src/layouts/Base.astro`, `src/styles/site.css` |
-| Practices | `.claude/rules/practices.md` | `src/pages/practices.astro`, `src/lib/practices.js`, `src/components/PracticeGroup.astro`, `src/components/Tree.astro`, `src/scripts/app.js`, `src/layouts/Base.astro` |
+| Stars | `.claude/rules/stars.md` | `src/pages/starred.astro`, `src/components/Row.astro`, `src/scripts/app.js`, `lib/merge.js`, `src/layouts/Base.astro`, `src/styles/site.css`, `scripts/checks/pages.mjs` |
+| Practices | `.claude/rules/practices.md` | `src/pages/practices.astro`, `src/lib/practices.js`, `src/components/PracticeGroup.astro`, `src/components/Tree.astro`, `src/scripts/app.js`, `src/layouts/Base.astro`, `lib/sync.js`, `src/styles/para.css`, `scripts/checks/pages.mjs` |
 | Highlights and notes | `.claude/rules/highlights-and-notes.md` | `src/scripts/hl-*.js`, `src/styles/hl-*.css`, `src/pages/highlights.astro`, `api/popular.js`, `lib/popular.js`, `lib/merge.js`, `scripts/make-hl-keys.mjs`, `scripts/checks/hl-*.mjs`, `scripts/checks/popular.mjs`, `src/layouts/Base.astro` |
-| Glossary hover cards | `.claude/rules/glossary-hover-cards.md` | `src/lib/glossary.js`, `src/config/glossary.json`, `src/pages/glossary-cards.json.js`, `src/pages/glossary.astro`, `scripts/checks/glossary.mjs`, `src/scripts/app.js`, `src/styles/site.css`, `src/layouts/Base.astro` |
-| PDFs | `.claude/rules/pdfs.md` | `scripts/make-pdfs.mjs`, `scripts/make-zip.mjs`, `scripts/lib/notice.mjs`, `scripts/lib/tags.mjs`, `scripts/pdf-fonts/**`, `scripts/checks/pdf.mjs`, `src/lib/pdfs.js`, `src/pages/pdf/**`, `src/layouts/Base.astro` |
+| Glossary hover cards | `.claude/rules/glossary-hover-cards.md` | `src/lib/glossary.js`, `src/config/glossary.json`, `src/pages/glossary-cards.json.js`, `src/pages/glossary.astro`, `scripts/checks/glossary.mjs`, `src/scripts/app.js`, `src/styles/site.css`, `src/layouts/Base.astro`, `src/components/Tree.astro`, `scripts/checks/pages.mjs` |
+| PDFs | `.claude/rules/pdfs.md` | `scripts/make-pdfs.mjs`, `scripts/make-zip.mjs`, `scripts/lib/notice.mjs`, `scripts/lib/tags.mjs`, `scripts/pdf-fonts/**`, `scripts/checks/pdf.mjs`, `src/lib/pdfs.js`, `src/pages/pdf/**`, `src/layouts/Base.astro`, `src/config/volumes.json` |
 | Links that leave a file | `.claude/rules/links-that-leave-a-file.md` | `scripts/make-pdfs.mjs`, `scripts/make-epubs.mjs`, `scripts/checks/pdf.mjs`, `scripts/checks/epub.mjs` |
-| EPUBs | `.claude/rules/epubs.md` | `scripts/make-epubs.mjs`, `scripts/lib/zip.mjs`, `scripts/make-zip.mjs`, `src/lib/epubs.js`, `scripts/checks/epub.mjs`, `src/pages/pdf/index.astro`, `vercel.json` |
+| EPUBs | `.claude/rules/epubs.md` | `scripts/make-epubs.mjs`, `scripts/lib/zip.mjs`, `scripts/make-zip.mjs`, `src/lib/epubs.js`, `scripts/checks/epub.mjs`, `src/pages/pdf/index.astro`, `vercel.json`, `scripts/make-pdfs.mjs`, `scripts/lib/notice.mjs` |
 
 ## Colours
 

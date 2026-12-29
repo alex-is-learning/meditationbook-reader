@@ -4,6 +4,7 @@ paths:
   - "src/styles/para.css"
   - "scripts/checks/para.mjs"
   - "src/layouts/Base.astro"
+  - "src/scripts/app.js"
 ---
 
 # Paragraph mode

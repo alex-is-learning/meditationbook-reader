@@ -8,6 +8,8 @@ paths:
   - "src/scripts/app.js"
   - "src/styles/site.css"
   - "src/layouts/Base.astro"
+  - "src/components/Tree.astro"
+  - "scripts/checks/pages.mjs"
 ---
 
 # Glossary hover cards
