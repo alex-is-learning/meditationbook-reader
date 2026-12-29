@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { cardOf, DESCRIPTION, GENERAL_ALT, handleQuote, handleQuoteCard, siteLoader } from '../../lib/quote.js';
-import { quotePath, readQuote } from '../../lib/quote-code.js';
+import { endsWord, quotePath, readQuote, startsWord } from '../../lib/quote-code.js';
 import { BOOK, LOOKS } from '../../lib/quote-draw.js';
 import { FONT_FILES, SERVER_FONTS } from '../../lib/quote-fonts.js';
 import { quoteAt, squash } from '../../src/scripts/hl-text.js';
@@ -35,20 +35,52 @@ const sectionOf = (id) => JSON.parse(readFileSync(`${DIST}/quote/s/${id}.json`, 
 const all = map.v.flatMap((v) => v.s.map(([id, , , title]) => ({ id, title, n: v.n })));
 const main = all.find((s) => sectionOf(s.id).t.length >= 3000 && sectionOf(s.id).i.length);
 const data = sectionOf(main.id);
-// A card is made of whole words. Each passage here is made wider to whole words, by a rule that is written again here.
-// A word here: letters and digits, with single joiners between them. Found as whole tokens, which is not how the site finds them.
-const TOKEN = /[\p{L}\p{N}\p{M}]+(?:[-\u2011/.,_'’][\p{L}\p{N}\p{M}]+)*/gu, CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-const tokens = new Map();
-const cuts = (t, k) => {
-  if (!tokens.has(t)) tokens.set(t, [...t.matchAll(TOKEN)].map((m) => [m.index, m.index + m[0].length]));
-  return tokens.get(t).some(([a, z]) => a < k && k < z) && !CJK.test(t[k - 1]) && !CJK.test(t[k]);
+// A card is made of whole words. Each passage here is made wider to whole words, by a rule that is written again here, in another way than the site's:
+// the text is cut at each space and long dash, and a card can leave out the opening marks at the start of a piece and the closing marks at its end.
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, edgesOf = new Map();
+const edges = (t) => {
+  if (edgesOf.has(t)) return edgesOf.get(t);
+  // The characters with no width count as not there, and two or more hyphens in a row are a dash.
+  const pos = new Int32Array(t.length + 1);
+  let bare = '';
+  for (let k = 0; k < t.length; k++) { pos[k] = bare.length; if (!/[\u200B-\u200D\u2060]/.test(t[k])) bare += t[k]; }
+  pos[t.length] = bare.length;
+  bare = bare.replace(/--+/g, (m) => ' '.repeat(m.length));
+  const s = new Uint8Array(bare.length + 1).fill(1), e = new Uint8Array(bare.length + 1).fill(1);
+  for (const m of bare.matchAll(/[^\s\u2012-\u2015]+/gu)) {
+    const a = m.index, z = a + m[0].length;
+    for (let k = a + 1; k < z; k++) {
+      const cjk = CJK.test(bare[k - 1]) || CJK.test(bare[k]);
+      s[k] = cjk || /^[([{"“‘'«]*$/.test(bare.slice(a, k)) ? 1 : 0;
+      e[k] = cjk || /^[)\]}"”’'».,;:!?…]*$/.test(bare.slice(k, z)) ? 1 : 0;
+    }
+  }
+  // A place outside the text cuts no word.
+  const inText = (k) => k > 0 && k < t.length;
+  const r = { start: (k) => !inText(k) || !!s[pos[k]], end: (k) => !inText(k) || !!e[pos[k]] };
+  edgesOf.set(t, r);
+  return r;
 };
+const badStart = (t, k) => !edges(t).start(k), badEnd = (t, k) => !edges(t).end(k);
 const pick = (from, length, t = data.t) => {
   let a = from, z = from + length;
-  while (cuts(t, a)) a--;
-  while (cuts(t, z)) z++;
+  while (badStart(t, a)) a--;
+  while (badEnd(t, z)) z++;
   return { ...quoteAt({ text: t }, a, z), c: 2 };
 };
+// The two rules must agree at each place of each section: a fault of the site's rule shows here, with no passage picked by hand.
+{
+  let places = 0, differ = 0, where = '';
+  for (const s of all) {
+    const t = sectionOf(s.id).t, rule = edges(t);
+    for (let k = 0; k <= t.length; k++) {
+      places++;
+      if (startsWord(t, k) !== rule.start(k) || endsWord(t, k) !== rule.end(k)) { differ++; where ||= `${s.id} at ${k}`; }
+    }
+    edgesOf.delete(t);
+  }
+  ok('at each place of each section, the site and this check agree where a card can start and end', differ === 0 && places > 1e6, `${places} places, ${differ} differ${where && `, first: ${where}`}`);
+}
 const joined = (card) => card?.runs.map((r) => r.t).join('');
 const cardFor = (path) => {
   const [, , look, id, passage] = path.split('/');
@@ -90,10 +122,10 @@ const noCard = async (name, path) => {
 const word = short.q.split(' ').find((w) => w.length >= 4);
 await noCard('a short passage with one word changed gives no card', quotePath('map', main.id, { ...short, q: short.q.replace(word, 'zzqzz') }));
 // A word that is cut can say the opposite of the whole word, so such a link gets no card.
-const inside = (from) => { let k = from; while (!cuts(data.t, k)) k++; return k; };
+const firstBad = (bad, from) => { let k = from; while (!bad(data.t, k)) k++; return k; };
 const whole = pick(300, 70);
-await noCard('a passage that starts inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, inside(whole.start + 1), whole.end), c: 2 }));
-await noCard('a passage that ends inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, whole.start, inside(whole.end - 12)), c: 2 }));
+await noCard('a passage that starts inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, firstBad(badStart, whole.start + 1), whole.end), c: 2 }));
+await noCard('a passage that ends inside a word gives no card', quotePath('map', main.id, { ...quoteAt({ text: data.t }, whole.start, firstBad(badEnd, whole.end - 12)), c: 2 }));
 // The second part of a word with a hyphen is not a whole word.
 const joined2 = all.map((s) => ({ id: s.id, t: sectionOf(s.id).t })).map((s) => ({ ...s, m: /\p{L}{3}-\p{L}{4}/u.exec(s.t) })).find((s) => s.m && s.t.length > s.m.index + 200);
 if (joined2) {
@@ -104,10 +136,9 @@ if (joined2) {
   const grown = pick(from, to - from, joined2.t);
   ok('the same passage with the whole word gives a card', grown.start < from && grown.end === to && joined(cardFor(quotePath('map', joined2.id, grown))) === joined2.t.slice(grown.start, to));
 } else ok('the book holds a word with a hyphen', false);
-// locate() finds a passage of 80 characters or more by its two ends. The card then shows the book's words, not the link's.
+// The highlights find a passage of 80 characters or more by its two ends when its middle changed. That is right for a reader's own highlight, and it is not exact enough for a card.
 const middle = pick(100, 120);
-const changed = quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` });
-ok('a passage of 80 to 160 characters with its middle changed draws the words of the book', joined(cardFor(changed)) === data.t.slice(middle.start, middle.end) && !(await call(changed)).text.includes('zzqzz'));
+await noCard('a passage of 80 to 160 characters with its middle changed gives no card', quotePath('map', main.id, { ...middle, q: `${middle.q.slice(0, 60)}zzqzz${middle.q.slice(65)}` }));
 
 // 3: the long form, which holds only the two ends and the length.
 await noCard('a long link with a made-up first part gives no card', quotePath('map', main.id, { ...long, q: 'zzqzz '.repeat(10) + long.q.slice(60) }));
@@ -117,6 +148,15 @@ const ends = { a: long.q.slice(0, 60), z: long.q.slice(-60), p: long.p.slice(-16
 const real = cardFor(hand({ ...ends, l: long.q.length }));
 ok('a long link with real ends and the real length draws the words of the book between them', !!real && joined(real) === data.t.slice(long.start, long.end));
 await noCard('a long link with real ends and a length that is not the length between them gives no card', hand({ ...ends, l: long.q.length + 120 }));
+// A text that says one thing many times: two stretches with the same ends and the same length, and other words between them. Made-up words, not the book's.
+const A = 'one two three four five six seven eight nine ten eleven yes '.slice(0, 60), Z = ' and so the last sixty characters of it are these words here'.slice(-60);
+const say = (word) => `${A}${`${word} `.repeat(12)}${Z}`;
+const twice = { t: `Before the first. ${say('resist')} Between the two. ${say('follow')} After the second.`, i: [] };
+const stretchOf = (v) => joined(cardOf({ look: 'map', id: main.id, e: { ...v, c: 1 } }, twice, map));
+const len = say('resist').length;
+ok('the made-up text holds two stretches with the same ends and length', say('follow').length === len && A.length === 60 && Z.length === 60);
+ok('a long link that fits two stretches with other words gives no card', cardOf({ look: 'map', id: main.id, e: { a: A, z: Z, l: len, p: '', x: '', c: 1 } }, twice, map) === null);
+ok('the characters around the passage choose the stretch', stretchOf({ a: A, z: Z, l: len, p: 'efore the first. ', x: ' Between the two' }) === say('resist') && stretchOf({ a: A, z: Z, l: len, p: 'ween the two. ', x: ' After the secon' }) === say('follow'));
 const huge = all.map((s) => ({ ...s, t: sectionOf(s.id).t })).find((s) => s.t.length >= 3000);
 await noCard('a passage of more than 2,000 characters gives no card', quotePath('map', huge.id, pick(100, 2500, huge.t)));
 

@@ -23,21 +23,45 @@ const HELPERS = () => {
       seen += n.data.length;
     }
   };
-  // A word: letters and digits, with single joiners between them ("not-self", "10,000", "don’t"). Found as whole tokens, which is not how the site finds them.
-  const inside = (t) => {
-    const all = [...t.matchAll(/[\p{L}\p{N}\p{M}]+(?:[-\u2011/.,_'’][\p{L}\p{N}\p{M}]+)*/gu)].map((m) => [m.index, m.index + m[0].length]);
-    return (k) => all.some(([a, z]) => a < k && k < z);
+  // A card is made of whole words. The rule is written again here, in another way than the site's: the text is cut at each space and long dash,
+  // and a card can leave out the opening marks at the start of a piece and the closing marks at its end. start(k) and end(k) say that place k cuts a word.
+  const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+  const rule = (t) => {
+    // The characters with no width count as not there, and two or more hyphens in a row are a dash.
+    const pos = new Int32Array(t.length + 1);
+    let bare = '';
+    for (let k = 0; k < t.length; k++) { pos[k] = bare.length; if (!/[\u200B-\u200D\u2060]/.test(t[k])) bare += t[k]; }
+    pos[t.length] = bare.length;
+    bare = bare.replace(/--+/g, (m) => ' '.repeat(m.length));
+    const s = new Uint8Array(bare.length + 1).fill(1), e = new Uint8Array(bare.length + 1).fill(1);
+    for (const m of bare.matchAll(/[^\s\u2012-\u2015]+/gu)) {
+      const a = m.index, z = a + m[0].length;
+      for (let k = a + 1; k < z; k++) {
+        const cjk = CJK.test(bare[k - 1]) || CJK.test(bare[k]);
+        s[k] = cjk || /^[([{"“‘'«]*$/.test(bare.slice(a, k)) ? 1 : 0;
+        e[k] = cjk || /^[)\]}"”’'».,;:!?…]*$/.test(bare.slice(k, z)) ? 1 : 0;
+      }
+    }
+    const inText = (k) => k > 0 && k < t.length;
+    return { start: (k) => inText(k) && !s[pos[k]], end: (k) => inText(k) && !e[pos[k]] };
   };
   // The first place at or after n that is not inside a word, in paragraph i.
-  window.__whole = (i, n) => { const t = ps()[i].textContent, cut = inside(t); while (n < t.length && cut(n)) n++; return n; };
+  window.__whole = (i, n) => { const t = ps()[i].textContent, bad = rule(t); while (n < t.length && bad.end(n)) n++; return n; };
   // Selects from inside one word to inside a later word of paragraph i. Returns those characters, and the same made wider to whole words.
   window.__mid = (i) => {
-    const t = ps()[i].textContent, cut = inside(t);
-    let a = 3; while (!cut(a)) a++;
-    let b = a + 40; while (!cut(b)) b++;
-    let A = a, B = b; while (A > 0 && cut(A)) A--; while (B < t.length && cut(B)) B++;
+    const t = ps()[i].textContent, bad = rule(t);
+    let a = 3; while (!bad.start(a)) a++;
+    let b = a + 40; while (!bad.end(b)) b++;
+    let A = a, B = b; while (A > 0 && bad.start(A)) A--; while (B < t.length && bad.end(B)) B++;
     window.__select(i, a, b);
     return { got: t.slice(a, b), whole: t.slice(A, B) };
+  };
+  // Selects from a space to a later space of paragraph i, with both spaces. Returns the words between them.
+  window.__spaced = (i) => {
+    const t = ps()[i].textContent;
+    const a = t.indexOf(' ', 3), b = t.indexOf(' ', a + 40);
+    window.__select(i, a, b + 1);
+    return t.slice(a + 1, b);
   };
   window.__long = (i, len) => ps().findIndex((p, k) => k >= i && p.textContent.trim().length >= len);
   window.__select = (i, a, b) => {
@@ -208,6 +232,14 @@ await p.click('#hl-bar [data-quote]');
 await ready(p);
 now = await last(p);
 ok('a selection that starts and ends inside a word gives a card of whole words', now.result.ok && squash(now.result.text) === squash(cut.whole) && cut.whole.length > cut.got.length, `${cut.got.length} characters selected, ${now.result.text.length} on the card`);
+await p.keyboard.press('Escape');
+// A double click in some browsers takes the space after the word. The card must not take the next word for it.
+const spaced = await p.evaluate(() => window.__spaced(window.__long(0, 120)));
+await barUp(p);
+await p.click('#hl-bar [data-quote]');
+await ready(p);
+now = await last(p);
+ok('a selection with a space at each end gives a card of the words between the spaces', now.result.ok && now.result.text === spaced, `${spaced.length} characters between the spaces, ${now.result.text.length} on the card`);
 await p.keyboard.press('Escape');
 const slanted = await p.evaluate(() => {
   const ps = [...document.querySelectorAll('article.page .prose p')];
