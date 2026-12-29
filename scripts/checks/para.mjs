@@ -925,7 +925,7 @@ if (itemPage('p8')) {
     await fixRandom(q, x);
     for (let k = 0; k < 3; k++) await roll(`r (random ${x})`, () => q.keyboard.press('r'));
   }
-  await roll('a click on [data-para-random]', () => q.click('[data-para-random]'));
+  await roll('a click on [data-para-random]', () => q.click('[data-para-random]').catch(() => {}));
   await q.evaluate(() => window.mfPara.go(0));
   await roll('r from the first step', () => q.keyboard.press('r'));
   ok('items, wide: r and "Random" always go to another step that holds an item, with its number', rolls.length === 0, rolls.join(' | '));
@@ -943,7 +943,7 @@ if (itemPage('p8')) {
     await q.reload({ waitUntil: 'load' });
     await ready(q);
     await fixRandom(q, x);
-    await q.click('button[data-item-random]');
+    await q.click('button[data-item-random]').catch(() => {});
     if (!(await inMode(q)) || (await one()) === null) starts.push(`random ${x}: ${JSON.stringify(await onScreen(q))}`);
     await q.keyboard.press('Escape');
     await off(q);
@@ -1069,7 +1069,7 @@ if (itemPage('p3')) {
   await go(item + 1);
   await tap('[data-para-off]');
   ok('items, phone: the close button ends the mode, and the two buttons show again', (await off(q)) && (await rendered(q, 'button[data-para]')) && (await rendered(q, 'button[data-item-random]')));
-  await q.tap('button[data-item-random]');
+  await q.tap('button[data-item-random]').catch(() => {});
   ok(`items, phone: a tap on "${RANDOM_TEXT}" starts the mode on a step that holds an item`, (await inMode(q)) && (await one()) !== null, JSON.stringify(await onScreen(q)));
   await q.close();
 
