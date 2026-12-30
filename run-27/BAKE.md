@@ -46,4 +46,4 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 
 ## Log
 - 03:14 The run starts in a worktree of its own, on the branch `random-fixes` from `main` at `b9ece43`.
-- 03:55 The code is at `7061be4`, and the checks and the rules at `90cf053`. A build on a server passes. `check:pages` and `check:para` run there.
+- 03:27 The code is at `7061be4`, and the checks and the rules at `90cf053`. A build on a server passes. `check:pages` and `check:para` run there.

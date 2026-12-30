@@ -1213,6 +1213,10 @@ for (const { id, path: itemPath } of itemBuilt) {
     .filter((e) => e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
     .map((e) => (e.matches('[data-para-random]') ? 'page' : e.matches('button') ? 'start' : e.matches('[data-roll]') ? 'practice' : 'section')));
 
+  // The pages with a view of their own. A run with PARA_ONLY can leave the page of small practices out, and a full run wants it (see above).
+  const ownPages = [...(small ? [{ id: 'the small practices', path: small.path, dice: '[data-practice-random]' }] : []), ...itemBuilt.map((x) => ({ ...x, dice: 'button[data-item-random]' }))];
+
+  if (small) {
   const c = await browser.createBrowserContext();
   const q = await open(small.path, { context: c });
   await ready(q);
@@ -1234,6 +1238,27 @@ for (const { id, path: itemPath } of itemBuilt) {
   await ready(q);
   ok('switch, wide: the P key on that page is Paragraph mode for the tab, as on each section', !!byKey && byKey.mode === '1' && !byKey.one && (await inMode(q)), JSON.stringify(byKey));
   await c.close();
+  }
+
+  // A reviewer found this: the left arrow on the first step of a page's own view stored the key "open at the last chunk",
+  // the previous section opened as a normal page and did not use the key, and the next page with a view opened at its last step.
+  for (const { id, path, dice } of ownPages) {
+    const cb = await browser.createBrowserContext();
+    const b = await open(path, { context: cb });
+    await ready(b);
+    await b.click(dice);
+    await inMode(b);
+    await b.evaluate(() => window.mfPara.go(0));
+    await Promise.all([b.waitForNavigation({ waitUntil: 'load' }).catch(() => null), b.keyboard.press('ArrowLeft')]);
+    await ready(b);
+    const prev = { left: decodeURIComponent(new URL(b.url()).pathname) !== path, normal: await normal(b), top: await b.evaluate(() => scrollY < 2), key: await b.evaluate(() => sessionStorage.getItem('mfcstcm_para_back_v1')) };
+    await b.goto(base + path, { waitUntil: 'load' });
+    await ready(b);
+    const again = (await inMode(b)) && (await b.evaluate(() => ({ i: window.mfPara.i, n: window.mfPara.n })));
+    ok(`switch, wide, ${id}: the left arrow on the first step opens the previous section as a normal page at its top, and the page then does not open at its last step`,
+      prev.left && prev.normal && prev.top && prev.key === null && !!again && again.n > 2 && again.i < again.n - 1, JSON.stringify([prev, again]));
+    await cb.close();
+  }
 
   for (const { id, path } of itemBuilt) {
     const cw = await browser.createBrowserContext();
@@ -1250,7 +1275,7 @@ for (const { id, path: itemPath } of itemBuilt) {
     await cw.close();
   }
 
-  for (const pg of [{ id: 'the small practices', path: small.path, dice: '[data-practice-random]' }, ...itemBuilt.map((x) => ({ ...x, dice: 'button[data-item-random]' }))]) {
+  for (const pg of ownPages) {
     const cp = await browser.createBrowserContext();
     const p = await open(pg.path, { ...PHONE, context: cp });
     await ready(p);
@@ -1263,7 +1288,7 @@ for (const { id, path: itemPath } of itemBuilt) {
     const panel = await rendered(p, '.end .acts');
     const end = await randoms(p);
     ok(`one random control, phone, ${pg.id}: on a step and on the end panel only the "Random" of the bar shows`, !!on && on.mode === null && on.one && step.join() === 'page' && panel && end.join() === 'page', JSON.stringify([on, step, panel, end]));
-    const other = [small.path, ...itemBuilt.map((x) => x.path)].find((x) => x !== pg.path);
+    const other = ownPages.map((x) => x.path).find((x) => x !== pg.path);
     if (other) {
       await p.goto(base + other, { waitUntil: 'load' });
       await ready(p);

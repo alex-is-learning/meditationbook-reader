@@ -416,7 +416,8 @@ else {
     if (listed) left = { k: was, y: scrollY };
   }
 
-  const leave = (link, back) => { if (!link || thumb()) return; if (back) session(BACK, '1'); location.href = link.href; };
+  // The previous section opens at its last chunk only when it opens in the mode: with Paragraph mode on for the tab, not in the page's own view.
+  const leave = (link, back) => { if (!link || thumb()) return; if (back && session(FLAG) === '1') session(BACK, '1'); location.href = link.href; };
   // Under the thumb the bar covers the foot of the window, and a phone can scroll a page that is as tall as the window.
   // So the test there is the text of the chunk: its last line against the top of the bar, and its first line against the top of the window.
   const edge = () => hud.getBoundingClientRect().top;
@@ -507,4 +508,6 @@ else {
   };
 
   if (root.classList.contains('pm')) start(true);
+  // A page that opens as a normal page uses no last chunk, and the next page that starts in the mode must not get it.
+  if (!on) session(BACK, null);
 }
