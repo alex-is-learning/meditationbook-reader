@@ -14,7 +14,7 @@
         { "id": "search", "glyph": "key:/", "name": "Search", "line": "Press / on any page to search the whole book: titles first, then matches in the text.", "href": "/", "do": "search" },
         { "id": "random", "glyph": "die", "name": "Random section", "line": "The die (or the r key) opens a section at random, and never a stub.", "href": "/random/" },
         { "id": "practices", "glyph": "≡", "name": "The .beauty practice page", "line": "Mark’s practices on one page, big and small, under his own headings, with filters and a Random practice button.", "href": "/practices/" },
-        { "id": "glossary", "glyph": "A–Z", "name": "Glossary", "line": "Plain-English definitions for the math, philosophy, Latin, medical and contemplative words that keep coming up (unofficial, not Mark’s), plus links to his own definitions.", "href": "/glossary/" }
+        { "id": "glossary", "glyph": "A–Z", "name": "Glossary", "line": "Plain-English definitions for the math, software, philosophy, Latin, medical and contemplative words that keep coming up (unofficial, not Mark’s), plus links to his own definitions.", "href": "/glossary/" }
       ]
     },
     {
