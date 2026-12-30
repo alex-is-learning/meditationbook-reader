@@ -8,12 +8,12 @@ Your call: no new word goes on the site. From the home page "Random practice" st
 Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of run 26.
 
 ## Rubric
-- [ ] On a section page, "Random practice" opens a section page that has a row on the practice page: never a stub, never the same page, never a small practice, in 30 of 30 picks, and `/practices/` does not load on the way (mechanical: a Chrome journey with the list of requests, and lines of `npm run check:pages`)
-- [ ] A random small practice, and a click on a small practice, show one practice on its own page and leave Paragraph mode off: after it, a section at 1409 px opens as a normal page, and p3 at 390 px opens as a normal page (mechanical: a Chrome journey, and lines of `npm run check:pages` and `npm run check:para`)
-- [ ] No screen has two random controls with two results: p3 and p8 at 1409 px with one item on the screen show one random control at the top, and the last step of the small practices, p3 and p8 at 390 px shows one "Random" (mechanical: a Chrome journey that counts the visible controls, and lines of `npm run check:para`)
-- [ ] A filter of the practice page steers the pick only on that page: with "Starred" on and no star, "Random practice" on the home page and on a section page opens a practice in 10 of 10 picks, and on the practice page the `r` key opens a row that the filters show (mechanical: a Chrome journey, and lines of `npm run check:pages`)
-- [ ] Each check passes on the candidate commit (mechanical: `gh workflow run checks.yml` on the branch says `RESULT: success`)
-- [ ] The rules files say what is true now: the practices, Paragraph mode, the header path and the random section (mechanical: the files, read by the reviewer)
+- [x] On a section page, "Random practice" opens a section page that has a row on the practice page: never a stub, never the same page, never a small practice, in 30 of 30 picks, and `/practices/` does not load on the way (mechanical: a Chrome journey with the list of requests, and lines of `npm run check:pages`)
+- [x] A random small practice, and a click on a small practice, show one practice on its own page and leave Paragraph mode off: after it, a section at 1409 px opens as a normal page, and p3 at 390 px opens as a normal page (mechanical: a Chrome journey, and lines of `npm run check:pages` and `npm run check:para`)
+- [x] No screen has two random controls with two results: p3 and p8 at 1409 px with one item on the screen show one random control at the top, and the last step of the small practices, p3 and p8 at 390 px shows one "Random" (mechanical: a Chrome journey that counts the visible controls, and lines of `npm run check:para`)
+- [x] A filter of the practice page steers the pick only on that page: with "Starred" on and no star, "Random practice" on the home page and on a section page opens a practice in 10 of 10 picks, and on the practice page the `r` key opens a row that the filters show (mechanical: a Chrome journey, and lines of `npm run check:pages`)
+- [x] Each check passes on the candidate commit (mechanical: `gh workflow run checks.yml` on the branch says `RESULT: success`)
+- [x] The rules files say what is true now: the practices, Paragraph mode, the header path and the random section (mechanical: the files, read by the reviewer)
 - [ ] The change is live: the journeys of lines 1 to 4 pass against the production site (mechanical: the journeys with the live address)
 
 ## Tasks
@@ -51,3 +51,7 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 - 03:27 The code is at `7061be4`, and the checks and the rules at `90cf053`. A build on a server passes. `check:pages` and `check:para` run there.
 - 03:36 A fresh reviewer passes lines 1 to 4 on the preview of `7e70162` and fails line 6: four rule sentences, and one bug (the key for the last chunk stayed after the left arrow in a page's own view).
 - 03:40 The bug and the four sentences are corrected at `276a092`. `check:para` on a server: 179 lines pass.
+- 03:42 The first gate fails on one line of `check:features:page`: at 390 px it wanted the switch of the tab after the link of “One item at a time”. The line now wants the switch of the page there. The new lines of `check:para` fail on the code before the correction (p3 opens at step 462 of 462) and pass on the correction.
+- 03:46 The second review passes line 6. The home page run is on `main`, so `main` is merged into the branch at `6f82a79`: the new panel of the home page is whole, and its link “Random practice” has the new address.
+- 03:52 The third review, of the merged commit `6f82a79`: lines 1 to 4 and 6 pass (18 of 18 journey lines on its preview, and 10 of 10 presses on the new home page panel).
+- 04:05 The gate says `RESULT: success` on `6f82a79` (run 52673669855 of `checks.yml`).
