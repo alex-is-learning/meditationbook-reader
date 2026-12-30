@@ -1,18 +1,10 @@
-/* The posts from X on the About page: one filled area for the thread, and a clear one inside it for the post that the first post quotes.
-   The tint is the blue of the first highlight colour, as on the features page, because green, amber, red and grey mean the state of a section. */
-:root { --post-tint: color-mix(in srgb, #cfe3ff 50%, var(--bg)); --post-rule: color-mix(in srgb, var(--link) 24%, transparent); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --post-tint: color-mix(in srgb, #27456b 50%, var(--bg)); } }
-:root[data-theme=dark] { --post-tint: color-mix(in srgb, #27456b 50%, var(--bg)); }
-
-.posts { margin: 0 0 1.25em; padding: 2px 18px; border-radius: 10px; background: var(--post-tint); font-family: var(--sans); font-size: .9em; line-height: 1.45; }
-.post { margin: 0; padding: 14px 0; }
-.post + .post { border-top: 1px solid var(--post-rule); }
-.post + .post > figcaption::before { content: "↳ "; content: "↳ " / ""; color: var(--link); }
-.post figcaption { margin-bottom: .35em; color: var(--mute); font-size: .92em; }
-.prose .post figcaption a { color: inherit; text-decoration: none; }
-.prose .post figcaption a:hover { text-decoration: underline; }
-.post figcaption b { color: var(--ink); }
-.prose .post blockquote { margin: 0; padding: 0; border: 0; }
-.prose .post blockquote > p { margin: 0 0 .7em; }
-.prose .post blockquote > :last-child { margin-bottom: 0; }
-.post .post { margin-top: .9em; padding: 12px 14px; border: 1px solid var(--post-rule); border-radius: 8px; background: var(--bg); }
+/* The two screenshots of posts from X on the About page: one black panel, as the thread looks on X. Each picture is a link to its post,
+   and a clear link lies over the post that the first picture quotes. The blue of the ring is the blue of X, because the panel is black in both themes. */
+.posts { max-width: 500px; margin: 0 auto 1.4em; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--rule); }
+.posts .shot { position: relative; }
+.posts a { display: block; }
+.posts img { display: block; width: 100%; height: auto; }
+.posts a:is(:hover, :focus-visible) { outline: 2px solid #1d9bf0; outline-offset: -2px; }
+/* The place of the quoted post in the first picture, measured on its border: 126 to 1162 of 1194 px across, 456 to 1185 of 1266 px down. */
+.posts .quoted { position: absolute; left: 10.55%; top: 36.02%; width: 86.77%; height: 57.58%; border-radius: 3.1% / 4.4%; }
+.posts .quoted:is(:hover, :focus-visible) { outline-offset: 0; }

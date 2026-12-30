@@ -5,6 +5,27 @@ import { book } from '../lib/book.js';
 import { pdfs } from '../lib/pdfs.js';
 const original = book.upstream.canonicalUrl;
 const counter = process.env.GOATCOUNTER;
+// The words of each screenshot, for a reader who cannot see the picture: each post as its writer typed it.
+const altPost = `Screenshot of a post on X by Alexander Large (@alexanderlarge_), 10 Dec 2026:
+
+One of the most exciting things that happened to me last month is I finally reached internal configuration needed to read and cherish meditationbook.page
+
+I remember trying to read it right at the start of my tpot journey in September 2022. Been a longggg road and now it's very much Hitting
+
+Love Sasha Chapin's substack review of it, and was cool to read QC's new substack about it
+
+It quotes a post by Malcolm Ocean (@Malcolm_Ocean), 27 Sep 2022:
+
+my 1-paragraph summary of meditationbook.page by @meditationstuff
+
+The picture in that post says:
+
+Do stuff that seems good (including nothing) as it seems good, recognizing that your sense of goodness is ever-evolving. Let go of doing stuff if that seems good—you may have more stuff you're still doing that you forgot you kept doing, than you realize. Let your practice evolve too, including your interpretation of these instructions and whether or not you're even conceiving of yourself as following them, by paying attention to what seems to work and not work. Nothing is off-limits; it's a giant puzzle. Have fun!`;
+const altReply = `Screenshot of a reply on X by Guy (@nosilverv), 10 Dec 2026:
+
+>finally reached internal configuration needed to read and cherish
+
+isn't this such a thing lmao i've long used how far ahead i can read into TMI to diagnose my practice center of gravity`;
 ---
 <Base title="About" listed crumbs={[{ href: '/about/', title: 'About' }]}>
   <div class="page" data-about>
@@ -13,28 +34,11 @@ const counter = process.env.GOATCOUNTER;
       <p>Hello! <a href="https://www.alexanderlarge.com/">Alex</a> here.</p>
       <p>This is an unofficial reader website for Meditation from Cold Start to Complete Mastery, the book by Mark (he writes as “<a href="https://x.com/meditationstuff">meditationstuff</a>”) and his collaborators. The book is all his!! It’s free at <a href={original}>meditationbook.page</a>. This isn’t Mark’s site, and he hasn’t signed off on it.</p>
       <div class="posts" data-about-posts>
-        <figure class="post">
-          <figcaption><a href="https://x.com/alexanderlarge_/status/2130986765024665969"><b>Alexander Large</b> @alexanderlarge_ · 10 Dec 2026</a></figcaption>
-          <blockquote cite="https://x.com/alexanderlarge_/status/2130986765024665969">
-            <p>One of the most exciting things that happened to me last month is I finally reached internal configuration needed to read and cherish <a href={original}>meditationbook.page</a></p>
-            <p>I remember trying to read it right at the start of my tpot journey in September 2022. Been a longggg road and now it's very much Hitting</p>
-            <p>Love Sasha Chapin's substack review of it, and was cool to read QC's new substack about it</p>
-            <figure class="post">
-              <figcaption><a href="https://x.com/Malcolm_Ocean/status/1574463817177878529"><b>Malcolm Ocean</b> @Malcolm_Ocean · 26 Sep 2022</a></figcaption>
-              <blockquote cite="https://x.com/Malcolm_Ocean/status/1574463817177878529">
-                <p>my 1-paragraph summary of <a href={original}>meditationbook.page</a> by <a href="https://x.com/meditationstuff">@meditationstuff</a></p>
-                <p>Do stuff that seems good (including nothing) as it seems good, recognizing that your sense of goodness is ever-evolving. Let go of doing stuff if that seems good—you may have more stuff you're still doing that you forgot you kept doing, than you realize. Let your practice evolve too, including your interpretation of these instructions and whether or not you're even conceiving of yourself as following them, by paying attention to what seems to work and not work. Nothing is off-limits; it's a giant puzzle. Have fun!</p>
-              </blockquote>
-            </figure>
-          </blockquote>
-        </figure>
-        <figure class="post">
-          <figcaption><a href="https://x.com/nosilverv/status/2130995347757605220"><b>Guy</b> @nosilverv · 10 Dec 2026</a></figcaption>
-          <blockquote cite="https://x.com/nosilverv/status/2130995347757605220">
-            <p>&gt;finally reached internal configuration needed to read and cherish</p>
-            <p>isn't this such a thing lmao i've long used how far ahead i can read into TMI to diagnose my practice center of gravity</p>
-          </blockquote>
-        </figure>
+        <div class="shot">
+          <a href="https://x.com/alexanderlarge_/status/2130986765024665969"><img src="/about/post.jpg" width="1194" height="1266" alt={altPost} /></a>
+          <a class="quoted" href="https://x.com/Malcolm_Ocean/status/1574463817177878529" aria-label="The post by Malcolm Ocean on X"></a>
+        </div>
+        <a href="https://x.com/nosilverv/status/2130995347757605220"><img src="/about/reply.png" width="1194" height="486" alt={altReply} /></a>
       </div>
       <p><a href="https://www.alexanderlarge.com/scrapbook/2026/Meditationbookdotpage.beauty">The reason I made this</a> is pretty simple: the original website is one enormous page. I exported it and put it onto my reMarkable tablet and it’s hella slow and hard to navigate. So I wanted something that was easier to navigate. <em>Also</em>, I think the length of the original is more off-putting at first than it needs to be, because once you read it for a while you realise that there is maybe a core of 300-400 pages (this is my sense right now, at least), and then lots of (no doubt very useful!) appendix-y type stuff, or miscellaneous-type stuff. So I was hoping that a website that makes the high-level structure of the text more apparent might make it less forbidding for newcomers.</p>
       <p>E.g., here, Mark’s guided tour is in green, and the bits he’s marked as drafts or stubs are in amber and red. And you can search the whole book and tick off what you’ve read 😎</p>
