@@ -37,13 +37,17 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 | A page keeps its switch for the tab | A reader who left the page of small practices with one practice on the screen gets that view again on a later visit in the same tab, until Esc or the close button there | Clear the entry in `pagehide` |
 | Two random controls on one screen | With one item on the screen, p3 and p8 hide "Random practice" above the title at each width. Under the thumb the end panel has no link "Random section". On a wide screen the end panel keeps the link: its words differ from "Random R" | The two lines of `para.css` |
 | The `r` key on the practice page | It presses the page's own button. The label of the die there, and on the highlights page, is "Random section" with no key | The key handler in `app.js`, and `ownR` in `Base.astro` |
+| The left arrow on the first step, in the own view of a page | It opens the previous section as a normal page at its top. With Paragraph mode on for the tab, it opens that section at its last chunk, as before | In `para.js`, take the test of `mfcstcm_para_v1` out of `leave()` |
 | A key letter on the button "Random practice" | None. The run adds no word and no letter to a page | Add `<kbd>R</kbd>` in `practices.astro` |
 | "Continue reading" after a random jump, a nearly empty section in the pool of the die, the whole page of small practices after Esc | Not changed. Each is a choice about another feature, and none sends the reader to another kind of page | none |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| A state key that one page writes for the next page, and that the next page no longer reads. Seen once in this run (a reviewer found it: `mfcstcm_para_back_v1` stayed after the left arrow), and the audit before the run found the same kind (`mfcstcm_para_v1` and the filters of the practice page) | 2, a check fails: three lines in `check:para` (“the left arrow on the first step …”). The lines pass on the fix and fail on the code before it | `scripts/checks/para.mjs`, Part G |
 
 ## Log
 - 03:14 The run starts in a worktree of its own, on the branch `random-fixes` from `main` at `b9ece43`.
 - 03:27 The code is at `7061be4`, and the checks and the rules at `90cf053`. A build on a server passes. `check:pages` and `check:para` run there.
+- 03:36 A fresh reviewer passes lines 1 to 4 on the preview of `7e70162` and fails line 6: four rule sentences, and one bug (the key for the last chunk stayed after the left arrow in a page's own view).
+- 03:40 The bug and the four sentences are corrected at `276a092`. `check:para` on a server: 179 lines pass.
