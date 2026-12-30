@@ -551,7 +551,7 @@
       "id": "mediately",
       "term": "mediate / mediately",
       "cat": "philosophy",
-      "hoverNot": ["mediate performs", "right and left and mediate"],
+      "hoverNot": ["mediate perform", "right and left and mediate"],
       "def": "Indirect or in-between: reached through something else, like a middle step or a chain of causes, rather than directly. It's the literal opposite of immediate, which means \"with nothing in between.\" Mediately is the adverb."
     },
     {
