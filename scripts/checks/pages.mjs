@@ -1334,7 +1334,7 @@ const glStats = await gl.evaluate(() => ({
   cats: document.querySelectorAll('[data-glossary-cat]').length,
   fitsWide: document.documentElement.scrollWidth <= innerWidth,
 }));
-ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 6 && glStats.fitsWide, JSON.stringify(glStats));
+ok('the glossary page lists terms, topic filters and Mark’s own definition links, with no sideways scroll at 1409 px', glStats.total >= 100 && glStats.markLinks >= 5 && glStats.cats === 7 && glStats.fitsWide, JSON.stringify(glStats));
 const glOrder = await gl.evaluate(() => {
   const [first, rest] = [...document.querySelectorAll('.glossary-group')].map((g) => [...g.querySelectorAll('.sub')].map((x) => ({ id: x.id, term: x.querySelector('h2').textContent.trim(), sections: Number(x.dataset.sections), uses: Number(x.dataset.uses), shown: x.querySelector('.glossary-uses')?.textContent ?? '' })));
   const names = rest.map((x) => x.term);

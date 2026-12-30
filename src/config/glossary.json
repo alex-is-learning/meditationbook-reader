@@ -2,6 +2,7 @@
   "categories": [
     { "id": "latin", "label": "Latin & shorthand" },
     { "id": "math", "label": "Math & systems" },
+    { "id": "software", "label": "Software & computing" },
     { "id": "philosophy", "label": "Philosophy & logic" },
     { "id": "body", "label": "Body & neuro" },
     { "id": "contemplative", "label": "Contemplative" }
@@ -120,9 +121,10 @@
     {
       "id": "attractor",
       "term": "attractor",
-      "also": ["attractor basin"],
+      "also": ["attractors", "attractor state", "attractor states", "attractor basin", "attractive basin", "attractive basins", "basin"],
       "cat": "math",
-      "def": "A state or pattern that a system naturally settles back into after being nudged—like a marble rolling to the bottom of a bowl."
+      "def": "A state or pattern that a system naturally settles back into after being nudged—like a marble rolling to the bottom of a bowl. The word comes from the mathematics of dynamical systems: picture every possible state of a system as a point in one big space (its phase space), and an attractor is a region that paths starting nearby get pulled into. It can be a single point, a repeating loop, or a tangled shape that never quite repeats, like the butterfly-shaped Lorenz attractor. Its basin is the set of all starting points that end up there.",
+      "more": { "title": "Attractor (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Attractor" }
     },
     {
       "id": "autogenic",
@@ -154,9 +156,10 @@
     {
       "id": "breadth-first-depth-first",
       "term": "breadth-first / depth-first",
-      "cat": "math",
+      "cat": "software",
       "def": "Two ways to explore a space (borrowed from computer science). Breadth-first samples widely across many areas before going deep; depth-first follows one thread all the way down before trying others.",
-      "see": ["part-2-continuity-between-mundane-and-supramundane-"]
+      "see": ["part-2-continuity-between-mundane-and-supramundane-"],
+      "more": { "title": "Breadth-first search (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Breadth-first_search" }
     },
     {
       "id": "buteyko",
@@ -173,6 +176,7 @@
     {
       "id": "coextensive",
       "term": "coextensive",
+      "also": ["co-extensive"],
       "cat": "philosophy",
       "def": "Covering the exact same territory or set of things—two descriptions that pick out the same underlying stuff even if they sound different."
     },
@@ -368,7 +372,8 @@
       "term": "gradient",
       "also": ["gradients"],
       "cat": "math",
-      "def": "The direction and steepness of a slope—more loosely, any smooth cue telling you which way is \"warmer\" or \"better\" from where you currently stand."
+      "def": "The direction and steepness of a slope. The picture behind the word is often gradient descent, from mathematics and machine learning: on a hilly landscape you check which way is downhill, take a small step that way, and repeat, so you end up in a valley without ever seeing the whole map. More loosely, any smooth cue telling you which way is \"warmer\" or \"better\" from where you currently stand, or a smooth range between two ends.",
+      "more": { "title": "Gradient descent (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Gradient_descent" }
     },
     {
       "id": "heuristic",
@@ -497,8 +502,9 @@
     {
       "id": "kludge",
       "term": "kludge",
-      "cat": "math",
-      "def": "A clunky, duct-tape workaround that gets the job done for now, even though it isn't clean or principled."
+      "cat": "software",
+      "def": "A clunky, duct-tape workaround that gets the job done for now, even though it isn't clean or principled.",
+      "more": { "title": "Kludge (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Kludge" }
     },
     {
       "id": "kriyas",
@@ -544,9 +550,9 @@
     },
     {
       "id": "mediately",
-      "term": "mediately",
+      "term": "mediate / mediately",
       "cat": "philosophy",
-      "def": "Indirectly, through an intermediary or chain of steps—the literal opposite of immediately (without anything in between)."
+      "def": "Indirect or in-between: reached by way of something else, such as a chain of steps, a middle stage or a later effect. It's the literal opposite of immediate, which means \"with nothing in between.\" Mediately is the adverb."
     },
     {
       "id": "metaphysics",
@@ -637,8 +643,9 @@
     {
       "id": "np-complete",
       "term": "NP-complete",
-      "cat": "math",
-      "def": "A class of computer-science problems that are easy to check once you have an answer, but brutally slow to solve by brute force as they grow—often used as shorthand for \"way too hard to optimize head-on.\""
+      "cat": "software",
+      "def": "A class of computer-science problems that are easy to check once you have an answer, but brutally slow to solve by brute force as they grow—often used as shorthand for \"way too hard to optimize head-on.\"",
+      "more": { "title": "NP-completeness (Wikipedia)", "href": "https://en.wikipedia.org/wiki/NP-completeness" }
     },
     {
       "id": "object-level-meta-level",
@@ -814,8 +821,9 @@
       "id": "refactor",
       "term": "refactor / refactoring",
       "also": ["refactored", "refactors"],
-      "cat": "math",
-      "def": "Borrowed from software engineering: reorganizing the messy internal structure of a system so it runs cleaner and breaks less, while keeping what actually matters working."
+      "cat": "software",
+      "def": "Borrowed from software engineering: reorganizing the messy internal structure of a system so it runs cleaner and breaks less, while keeping what actually matters working.",
+      "more": { "title": "Code refactoring (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Code_refactoring" }
     },
     {
       "id": "reify",
@@ -1017,6 +1025,104 @@
       "term": "zhan zhuang",
       "cat": "contemplative",
       "def": "\"Standing like a post\"—a Chinese standing meditation and qigong practice where you hold simple postures for minutes at a time to build stillness, alignment, and release."
+    },
+    {
+      "id": "in-the-limit",
+      "term": "in the limit",
+      "cat": "math",
+      "def": "Borrowed from mathematics, where a limit is the value that something gets closer and closer to as a process runs on without end. In ordinary talk, \"in the limit\" means \"if you take this all the way\": what holds at the far end of a long process, even if it doesn't hold yet.",
+      "more": { "title": "Limit (mathematics) (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Limit_(mathematics)" }
+    },
+    {
+      "id": "state-space",
+      "term": "state space",
+      "also": ["phase space"],
+      "cat": "math",
+      "def": "The set of every state a system could possibly be in, pictured as a space where each point is one complete state. Whatever the system does over time traces a path through that space. Physicists often say phase space.",
+      "more": { "title": "Phase space (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Phase_space" }
+    },
+    {
+      "id": "local-minimum",
+      "term": "local minimum / local maximum",
+      "also": ["local minima", "local maxima", "global minima"],
+      "cat": "math",
+      "def": "A spot that's lower (or, for a maximum, higher) than everything right around it, but not the lowest or highest point overall—a small valley in the hills, not the deepest one. A search that only ever steps downhill can get stuck in one. The global minimum is the lowest point anywhere.",
+      "more": { "title": "Maximum and minimum (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Maximum_and_minimum" }
+    },
+    {
+      "id": "type-safe",
+      "term": "type safe",
+      "also": ["type-safe", "type safety", "type error"],
+      "cat": "software",
+      "def": "From programming: a type-safe language checks that every value is the right kind of thing for the operation it's used in, so you can't, say, add a number to a word by accident. Whole families of mistake are ruled out by design, before anything runs. A \"type error\" is the mismatch that such a check catches.",
+      "more": { "title": "Type safety (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Type_safety" }
+    },
+    {
+      "id": "technical-debt",
+      "term": "technical debt",
+      "also": ["tech debt"],
+      "cat": "software",
+      "def": "From software engineering: the future cost of a quick fix. A shortcut gets things working today, but it leaves a mess that makes every later change slower and riskier—like interest on a loan—until someone goes back and does the job properly.",
+      "see": ["technical-debt-meditation-and-minds", "technical-debt-and-inverse-operations"],
+      "more": { "title": "Technical debt (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Technical_debt" }
+    },
+    {
+      "id": "lossless-lossy",
+      "term": "lossless / lossy",
+      "also": ["losslessly", "losslessness"],
+      "cat": "software",
+      "def": "From data compression. A lossless method keeps everything, so the original can be rebuilt exactly (a ZIP file); a lossy one throws some detail away for good to save space (a JPEG photo).",
+      "more": { "title": "Lossless compression (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Lossless_compression" }
+    },
+    {
+      "id": "state-machine",
+      "term": "state machine",
+      "cat": "software",
+      "def": "From computer science: a system that is always in exactly one of a set of states, and that moves from state to state by fixed rules as inputs arrive—like a traffic light, or a vending machine waiting for coins.",
+      "more": { "title": "Finite-state machine (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Finite-state_machine" }
+    },
+    {
+      "id": "serialized",
+      "term": "serialized",
+      "also": ["marshalled"],
+      "cat": "software",
+      "def": "From computing: turned into one thing after another, in a single ordered stream. Programs serialize (or \"marshal\") a complicated structure this way so it can be saved or sent somewhere, and rebuilt at the other end.",
+      "more": { "title": "Serialization (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Serialization" }
+    },
+    {
+      "id": "sandbox",
+      "term": "sandbox / sandboxing",
+      "cat": "software",
+      "def": "From computer security: a sealed-off space where untrusted code can run without being able to touch the rest of the system. More loosely, any safe, contained place to try things out.",
+      "more": { "title": "Sandbox (computer security) (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Sandbox_(computer_security)" }
+    },
+    {
+      "id": "halting-problem",
+      "term": "halting problem",
+      "cat": "software",
+      "def": "A famous result in computer science (Alan Turing, 1936): no general method can look at any program and say for sure whether it will eventually finish or run forever. Sometimes the only way to find out what a process will do is to run it.",
+      "more": { "title": "Halting problem (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Halting_problem" }
+    },
+    {
+      "id": "dag",
+      "term": "DAG",
+      "cat": "software",
+      "def": "Short for \"directed acyclic graph\": a diagram of points joined by one-way arrows, in which you can never follow the arrows around in a circle back to where you started. A family tree is one, and so is a list of tasks that depend on each other.",
+      "more": { "title": "Directed acyclic graph (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Directed_acyclic_graph" }
+    },
+    {
+      "id": "multithreaded",
+      "term": "multithreaded",
+      "cat": "software",
+      "def": "From computing: running several strands of work (\"threads\") at once, switching among them or running them side by side, instead of finishing one thing before starting the next.",
+      "more": { "title": "Thread (computing) (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Thread_(computing)" }
+    },
+    {
+      "id": "full-stack",
+      "term": "full-stack",
+      "also": ["full stack"],
+      "cat": "software",
+      "def": "From software: covering every layer of a system, from the machinery at the bottom to the part people see at the top. Engineers call the pile of layers \"the stack.\""
     }
   ]
 }
