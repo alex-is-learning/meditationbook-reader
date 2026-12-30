@@ -80,23 +80,25 @@ const moreOf = new Map();
 (function rec(n) {
   if (n.tagName === 'section' && termOf.has(attr(n, 'id') ?? '')) {
     const links = [];
+    let lines = 0;
     (function inner(x) {
-      if (x.tagName === 'p' && attr(x, 'data-more') !== undefined) (function a(y) { if (y.tagName === 'a') links.push({ href: attr(y, 'href'), text: textOf(y).trim(), line: textOf(x).replace(/\s+/g, ' ').trim() }); kids(y).forEach(a); })(x);
+      if (x.tagName === 'p' && attr(x, 'data-more') !== undefined) { lines++; (function a(y) { if (y.tagName === 'a') links.push({ href: attr(y, 'href'), text: textOf(y).trim(), line: textOf(x).replace(/\s+/g, ' ').trim() }); kids(y).forEach(a); })(x); }
       kids(x).forEach(inner);
     })(n);
-    moreOf.set(attr(n, 'id'), links);
+    moreOf.set(attr(n, 'id'), { links, lines });
   }
   kids(n).forEach(rec);
 })(parse(fs.readFileSync(path.join(dir, 'glossary', 'index.html'), 'utf8')));
 let mores = 0;
 for (const t of glossary.terms) {
   if (!cats.has(t.cat)) faults.push(`term "${t.id}" has the topic "${t.cat}", which is not in categories`);
-  const links = moreOf.get(t.id);
-  if (!links) { faults.push(`/glossary/: no section for the term "${t.id}"`); continue; }
-  if (!t.more) { if (links.length) fault('/glossary/', `term "${t.id}" has a More link but no "more" in the file`); continue; }
+  const got = moreOf.get(t.id);
+  if (!got) { faults.push(`/glossary/: no section for the term "${t.id}"`); continue; }
+  const { links, lines } = got;
+  if (!t.more) { if (links.length || lines) fault('/glossary/', `term "${t.id}" has a More line but no "more" in the file`); continue; }
   mores++;
   if (!/^https:\/\/[^\s"<>]+$/.test(t.more.href ?? '') || !(t.more.title ?? '').trim()) faults.push(`term "${t.id}": "more" needs an https address and a title`);
-  if (links.length !== 1 || links[0].href !== t.more.href || links[0].text !== t.more.title || links[0].line !== `More: ${t.more.title}`) fault('/glossary/', `term "${t.id}": the More link is not the one of the file (${JSON.stringify(links).slice(0, 200)})`);
+  if (lines !== 1 || links.length !== 1 || links[0].href !== t.more.href || links[0].text !== t.more.title || links[0].line !== `More: ${t.more.title}`) fault('/glossary/', `term "${t.id}": the More link is not the one of the file (${JSON.stringify(links).slice(0, 200)})`);
   if (t.id in cards && 'more' in cards[t.id]) fault('/glossary-cards.json', `the card of "${t.id}" holds the More link`);
 }
 

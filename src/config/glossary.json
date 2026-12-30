@@ -80,7 +80,6 @@
     {
       "id": "aperiodic",
       "term": "aperiodic",
-      "also": ["acyclic"],
       "cat": "math",
       "def": "Not repeating on a regular cycle or fixed schedule."
     },
@@ -123,7 +122,7 @@
       "term": "attractor",
       "also": ["attractors", "attractor state", "attractor states", "attractor basin", "attractive basin", "attractive basins", "basin"],
       "cat": "math",
-      "def": "A state or pattern that a system naturally settles back into after being nudged—like a marble rolling to the bottom of a bowl. The word comes from the mathematics of dynamical systems: picture every possible state of a system as a point in one big space (its phase space), and an attractor is a region that paths starting nearby get pulled into. It can be a single point, a repeating loop, or a tangled shape that never quite repeats, like the butterfly-shaped Lorenz attractor. Its basin is the set of all starting points that end up there.",
+      "def": "A state or pattern that a system naturally settles back into after being nudged—like a marble rolling to the bottom of a bowl. In mathematics, picture every possible state of a system as a point in one big space (its phase space): an attractor is where nearby paths end up. It can be a point, a loop, or a tangle that never quite repeats, like the butterfly-shaped Lorenz attractor. Its basin is all the starting points that lead there.",
       "more": { "title": "Attractor (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Attractor" }
     },
     {
@@ -372,7 +371,7 @@
       "term": "gradient",
       "also": ["gradients"],
       "cat": "math",
-      "def": "The direction and steepness of a slope. The picture behind the word is often gradient descent, from mathematics and machine learning: on a hilly landscape you check which way is downhill, take a small step that way, and repeat, so you end up in a valley without ever seeing the whole map. More loosely, any smooth cue telling you which way is \"warmer\" or \"better\" from where you currently stand, or a smooth range between two ends.",
+      "def": "The direction and steepness of a slope. A well-known use is gradient descent, from mathematics and machine learning: feel which way is downhill, take a small step, repeat, and you reach a valley without ever seeing the whole map. More loosely, any smooth cue telling you which way is \"warmer\" or \"better\" from where you stand, or a smooth range between two ends.",
       "more": { "title": "Gradient descent (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Gradient_descent" }
     },
     {
@@ -552,7 +551,8 @@
       "id": "mediately",
       "term": "mediate / mediately",
       "cat": "philosophy",
-      "def": "Indirect or in-between: reached by way of something else, such as a chain of steps, a middle stage or a later effect. It's the literal opposite of immediate, which means \"with nothing in between.\" Mediately is the adverb."
+      "hoverNot": ["mediate performs", "right and left and mediate"],
+      "def": "Indirect or in-between: reached through something else, like a middle step or a chain of causes, rather than directly. It's the literal opposite of immediate, which means \"with nothing in between.\" Mediately is the adverb."
     },
     {
       "id": "metaphysics",
@@ -1044,9 +1044,9 @@
     {
       "id": "local-minimum",
       "term": "local minimum / local maximum",
-      "also": ["local minima", "local maxima", "global minima"],
+      "also": ["local minima", "local maxima", "global minima", "local optimum", "local optima", "global optimum"],
       "cat": "math",
-      "def": "A spot that's lower (or, for a maximum, higher) than everything right around it, but not the lowest or highest point overall—a small valley in the hills, not the deepest one. A search that only ever steps downhill can get stuck in one. The global minimum is the lowest point anywhere.",
+      "def": "A spot that's lower (or, for a maximum, higher) than everything right around it, though not necessarily the lowest or highest overall—often just a small valley in the hills, not the deepest one. A search that only ever steps downhill can get stuck in one. \"Optimum\" covers either kind: the best point nearby (local) or anywhere (global).",
       "more": { "title": "Maximum and minimum (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Maximum_and_minimum" }
     },
     {
@@ -1054,7 +1054,7 @@
       "term": "type safe",
       "also": ["type-safe", "type safety", "type error"],
       "cat": "software",
-      "def": "From programming: a type-safe language checks that every value is the right kind of thing for the operation it's used in, so you can't, say, add a number to a word by accident. Whole families of mistake are ruled out by design, before anything runs. A \"type error\" is the mismatch that such a check catches.",
+      "def": "From programming: a type-safe language won't let a value be used as the wrong kind of thing—you can't, say, add a number to a word by accident. Some languages check before the program runs, others while it runs. A \"type error\" is the mismatch that gets caught.",
       "more": { "title": "Type safety (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Type_safety" }
     },
     {
@@ -1086,7 +1086,7 @@
       "term": "serialized",
       "also": ["marshalled"],
       "cat": "software",
-      "def": "From computing: turned into one thing after another, in a single ordered stream. Programs serialize (or \"marshal\") a complicated structure this way so it can be saved or sent somewhere, and rebuilt at the other end.",
+      "def": "From computing: laid out one piece after another, in a single ordered stream. Programs serialize (or \"marshal\") a complicated structure this way so it can be saved or sent somewhere, and rebuilt at the other end.",
       "more": { "title": "Serialization (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Serialization" }
     },
     {
@@ -1100,19 +1100,21 @@
       "id": "halting-problem",
       "term": "halting problem",
       "cat": "software",
-      "def": "A famous result in computer science (Alan Turing, 1936): no general method can look at any program and say for sure whether it will eventually finish or run forever. Sometimes the only way to find out what a process will do is to run it.",
+      "def": "A famous question in computer science: will a given program eventually finish, or run forever? Alan Turing showed in 1936 that no single method can answer it for every program. Sometimes the only way to find out is to run it.",
       "more": { "title": "Halting problem (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Halting_problem" }
     },
     {
       "id": "dag",
       "term": "DAG",
+      "also": ["acyclic"],
       "cat": "software",
-      "def": "Short for \"directed acyclic graph\": a diagram of points joined by one-way arrows, in which you can never follow the arrows around in a circle back to where you started. A family tree is one, and so is a list of tasks that depend on each other.",
+      "def": "Short for \"directed acyclic graph\": a diagram of points joined by one-way arrows, in which you can never follow the arrows around in a circle back to where you started. A family tree is one, and so is a to-do list where some tasks have to wait for others.",
       "more": { "title": "Directed acyclic graph (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Directed_acyclic_graph" }
     },
     {
       "id": "multithreaded",
       "term": "multithreaded",
+      "also": ["multi-threading"],
       "cat": "software",
       "def": "From computing: running several strands of work (\"threads\") at once, switching among them or running them side by side, instead of finishing one thing before starting the next.",
       "more": { "title": "Thread (computing) (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Thread_(computing)" }
@@ -1123,6 +1125,37 @@
       "also": ["full stack"],
       "cat": "software",
       "def": "From software: covering every layer of a system, from the machinery at the bottom to the part people see at the top. Engineers call the pile of layers \"the stack.\""
+    },
+    {
+      "id": "virtual-machine",
+      "term": "virtual machine",
+      "also": ["virtual machines"],
+      "cat": "software",
+      "def": "From computing: a pretend computer that runs as a program inside a real one. Whatever runs in it behaves as if it had a machine to itself, at one remove from the real hardware.",
+      "more": { "title": "Virtual machine (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Virtual_machine" }
+    },
+    {
+      "id": "leaky-abstraction",
+      "term": "leaky abstraction",
+      "also": ["leaky abstractions"],
+      "cat": "software",
+      "def": "From software: a simplification that's meant to hide the messy details underneath, but doesn't quite—now and then the details show through and you have to deal with them anyway.",
+      "more": { "title": "Leaky abstraction (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Leaky_abstraction" }
+    },
+    {
+      "id": "context-switching",
+      "term": "context switching",
+      "also": ["context switch"],
+      "cat": "software",
+      "def": "From computing: what a processor does when it drops one task and picks up another—it has to save where it was and load the other task's state, and that costs time. People say it of themselves too, for the cost of jumping between tasks.",
+      "more": { "title": "Context switch (Wikipedia)", "href": "https://en.wikipedia.org/wiki/Context_switch" }
+    },
+    {
+      "id": "bare-metal",
+      "term": "bare metal",
+      "also": ["bare-metal"],
+      "cat": "software",
+      "def": "From computing: the physical hardware itself, with no layers of software in between. Working \"on the bare metal\" means working at the lowest level there is."
     }
   ]
 }
