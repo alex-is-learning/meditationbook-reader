@@ -55,5 +55,5 @@ Don't touch: Mark's text, the header, the words of the notice, the credit and th
 - 03:29 UTC. `main` had five new commits of another session (glossary words). Merge into the branch at `add2e6e`, with one conflict in `AGENTS.md` (the glossary sentence: both changes are kept). Gate on `602aca3`: `RESULT: success`.
 - 03:44 UTC. Gate on `add2e6e` (run 52671334180): `RESULT: success`. Fast-forward of `main` to `add2e6e`, and Vercel deployed it by 03:47 UTC.
 - 03:49 UTC. The live home page, measured at 1409 by 749 px: a new reader's panel ends at 746 px, the rows end at 739 px in the worst case, the volumes at 743 px. At 390 px there is no sideways scroll, and the three links are in one line. The foot text of `/` and `/v/4/` has the same words as before.
-- Not done in this run, by the owner's word: fuller wireframes of option 2 (a nav bar in the header) and option 3 (a map of the site in the foot). Open choice for the owner: a row "Highlights" for a reader with no highlight on a wide screen.
+- Not done in this run, by the owner's word: fuller wireframes of option 2 (a nav bar in the header) and option 3 (a map of the site in the foot). The choice of a row "Highlights" for a reader with no highlight on a wide screen went to the owner, and he said "leave it" (30 Dec 2026).
 
