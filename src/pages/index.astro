@@ -119,7 +119,7 @@ const linesOf = (list) => {
         <li><a href="/contents/">Full table of contents</a> <a class="roll" href="/random/"><Die />Random section</a></li>
         <li><a href="/start/#closely-related-external-resources">Reviews and takes by other people</a></li>
       </ul>
-      <p class="also">{pdfs.length > 0 && <a href="/pdf/">{epubs.length ? 'PDFs and EPUBs' : 'PDFs'}</a>}<a href="/starred/">Starred</a><a href="/highlights/">Highlights</a></p>
+      <p class="also">{pdfs.length > 0 && <a href="/pdf/">{epubs.length ? 'PDFs and EPUBs' : 'PDFs'}</a>} <a href="/starred/">Starred</a> <a href="/highlights/">Highlights</a></p>
       <p class="changes"><a href={`${upstream.repoUrl}/commits`}>Mark’s latest changes</a> <span>{shortDate(upstream.recentCommits[0].date)}</span></p>
     </aside>
   </div>
