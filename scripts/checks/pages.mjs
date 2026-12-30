@@ -259,7 +259,13 @@ ok('a link to a page has a card: title, line, its own address, and a picture of 
 const credit = (p) => p.$$eval('[data-credit] a', (a) => a.map((x) => x.href));
 const SUGGEST = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
 ok('the credit is at the foot of the home page and on no other page', (await credit(home)).join() === `https://www.alexanderlarge.com/,https://github.com/alex-is-learning/meditationbook-reader,${SUGGEST}` && !(await credit(vol)).length && !(await credit(aux)).length);
-ok('the home page has one foot: no rule above the credit line', await home.$eval('[data-credit]', (c) => getComputedStyle(c.parentElement).borderTopWidth === '0px'));
+// The foot is one block with one rule: the donation line (not on the home page), a row of links, then the notice in smaller type.
+const footOf = (p) => p.$$eval('footer.notice > p', (ps) => ps.map((x) => { const a = [...x.querySelectorAll('.links a')]; return { k: x.className, rule: getComputedStyle(x).borderTopWidth, size: parseFloat(getComputedStyle(x).fontSize), top: Math.round(x.getBoundingClientRect().top), text: x.textContent.replace(/\s+/g, ' ').trim(), links: a.map((l) => `${l.getAttribute('href')} ${l.textContent}`).join(), lines: new Set(a.map((l) => Math.round(l.getBoundingClientRect().top))).size }; }));
+const NOTICE = /^This is an unofficial, non-commercial copy of Mark’s book\. The original lives at meditationbook\.page and may be newer than this\. Copied from version [0-9a-f]{7}, \d{1,2} [A-Z][a-z]+ \d{4}\. All rights in the text belong to “meditationstuff” and collaborators\.$/;
+const oneFoot = (f, first) => f.map((x) => x.k).join() === [...first, 'more', 'fine'].join() && f.every((x, k) => x.rule === (k ? '0px' : '1px')) && f.at(-2).links === '/about/ About this site,/features/ Features,/glossary/ Glossary' && f.at(-2).lines === 1 && NOTICE.test(f.at(-1).text) && f.at(-1).size < f.at(-2).size && f.at(-1).top > f.at(-2).top;
+const [homeFoot, volFoot] = [await footOf(home), await footOf(vol)];
+ok('the foot of the home page is one block with one rule: a row of links with the credit, then the notice in smaller type', oneFoot(homeFoot, []) && homeFoot[0].text.endsWith('Site built by Alex Large (but you know, by Claude really). GitHub code here. Suggest features here.'), JSON.stringify(homeFoot));
+ok('the foot of each other page is the donation line, a row of links with "Suggest features here.", then the notice in smaller type', oneFoot(volFoot, ['give']) && volFoot[1].text.endsWith('Glossary Suggest features here.'), JSON.stringify(volFoot));
 const DONATE = donateOf(readFileSync(join(process.env.UPSTREAM_DIR ?? '.upstream', 'index.html'), 'utf8'));
 const give = (p) => p.$$eval('[data-donate]', (a) => a.map((x) => ({ href: x.href, shown: x.getClientRects().length > 0, line: x.closest('p').textContent.trim(), at: x.closest('.title') ? 'title' : x.closest('footer') ? 'foot' : 'other' })));
 const gives = [await give(home), await give(vol), await give(aux)];
@@ -574,8 +580,34 @@ ok('the link carries the colour of the state of its section', colours.bar === co
 await seed(hc, { place: { id: s20.id, at: 0.4, time: '2026-12-03T10:00:00Z' } });
 const wideR = await resumeOf(hc);
 ok('Continue reading is in view at 1409 x 749 with no scroll, and the nine volumes still are', !wideR.hidden && wideR.top >= 0 && wideR.bottom <= 749 && await hc.$$eval('.vol', (v) => Math.max(...v.map((x) => x.getBoundingClientRect().bottom)) <= 749), `${wideR.top}-${wideR.bottom}`);
-const alsoEnd = await hc.$$eval('.begin .also a', (a) => Math.max(...a.map((x) => x.getBoundingClientRect().bottom)));
-ok('with Continue reading, each link under the tour is still in view at 1409 x 749', alsoEnd <= 749, `${alsoEnd}`);
+const doorsEnd = await hc.$$eval('.begin .doors li', (a) => Math.max(...a.map((x) => Math.round(x.getBoundingClientRect().bottom))));
+ok('with Continue reading, each row under the tour is still in view at 1409 x 749', doorsEnd > 0 && doorsEnd <= 749, `${doorsEnd}`);
+// Under the tour the panel has three rows of doors and one line of news. Above 700 px the header has the links to the PDFs, the stars and the highlights, and the foot has the glossary, so the panel has none of the four.
+const doors = await hc.evaluate(() => {
+  const shown = (x) => x.getClientRects().length > 0;
+  const css = (s, keys) => { const g = getComputedStyle(document.querySelector(s)); return keys.map((k) => g[k]).join(); };
+  const row = ['fontSize', 'fontFamily', 'display', 'borderBottomWidth', 'paddingTop', 'paddingBottom', 'lineHeight'], side = ['fontSize', 'fontFamily', 'color', 'textDecorationLine'];
+  const time = document.querySelector('.begin > ol li span').getBoundingClientRect().right, news = document.querySelector('.begin .changes');
+  return {
+    kids: [...document.querySelector('aside.begin').children].filter(shown).map((x) => (x.matches('[data-resume]') ? 'resume' : x.matches('h2') ? 'h2' : x.matches('ol') ? 'tour' : x.className)).join(),
+    rows: [...document.querySelectorAll('.begin .doors li')].map((li) => [...li.querySelectorAll('a')].map((a) => `${a.getAttribute('href')} ${a.textContent}`)),
+    row: css('.begin > ol li', row) === css('.begin .doors li', row),
+    side: css('.begin > ol li span', side) === css('.begin .doors .roll', side) && css('.begin .doors .roll', side) === css('.begin .changes span', side),
+    right: [...document.querySelectorAll('.begin .doors .roll')].map((r) => Math.round(r.getBoundingClientRect().right - time)),
+    news: `${news.querySelector('a').getAttribute('href')} ${news.querySelector('a').textContent} | ${news.querySelector('span').textContent}`,
+    // The touch area of a die link is padding with the same negative margin. So the text of the link must sit where the time of a tour row sits: the same distance under the top of the name of its row.
+    dice: (() => { const top = (n) => { const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0].top; }; const tour = document.querySelector('.begin > ol li'), want = top(tour.querySelector('span')) - top(tour.querySelector('a')); return [...document.querySelectorAll('.begin .doors .roll')].map((r) => ({ h: Math.round(r.getBoundingClientRect().height), off: Math.round((top(r.lastChild) - top(r.closest('li').querySelector('a')) - want) * 10) / 10 })); })(),
+    gone: [...document.querySelectorAll('aside.begin a')].filter(shown).map((a) => a.getAttribute('href')).filter((h) => /^\/(starred|highlights|pdf|glossary)\//.test(h)).join(),
+    // The line under the title has the date of the version of the book, which is its newest change.
+    asOf: (document.querySelector('.title').textContent.match(/as of (\d{1,2}) ([A-Z][a-z]+) \d{4}/) || []).slice(1),
+  };
+});
+ok('at 1409 px the panel is Continue reading, the tour, three rows of doors and one line of news, in that order', doors.kids === 'resume,h2,tour,doors,changes' && doors.rows.length === 3 && /^\/practices\/ \S/.test(doors.rows[0][0]) && doors.rows[0][1] === '/practices/random/ Random practice' && doors.rows[0].length === 2 && doors.rows[1].join('|') === '/contents/ Full table of contents|/random/ Random section' && doors.rows[2].join('|') === '/start/#closely-related-external-resources Reviews and takes by other people', JSON.stringify(doors));
+ok('a row of doors has the shape of a tour row, and each die is at the right end, where a tour row has its time', doors.row && doors.side && doors.right.length === 2 && doors.right.every((d) => d === 0), JSON.stringify(doors));
+const newsDate = (doors.news.match(/ \| (\d{1,2}) ([A-Z][a-z]{2,3})$/) || []).slice(1);
+ok('the line of news is the link "Mark’s latest changes" to his list of changes, with the date of the newest one: the day and the month of the line under the title', /^https:\/\/github\.com\/meditationstuff\/protocol_1\/commits Mark’s latest changes \| \d{1,2} [A-Z][a-z]{2,3}$/.test(doors.news) && doors.asOf.length === 2 && newsDate[0] === doors.asOf[0] && doors.asOf[1].startsWith(newsDate[1]), `${doors.news} / ${doors.asOf.join(' ')}`);
+ok('at 1409 px the panel shows no link to the starred list, the highlights, the PDFs or the glossary', doors.gone === '', doors.gone);
+ok('a die link under the tour has a touch area of 30 px or more in height, and its text is in line with its row', doors.dice.length === 2 && doors.dice.every((d) => d.h >= 30 && Math.abs(d.off) <= 1), JSON.stringify(doors.dice));
 {
   // The reader with the tallest right column: the section with the longest title, and a star and a highlight in the header.
   const longest = secs.reduce((a, b) => (b.title.length > a.title.length ? b : a));
@@ -585,8 +617,8 @@ ok('with Continue reading, each link under the tour is still in view at 1409 x 7
     localStorage.setItem('mfcstcm_hl_v1', JSON.stringify({ hl: { abcdefghjkmn: { s: 'p3', q: 'a', c: 1, n: '', at: '2026-12-01T10:00:00.000Z', t: '2026-12-01T10:00:00.000Z' } }, gone: {} }));
   });
   await seed(wc, { place: { id: longest.id, at: 0.4, time: '2026-12-03T10:00:00Z' } });
-  const worst = await wc.evaluate(() => { const b = document.querySelector('[data-resume] b'); return { lines: Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)), end: Math.round(Math.max(...[...document.querySelectorAll('.begin .also a')].map((a) => a.getBoundingClientRect().bottom))), vols: Math.round(Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom))) }; });
-  ok('with the longest title in Continue reading, a star and a highlight, the title is two lines at most and each link under the tour is in view at 1409 x 749', worst.lines >= 1 && worst.lines <= 2 && worst.end <= 749 && worst.vols <= 749, JSON.stringify({ title: longest.title.length, ...worst }));
+  const worst = await wc.evaluate(() => { const b = document.querySelector('[data-resume] b'); return { lines: Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)), end: Math.round(Math.max(...[...document.querySelectorAll('.begin .doors li')].map((a) => a.getBoundingClientRect().bottom))), vols: Math.round(Math.max(...[...document.querySelectorAll('.vol')].map((v) => v.getBoundingClientRect().bottom))) }; });
+  ok('with the longest title in Continue reading, a star and a highlight, the title is two lines at most and each row under the tour is in view at 1409 x 749', worst.lines >= 1 && worst.lines <= 2 && worst.end > 0 && worst.end <= 749 && worst.vols <= 749, JSON.stringify({ title: longest.title.length, ...worst }));
   await wc.close();
 }
 const panel = await hc.evaluate(() => { const b = document.querySelector('.begin'), r = b.getBoundingClientRect(), h = getComputedStyle(document.querySelector('[data-resume] span')), t = getComputedStyle(b.querySelector('h2')); const rgb = (c) => (c.startsWith('rgb(') ? c.match(/\d+/g).map(Number) : [-99, -99, -99]), bg = rgb(getComputedStyle(b).backgroundColor), page = rgb(getComputedStyle(document.body).backgroundColor); return { bg: getComputedStyle(b).backgroundColor, page: getComputedStyle(document.body).backgroundColor, near: bg.every((v, k) => page[k] - v >= 4 && page[k] - v <= 30), right: Math.round(r.right), band: Math.round(document.querySelector('.map').getBoundingClientRect().right), apart: Math.round(r.left - document.querySelector('.library').getBoundingClientRect().right), same: ['fontSize', 'fontStyle', 'fontFamily', 'color'].every((k) => h[k] === t[k]) }; });
@@ -594,6 +626,16 @@ ok('at 1409 px the right column is a panel in its own shade, apart from the list
 const hp = await open('/', { w: 390, h: 844, touch: true, context: cx });
 const narrowR = await resumeOf(hp);
 ok('at 390 px the right column has no shade of its own', await hp.$eval('.begin', (x) => getComputedStyle(x).backgroundColor === 'rgba(0, 0, 0, 0)'));
+const phoneLine = await hp.evaluate(() => { const shown = (x) => !!x && x.getClientRects().length > 0; const a = [...document.querySelectorAll('.begin .also a')]; return { links: a.map((x) => `${x.getAttribute('href')} ${x.textContent}`).join(), shown: a.every(shown), lines: new Set(a.map((x) => Math.round(x.getBoundingClientRect().top))).size, header: ['[data-pdfs]', '[data-stars]', '[data-hls]'].filter((s) => shown(document.querySelector(`.tools ${s}`))).join(), news: shown(document.querySelector('.begin .changes')), under: !!(document.querySelector('.begin .doors').compareDocumentPosition(document.querySelector('.begin .also')) & Node.DOCUMENT_POSITION_FOLLOWING), rows: [...document.querySelectorAll('.begin .doors li')].filter(shown).length }; });
+ok('at 390 px the header has no link to the PDFs, the stars or the highlights, so the home page has the three in one line under the three rows of doors, and no line of news', /^\/pdf\/ PDFs( and EPUBs)?,\/starred\/ Starred,\/highlights\/ Highlights$/.test(phoneLine.links) && phoneLine.shown && phoneLine.lines === 1 && phoneLine.header === '' && !phoneLine.news && phoneLine.under && phoneLine.rows === 3, JSON.stringify(phoneLine));
+// The header and the line under the rows change at the same width, so at each width the home page has one link to the PDFs: never two and never none.
+const edge = await open('/', { w: 701, h: 749, context: cx });
+const onePdf = () => edge.evaluate(() => { const shown = (x) => !!x && x.getClientRects().length > 0; return [shown(document.querySelector('.tools [data-pdfs]')), shown(document.querySelector('.begin .also a[href="/pdf/"]'))].join(); });
+const at701 = await onePdf();
+await edge.setViewport({ width: 700, height: 749 });
+const at700 = await onePdf();
+ok('at 701 px the header has the link to the PDFs and the line under the rows does not show, and at 700 px it is the other way round', at701 === 'true,false' && at700 === 'false,true', `${at701} ${at700}`);
+await edge.close();
 ok('Continue reading is in view at 390 x 844 with no scroll or sideways scroll', !narrowR.hidden && narrowR.top >= 0 && narrowR.bottom <= 844 && await hp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${narrowR.top}-${narrowR.bottom}`);
 await hp.close();
 
@@ -710,8 +752,7 @@ ok('the ★ on a bar is ink with an outline in the page colour, in light and dar
 await sh.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
 await sh.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 await sh.reload({ waitUntil: 'load' });
-ok('the home page list under the tour has a Starred link', await sh.$eval('.also a[href="/starred/"]', (a) => a.textContent === 'Starred'));
-ok('the home page list under the tour has a Highlights link', await sh.$eval('.also a[href="/highlights/"]', (a) => a.textContent === 'Highlights'));
+ok('at 1409 px the home page shows no line with Starred and Highlights under the tour: the header has both links for a reader with a star or a highlight', await sh.$eval('.begin .also', (p) => p.getClientRects().length === 0 && p.querySelector('a[href="/starred/"]')?.textContent === 'Starred' && p.querySelector('a[href="/highlights/"]')?.textContent === 'Highlights'));
 
 const order = await sh.evaluate(() => {
   const vols = [...document.querySelectorAll('.vol[data-vol]')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
@@ -933,11 +974,11 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   ok('/v/3/ and /v/4/ link to the practices in a second line under the first, with the two row counts, and no other volume page does', withLink.map(([r]) => r).sort().join() === '/v/3/,/v/4/' && withLink.every(([, l]) => l.n === 1 && l.next && l.only && counts(l.text) === `${pGroup.length},${small.length}`), JSON.stringify(withLink));
   const pHome = await open('/', { context: await fresh() });
   const block = await pHome.evaluate(() => {
-    const [tour, pp, also] = ['aside.begin > ol', 'aside.begin .pp', 'aside.begin .also'].map((s) => document.querySelector(s));
+    const [tour, pp, rest] = ['aside.begin > ol', 'aside.begin .doors li.pp', 'aside.begin .doors li:not(.pp)'].map((s) => document.querySelector(s));
     const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return after(tour, pp) && after(pp, also);
+    return after(tour, pp) && after(pp, rest) && pp === document.querySelector('aside.begin .doors li');
   });
-  ok('on the home page the block of the practice page comes after the tour list and before the other links', block);
+  ok('on the home page the row of the practice page is the first row under the tour list', block);
 
   // What the reader sees after a choice. "bad" says what is wrong with the list itself, whatever the choice was.
   const view = async (p) => {
@@ -1133,8 +1174,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   ok('each row of /practices/ has the id "row-" and its key', rowIds.length === 0, rowIds.slice(0, 3).join());
   await nm.close();
 
-  const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/random/"]'), await linksOf(pHome, '.also a[href^="/practices/"]')];
-  ok('the home page has a block with the name of the practice page and "Random practice", and the other links under the tour have none to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/random/ Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
+  const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/random/"]'), await linksOf(pHome, 'aside.begin li:not(.pp) a[href^="/practices/"], aside.begin p a[href^="/practices/"]')];
+  ok('the home page has a row with the name of the practice page and "Random practice", and the other rows and lines under the tour have no link to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/random/ Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
   // The header link has the name too, so the line is read from the first lines of the page (`p.lede`).
   const volLines = ['/v/3/', '/v/4/'].map((r) => [...htmlOf(r).matchAll(/<p class="lede"[^>]*>([\s\S]*?)<\/p>/g)].flatMap((p) => [...p[1].matchAll(/<a\b[^>]*href="\/practices\/"[^>]*>([\s\S]*?)<\/a>/g)]).map((m) => plain(m[1].replace(/<[^>]*>/g, ''))).filter((t) => t.startsWith(NAME)));
   ok('/v/3/ and /v/4/ each have a link with the name of the practice page and the two counts', volLines.every((l) => l.length === 1 && l[0].replaceAll(',', '') === `${NAME}: ${pGroup.length} main ${small.length} preliminary/auxiliary`), JSON.stringify(volLines));
@@ -1436,9 +1477,9 @@ ok('the random page holds each section that is not a stub, and no other address'
 const dice = (p) => p.$eval('.tools [data-random]', (a) => ({ shown: a.getClientRects().length > 0, href: a.getAttribute('href'), name: a.getAttribute('aria-label') }));
 const rnd = await open('/v/4/p3/', { context: await fresh() });
 const d = await dice(rnd);
-const roll = (p) => p.$eval('.also a[href="/random/"]', (a) => ({ shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg') }));
+const roll = (p) => p.$eval('.doors a[href="/random/"]', (a) => ({ shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg'), row: !!a.closest('li').querySelector('a[href="/contents/"]') }));
 const homeRoll = await roll(home);
-ok('each page but the home page has the die in the header, and the home page has it in the list under the tour', d.shown && d.href === '/random/' && d.name === 'Random section' && !(await home.$('.tools [data-random]')) && homeRoll.shown && homeRoll.die && homeRoll.text === 'Random section', JSON.stringify([d, homeRoll]));
+ok('each page but the home page has the die in the header, and the home page has it under the tour, at the end of the row of the table of contents', d.shown && d.href === '/random/' && d.name === 'Random section' && !(await home.$('.tools [data-random]')) && homeRoll.shown && homeRoll.die && homeRoll.row && homeRoll.text === 'Random section', JSON.stringify([d, homeRoll]));
 // Below 700 px the header has no die, so the end panel of each section page has the link in the row with "Mark as read" and "Star", at each width.
 const endRoll = (p) => p.$eval('.end a.roll[href="/random/"]', (a) => { const r = a.getBoundingClientRect(); return { shown: a.getClientRects().length > 0, text: a.textContent, words: a.innerText.trim(), name: a.getAttribute('aria-label'), die: !!a.querySelector('svg'), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), row: a.parentElement.matches('.acts') && !!a.previousElementSibling?.matches('[data-star]') && !a.nextElementSibling, tops: [...a.parentElement.children].map((x) => Math.round(x.getBoundingClientRect().top)) }; });
 const oneLine = (g) => g.tops.length === 3 && new Set(g.tops).size === 1;
