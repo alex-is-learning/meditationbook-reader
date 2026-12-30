@@ -1395,15 +1395,20 @@ const d = await dice(rnd);
 const roll = (p) => p.$eval('.also a[href="/random/"]', (a) => ({ shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg') }));
 const homeRoll = await roll(home);
 ok('each page but the home page has the die in the header, and the home page has it in the list under the tour', d.shown && d.href === '/random/' && d.name === 'Random section' && !(await home.$('.tools [data-random]')) && homeRoll.shown && homeRoll.die && homeRoll.text === 'Random section', JSON.stringify([d, homeRoll]));
-// Below 700 px the header has no die, so the end panel of each section page has the link in words, at each width.
-const endRoll = (p) => p.$eval('.end a.roll[href="/random/"]', (a) => { const r = a.getBoundingClientRect(); return { shown: a.getClientRects().length > 0, text: a.textContent, die: !!a.querySelector('svg'), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), last: !a.nextElementSibling || a.nextElementSibling.matches('.refs') }; });
-const noEndRoll = sections.filter((r) => !/<nav class="end"[\s\S]*<a class="roll" href="\/random\/"/.test(readFileSync(join(DIST, r, 'index.html'), 'utf8')));
+// Below 700 px the header has no die, so the end panel of each section page has the link in the row with "Mark as read" and "Star", at each width.
+const endRoll = (p) => p.$eval('.end a.roll[href="/random/"]', (a) => { const r = a.getBoundingClientRect(); return { shown: a.getClientRects().length > 0, text: a.textContent, words: a.innerText.trim(), name: a.getAttribute('aria-label'), die: !!a.querySelector('svg'), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), row: a.parentElement.matches('.acts') && !!a.previousElementSibling?.matches('[data-star]') && !a.nextElementSibling, tops: [...a.parentElement.children].map((x) => Math.round(x.getBoundingClientRect().top)) }; });
+const oneLine = (g) => g.tops.length === 3 && new Set(g.tops).size === 1;
+const noEndRoll = sections.filter((r) => !/<nav class="end"[^>]*>\s*<div class="acts"[^>]*>(?:(?!<\/div>)[\s\S])*<a class="roll" href="\/random\/"/.test(readFileSync(join(DIST, r, 'index.html'), 'utf8')));
 const wideRoll = await endRoll(rnd);
-ok('the end panel of each section page has the link "Random section" with the die, after Next and Previous', !noEndRoll.length && wideRoll.shown && wideRoll.die && wideRoll.text === 'Random section' && wideRoll.last, `${noEndRoll.slice(0, 3).join(' ')} ${JSON.stringify(wideRoll)}`);
+ok('the end panel of each section page has the link "Random section" with the die, in one row with "Mark as read" and "Star"', !noEndRoll.length && wideRoll.shown && wideRoll.die && wideRoll.text === 'Random section' && wideRoll.words === 'Random section' && wideRoll.row && oneLine(wideRoll), `${noEndRoll.slice(0, 3).join(' ')} ${JSON.stringify(wideRoll)}`);
 const rollPhone = await open('/v/4/p3/', { w: 390, h: 844, touch: true, context: await fresh() });
 const phoneDie = await dice(rollPhone);
 const phoneRoll = await endRoll(rollPhone);
-ok('at 390 x 844 with touch the header has no die, and the link in the end panel is 44 px high or more and inside the window', !phoneDie.shown && phoneRoll.shown && phoneRoll.text === 'Random section' && phoneRoll.h >= 44 && phoneRoll.left >= 0 && phoneRoll.right <= 390, JSON.stringify([phoneDie, phoneRoll]));
+ok('at 390 x 844 with touch the header has no die, and the link is in that row as "Random", 44 px high or more and inside the window', !phoneDie.shown && phoneRoll.shown && phoneRoll.text === 'Random section' && phoneRoll.name === 'Random section' && phoneRoll.words === 'Random' && oneLine(phoneRoll) && phoneRoll.h >= 44 && phoneRoll.left >= 0 && phoneRoll.right <= 390, JSON.stringify([phoneDie, phoneRoll]));
+// "★ Starred" is the widest label of the row, and the section is not read: the three must still be one row.
+await rollPhone.$eval('.acts [data-star]', (b) => b.click());
+const starredRow = await rollPhone.evaluate(() => ({ labels: [...document.querySelector('.acts').children].map((x) => x.innerText.trim()), tops: [...document.querySelector('.acts').children].map((x) => Math.round(x.getBoundingClientRect().top)), over: document.documentElement.scrollWidth - innerWidth }));
+ok('at 390 px the row is still one row with the star on, with no sideways scroll', starredRow.labels.join('|') === 'Mark as read|★ Starred|Random' && oneLine(starredRow) && starredRow.over <= 0, JSON.stringify(starredRow));
 const tapped = [];
 for (let i = 0; i < 3; i++) {
   await rollPhone.goto(`${base}/v/4/p3/`, { waitUntil: 'load' });
