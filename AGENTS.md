@@ -73,6 +73,7 @@ The rules of each feature are in `.claude/rules/`, one file for each topic. The 
 - Each other agent: before a change to a file in the last column, read the topic file of its row.
 - Before a plan for a feature, read its topic file first, with no file open.
 - A reference such as (see "PDFs") names a section of this file or a topic of this table.
+- A sentence about a place or a size on a page names its window (“at 1409 by 749 px”), or it gives the rule of the stylesheet and not its result at one width. In one run a reviewer found four such sentences that were true at one width and false at the next.
 - Keep this file short. A new feature gets a topic file and a row here, not a section here. When a rule changes, change its sentence in place, and do not add a dated paragraph. When a topic gets a new file, add the file to its `paths` list and to its row.
 
 | Topic | File | Read it before a change to |

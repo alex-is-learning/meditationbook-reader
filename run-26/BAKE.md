@@ -40,6 +40,8 @@ Don't touch: Mark's text, the header, the words of the notice, the credit and th
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
 |---|---|---|
+| The header and the line under the rows changed at two widths in the lead's head ("from 700 px"), and the rules, the sketch and the check names said so | 2, a check | `check:pages` loads the home page at 701 px and at 700 px and wants one link to the PDFs at each width |
+| A rules sentence gave a place or a size that was true at one width only (700 px, "as high as its row", "at the right end", "on a phone"): four reviews found one each | 3, a rule. No check can read a sentence | `AGENTS.md`, section "Topics": a sentence names its window or gives the rule of the stylesheet |
 
 ## Log
 - 02:41 UTC. The owner picked option 1 from the sketch in `wireframes/home-structure/` (not in git). The lead read each rule and each check that names the panel or the foot.
