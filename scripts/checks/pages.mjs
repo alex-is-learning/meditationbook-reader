@@ -598,11 +598,14 @@ const doors = await hc.evaluate(() => {
     // The touch area of a die link is padding with the same negative margin. So the text of the link must sit where the time of a tour row sits: the same distance under the top of the name of its row.
     dice: (() => { const top = (n) => { const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0].top; }; const tour = document.querySelector('.begin > ol li'), want = top(tour.querySelector('span')) - top(tour.querySelector('a')); return [...document.querySelectorAll('.begin .doors .roll')].map((r) => ({ h: Math.round(r.getBoundingClientRect().height), off: Math.round((top(r.lastChild) - top(r.closest('li').querySelector('a')) - want) * 10) / 10 })); })(),
     gone: [...document.querySelectorAll('aside.begin a')].filter(shown).map((a) => a.getAttribute('href')).filter((h) => /^\/(starred|highlights|pdf|glossary)\//.test(h)).join(),
+    // The line under the title has the date of the version of the book, which is its newest change.
+    asOf: (document.querySelector('.title').textContent.match(/as of (\d{1,2}) ([A-Z][a-z]+) \d{4}/) || []).slice(1),
   };
 });
 ok('at 1409 px the panel is Continue reading, the tour, three rows of doors and one line of news, in that order', doors.kids === 'resume,h2,tour,doors,changes' && doors.rows.length === 3 && /^\/practices\/ \S/.test(doors.rows[0][0]) && doors.rows[0][1] === '/practices/#random Random practice' && doors.rows[0].length === 2 && doors.rows[1].join('|') === '/contents/ Full table of contents|/random/ Random section' && doors.rows[2].join('|') === '/start/#closely-related-external-resources Reviews and takes by other people', JSON.stringify(doors));
 ok('a row of doors has the shape of a tour row, and each die is at the right end, where a tour row has its time', doors.row && doors.side && doors.right.length === 2 && doors.right.every((d) => d === 0), JSON.stringify(doors));
-ok('the line of news is the link "Mark’s latest changes" to his list of changes, with the date of the newest one', /^https:\/\/github\.com\/meditationstuff\/protocol_1\/commits Mark’s latest changes \| \d{1,2} [A-Z][a-z]{2,3}$/.test(doors.news), doors.news);
+const newsDate = (doors.news.match(/ \| (\d{1,2}) ([A-Z][a-z]{2,3})$/) || []).slice(1);
+ok('the line of news is the link "Mark’s latest changes" to his list of changes, with the date of the newest one: the day and the month of the line under the title', /^https:\/\/github\.com\/meditationstuff\/protocol_1\/commits Mark’s latest changes \| \d{1,2} [A-Z][a-z]{2,3}$/.test(doors.news) && doors.asOf.length === 2 && newsDate[0] === doors.asOf[0] && doors.asOf[1].startsWith(newsDate[1]), `${doors.news} / ${doors.asOf.join(' ')}`);
 ok('at 1409 px the panel shows no link to the starred list, the highlights, the PDFs or the glossary', doors.gone === '', doors.gone);
 ok('a die link under the tour has a touch area of 30 px or more in height, and its text is in line with its row', doors.dice.length === 2 && doors.dice.every((d) => d.h >= 30 && Math.abs(d.off) <= 1), JSON.stringify(doors.dice));
 {

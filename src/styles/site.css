@@ -120,11 +120,11 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 [data-lens-now=tour] :is(.strip a, .band i):not([data-tour]), [data-lens-now=done] :is(.strip a, .band i):not(.done), [data-lens-now=unread] :is(.strip a, .band i).is-read { opacity: .16; }
 
 .begin h2 { font-size: 1.2rem; font-style: italic; margin-bottom: 4px; padding-top: 4px; }
-.begin :is(ol, .doors) { list-style: none; } .begin :is(ol, .doors) li { border-bottom: 1px solid var(--rule); padding: 8px 0; line-height: 1.3; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: baseline; text-wrap: pretty; }
+.begin :is(ol, .doors) { list-style: none; } .begin :is(ol, .doors) li { border-bottom: 1px solid var(--rule); padding: 7px 0; line-height: 1.3; display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: baseline; text-wrap: pretty; }
 .begin li a { text-decoration: none; } .begin :is(li span, .doors .roll, .changes span) { font: 13px/1.4 var(--sans); color: var(--mute); white-space: nowrap; }
 /* Under the tour: the other doors into the book, each a row with the shape of a tour row. A die is at the right end of the row of its own list, where a tour row has its time. Then one line of news. */
 .doors { margin-top: 16px; } .doors .roll:hover { color: var(--link); }
-/* A die link is 18 px high, which is small for a finger: its touch area is as high as its row, and the text does not move. */
+/* A die link is 18 px high, which is small for a finger. Padding with the same negative margin makes its touch area 32 px high, inside its own row, and the text does not move. */
 .doors .roll { padding: 7px 0 7px 12px; margin: -7px 0 -7px -12px; }
 .changes { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: baseline; margin: 12px 0 0; font-size: 1rem; } .changes a { text-decoration: none; }
 /* Above 700 px the header has the links to the PDFs, the stars and the highlights. At 700 px and below it hides them, so the home page has the three in one line there. The two rules change at the same width: check:pages tests 700 px and 701 px. */
