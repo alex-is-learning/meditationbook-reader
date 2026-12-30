@@ -582,7 +582,7 @@ const wideR = await resumeOf(hc);
 ok('Continue reading is in view at 1409 x 749 with no scroll, and the nine volumes still are', !wideR.hidden && wideR.top >= 0 && wideR.bottom <= 749 && await hc.$$eval('.vol', (v) => Math.max(...v.map((x) => x.getBoundingClientRect().bottom)) <= 749), `${wideR.top}-${wideR.bottom}`);
 const doorsEnd = await hc.$$eval('.begin .doors li', (a) => Math.max(...a.map((x) => Math.round(x.getBoundingClientRect().bottom))));
 ok('with Continue reading, each row under the tour is still in view at 1409 x 749', doorsEnd > 0 && doorsEnd <= 749, `${doorsEnd}`);
-// Under the tour the panel has three rows of doors and one line of news. From 700 px the header has the links to the PDFs, the stars and the highlights, and the foot has the glossary, so the panel has none of the four.
+// Under the tour the panel has three rows of doors and one line of news. Above 700 px the header has the links to the PDFs, the stars and the highlights, and the foot has the glossary, so the panel has none of the four.
 const doors = await hc.evaluate(() => {
   const shown = (x) => x.getClientRects().length > 0;
   const css = (s, keys) => { const g = getComputedStyle(document.querySelector(s)); return keys.map((k) => g[k]).join(); };
@@ -595,13 +595,16 @@ const doors = await hc.evaluate(() => {
     side: css('.begin > ol li span', side) === css('.begin .doors .roll', side) && css('.begin .doors .roll', side) === css('.begin .changes span', side),
     right: [...document.querySelectorAll('.begin .doors .roll')].map((r) => Math.round(r.getBoundingClientRect().right - time)),
     news: `${news.querySelector('a').getAttribute('href')} ${news.querySelector('a').textContent} | ${news.querySelector('span').textContent}`,
+    // The touch area of a die link is padding with the same negative margin. So the text of the link must sit where the time of a tour row sits: the same distance under the top of the name of its row.
+    dice: (() => { const top = (n) => { const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0].top; }; const tour = document.querySelector('.begin > ol li'), want = top(tour.querySelector('span')) - top(tour.querySelector('a')); return [...document.querySelectorAll('.begin .doors .roll')].map((r) => ({ h: Math.round(r.getBoundingClientRect().height), off: Math.round((top(r.lastChild) - top(r.closest('li').querySelector('a')) - want) * 10) / 10 })); })(),
     gone: [...document.querySelectorAll('aside.begin a')].filter(shown).map((a) => a.getAttribute('href')).filter((h) => /^\/(starred|highlights|pdf|glossary)\//.test(h)).join(),
   };
 });
-ok('from 700 px the panel is Continue reading, the tour, three rows of doors and one line of news, in that order', doors.kids === 'resume,h2,tour,doors,changes' && doors.rows.length === 3 && /^\/practices\/ \S/.test(doors.rows[0][0]) && doors.rows[0][1] === '/practices/#random Random practice' && doors.rows[0].length === 2 && doors.rows[1].join('|') === '/contents/ Full table of contents|/random/ Random section' && doors.rows[2].join('|') === '/start/#closely-related-external-resources Reviews and takes by other people', JSON.stringify(doors));
+ok('at 1409 px the panel is Continue reading, the tour, three rows of doors and one line of news, in that order', doors.kids === 'resume,h2,tour,doors,changes' && doors.rows.length === 3 && /^\/practices\/ \S/.test(doors.rows[0][0]) && doors.rows[0][1] === '/practices/#random Random practice' && doors.rows[0].length === 2 && doors.rows[1].join('|') === '/contents/ Full table of contents|/random/ Random section' && doors.rows[2].join('|') === '/start/#closely-related-external-resources Reviews and takes by other people', JSON.stringify(doors));
 ok('a row of doors has the shape of a tour row, and each die is at the right end, where a tour row has its time', doors.row && doors.side && doors.right.length === 2 && doors.right.every((d) => d === 0), JSON.stringify(doors));
 ok('the line of news is the link "Mark’s latest changes" to his list of changes, with the date of the newest one', /^https:\/\/github\.com\/meditationstuff\/protocol_1\/commits Mark’s latest changes \| \d{1,2} [A-Z][a-z]{2,3}$/.test(doors.news), doors.news);
-ok('from 700 px the panel shows no link to the starred list, the highlights, the PDFs or the glossary', doors.gone === '', doors.gone);
+ok('at 1409 px the panel shows no link to the starred list, the highlights, the PDFs or the glossary', doors.gone === '', doors.gone);
+ok('a die link under the tour has a touch area of 30 px or more in height, and its text is in line with its row', doors.dice.length === 2 && doors.dice.every((d) => d.h >= 30 && Math.abs(d.off) <= 1), JSON.stringify(doors.dice));
 {
   // The reader with the tallest right column: the section with the longest title, and a star and a highlight in the header.
   const longest = secs.reduce((a, b) => (b.title.length > a.title.length ? b : a));
@@ -622,6 +625,14 @@ const narrowR = await resumeOf(hp);
 ok('at 390 px the right column has no shade of its own', await hp.$eval('.begin', (x) => getComputedStyle(x).backgroundColor === 'rgba(0, 0, 0, 0)'));
 const phoneLine = await hp.evaluate(() => { const shown = (x) => !!x && x.getClientRects().length > 0; const a = [...document.querySelectorAll('.begin .also a')]; return { links: a.map((x) => `${x.getAttribute('href')} ${x.textContent}`).join(), shown: a.every(shown), lines: new Set(a.map((x) => Math.round(x.getBoundingClientRect().top))).size, header: ['[data-pdfs]', '[data-stars]', '[data-hls]'].filter((s) => shown(document.querySelector(`.tools ${s}`))).join(), news: shown(document.querySelector('.begin .changes')), under: !!(document.querySelector('.begin .doors').compareDocumentPosition(document.querySelector('.begin .also')) & Node.DOCUMENT_POSITION_FOLLOWING), rows: [...document.querySelectorAll('.begin .doors li')].filter(shown).length }; });
 ok('at 390 px the header has no link to the PDFs, the stars or the highlights, so the home page has the three in one line under the three rows of doors, and no line of news', /^\/pdf\/ PDFs( and EPUBs)?,\/starred\/ Starred,\/highlights\/ Highlights$/.test(phoneLine.links) && phoneLine.shown && phoneLine.lines === 1 && phoneLine.header === '' && !phoneLine.news && phoneLine.under && phoneLine.rows === 3, JSON.stringify(phoneLine));
+// The header and the line under the rows change at the same width, so at each width the home page has one link to the PDFs: never two and never none.
+const edge = await open('/', { w: 701, h: 749, context: cx });
+const onePdf = () => edge.evaluate(() => { const shown = (x) => !!x && x.getClientRects().length > 0; return [shown(document.querySelector('.tools [data-pdfs]')), shown(document.querySelector('.begin .also a[href="/pdf/"]'))].join(); });
+const at701 = await onePdf();
+await edge.setViewport({ width: 700, height: 749 });
+const at700 = await onePdf();
+ok('at 701 px the header has the link to the PDFs and the line under the rows does not show, and at 700 px it is the other way round', at701 === 'true,false' && at700 === 'false,true', `${at701} ${at700}`);
+await edge.close();
 ok('Continue reading is in view at 390 x 844 with no scroll or sideways scroll', !narrowR.hidden && narrowR.top >= 0 && narrowR.bottom <= 844 && await hp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${narrowR.top}-${narrowR.bottom}`);
 await hp.close();
 
@@ -738,7 +749,7 @@ ok('the ★ on a bar is ink with an outline in the page colour, in light and dar
 await sh.evaluate(() => localStorage.removeItem('mfcstcm_read_v1'));
 await sh.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
 await sh.reload({ waitUntil: 'load' });
-ok('from 700 px the home page shows no line with Starred and Highlights under the tour: the header has both links for a reader with a star or a highlight', await sh.$eval('.begin .also', (p) => p.getClientRects().length === 0 && p.querySelector('a[href="/starred/"]')?.textContent === 'Starred' && p.querySelector('a[href="/highlights/"]')?.textContent === 'Highlights'));
+ok('at 1409 px the home page shows no line with Starred and Highlights under the tour: the header has both links for a reader with a star or a highlight', await sh.$eval('.begin .also', (p) => p.getClientRects().length === 0 && p.querySelector('a[href="/starred/"]')?.textContent === 'Starred' && p.querySelector('a[href="/highlights/"]')?.textContent === 'Highlights'));
 
 const order = await sh.evaluate(() => {
   const vols = [...document.querySelectorAll('.vol[data-vol]')].sort((a, b) => +a.dataset.vol - +b.dataset.vol);
