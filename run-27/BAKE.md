@@ -14,7 +14,7 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 - [x] A filter of the practice page steers the pick only on that page: with "Starred" on and no star, "Random practice" on the home page and on a section page opens a practice in 10 of 10 picks, and on the practice page the `r` key opens a row that the filters show (mechanical: a Chrome journey, and lines of `npm run check:pages`)
 - [x] Each check passes on the candidate commit (mechanical: `gh workflow run checks.yml` on the branch says `RESULT: success`)
 - [x] The rules files say what is true now: the practices, Paragraph mode, the header path and the random section (mechanical: the files, read by the reviewer)
-- [ ] The change is live: the journeys of lines 1 to 4 pass against the production site (mechanical: the journeys with the live address)
+- [x] The change is live: the journeys of lines 1 to 4 pass against the production site (mechanical: the journeys with the live address)
 
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
@@ -55,3 +55,5 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 - 03:46 The second review passes line 6. The home page run is on `main`, so `main` is merged into the branch at `6f82a79`: the new panel of the home page is whole, and its link “Random practice” has the new address.
 - 03:52 The third review, of the merged commit `6f82a79`: lines 1 to 4 and 6 pass (18 of 18 journey lines on its preview, and 10 of 10 presses on the new home page panel).
 - 04:05 The gate says `RESULT: success` on `6f82a79` (run 52673669855 of `checks.yml`).
+- 04:06 `main` is at `9576b42` and the site is live with the change. The commits after `6f82a79` change only notes.
+- 04:09 The journeys of lines 1 to 4 pass on the live site: 18 of 18 lines. A fresh reviewer runs them again and passes line 7, with 12 of 12 presses in a journey of its own.
