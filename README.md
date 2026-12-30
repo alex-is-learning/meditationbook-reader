@@ -21,7 +21,7 @@ The code of the reader is under the MIT licence (`LICENSE`). You can use it, cha
 The licence does not cover these parts:
 
 - The book. The text belongs to its authors, all rights reserved. Their terms permit lightly transformed editions that link back prominently, with no commercial use and no fee. A site that you build with this code shows their text, so their terms apply to that site.
-- The words of the About page (`src/pages/about.astro`) and of the page about wider margins (`src/pages/pdf/wider-margins.astro`), and the three pictures in `public/wider-margins/`. They are the site owner's own words and notes, and each picture shows a page of the book. Write your own.
+- The words of the About page (`src/pages/about.astro`) and of the page about wider margins (`src/pages/pdf/wider-margins.astro`), and the three pictures in `public/wider-margins/`. They are the site owner's own words and notes, and each picture shows a page of the book. Write your own. The About page also quotes three posts from X, and each post belongs to its writer.
 - The fonts. Each font has its own licence in its folder: ET Book (MIT) in `public/fonts/`, and the fonts of the PDFs (SIL Open Font Licence) in `scripts/pdf-fonts/`.
 
 ## A copy of your own
