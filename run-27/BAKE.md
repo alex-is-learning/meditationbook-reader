@@ -19,16 +19,26 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
-| The hop page for a random practice, and the links to it | lead | `src/pages/practices/random.astro`, `src/pages/index.astro`, `src/pages/v/**`, `src/pages/practices.astro`, `src/scripts/app.js`, `src/styles/site.css` | a build on a server, journeys in Chrome | open |
-| A switch of its own for the one-at-a-time view | lead | `src/scripts/para.js`, `src/scripts/app.js`, `src/layouts/Base.astro`, `src/styles/para.css` | journeys in Chrome | open |
+| The hop page for a random practice, and the links to it | lead | `src/pages/practices/random.astro`, `src/pages/index.astro`, `src/pages/v/**`, `src/pages/practices.astro`, `src/scripts/app.js`, `src/styles/site.css` | a build on a server, journeys in Chrome | done at `7061be4` |
+| A switch of its own for the one-at-a-time view | lead | `src/scripts/para.js`, `src/scripts/app.js`, `src/layouts/Base.astro`, `src/styles/para.css` | journeys in Chrome | done at `7061be4` |
 | Checks | lead | `scripts/checks/pages.mjs`, `scripts/checks/para.mjs`, `scripts/checks/self-test.mjs` | `checks.yml` on the branch | open |
-| Rules files | lead | `.claude/rules/*.md`, `AGENTS.md` | the reviewer reads them | open |
+| Rules files | lead | `.claude/rules/*.md`, `AGENTS.md` | the reviewer reads them | done at `90cf053` |
 | Review | fresh Sonnet reviewer | none | a report for each rubric line | open |
 | Merge and live check | lead | none | the live address | open |
 
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
+| What "Random practice" means on a section page | A section that has a row on the practice page, and no stub: 45 pages today. The reader stays in the same kind of page. Before, each of the 1,018 rows had the same chance, so 94 of 100 picks were one small practice alone on the screen | In `src/pages/practices/random.astro`, take `asked` out of the count `all` |
+| What it means on the home page | As before: a small practice has the chance of a row, so most picks are a small practice alone on the screen. The home page is no reading page, and the owner made that view for a quick idea of what to practise. New: no stub is in the pool | Add the stub rows to `sections` in the same file |
+| Where the pick is made | A new small page, `/practices/random/`, with only addresses (39 KB, 14 KB on the line). The practice page (600 KB of HTML) no longer loads on the way, so it can no longer show before the jump | none: the old way is in git before this run |
+| The filters of the practice page | They steer only the button and the `r` key on that page. A filter that the tab kept no longer steers "Random practice" on other pages, and the dead end on "Nothing matches" is gone. Lost: a reader with "Starred" on can no longer walk random starred practices from a section page. That reader uses the button on the practice page | Read `show`, `len`, `tag` and `name` of `mfcstcm_ppage_v1` in the new page. It then needs the words and the tag of each row |
+| The switch of the one-at-a-time view | A second key, `mfcstcm_one_v1`, with one entry for each page. A random practice or item, a click on a small practice and each start on a phone set it. `p` and the button of the mode on a wide screen are Paragraph mode for the tab, as before | In `para.js`, make `start()` set `mfcstcm_para_v1` in each case |
+| A page keeps its switch for the tab | A reader who left the page of small practices with one practice on the screen gets that view again on a later visit in the same tab, until Esc or the close button there | Clear the entry in `pagehide` |
+| Two random controls on one screen | With one item on the screen, p3 and p8 hide "Random practice" above the title at each width. Under the thumb the end panel has no link "Random section". On a wide screen the end panel keeps the link: its words differ from "Random R" | The two lines of `para.css` |
+| The `r` key on the practice page | It presses the page's own button. The label of the die there, and on the highlights page, is "Random section" with no key | The key handler in `app.js`, and `ownR` in `Base.astro` |
+| A key letter on the button "Random practice" | None. The run adds no word and no letter to a page | Add `<kbd>R</kbd>` in `practices.astro` |
+| "Continue reading" after a random jump, a nearly empty section in the pool of the die, the whole page of small practices after Esc | Not changed. Each is a choice about another feature, and none sends the reader to another kind of page | none |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -36,3 +46,4 @@ Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of 
 
 ## Log
 - 03:14 The run starts in a worktree of its own, on the branch `random-fixes` from `main` at `b9ece43`.
+- 03:55 The code is at `7061be4`, and the checks and the rules at `90cf053`. A build on a server passes. `check:pages` and `check:para` run there.
