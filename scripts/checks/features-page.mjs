@@ -129,8 +129,10 @@ const DOES = {
   async para(p, size, id) {
     const on = await until(p, () => !!window.mfPara?.on, 5000);
     await wait(500);
-    const got = await p.evaluate((PARA) => ({ on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm'), tab: sessionStorage.getItem(PARA) }), PARA);
-    const pass = on && got.on && (id === 'one' || (got.pm && got.tab === '1'));
+    const got = await p.evaluate((PARA) => ({ on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm'), tab: sessionStorage.getItem(PARA),
+      solo: document.documentElement.hasAttribute('data-one'), own: JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}')[location.pathname] === 1 }), PARA);
+    // On a phone, a page with a view of its own keeps the switch of that page, and Paragraph mode stays off for the tab.
+    const pass = on && got.on && (id === 'one' || (got.pm && (got.solo && size.touch ? got.own && got.tab === null : got.tab === '1')));
     return [pass, JSON.stringify(got)];
   },
   async select(p, size) {
