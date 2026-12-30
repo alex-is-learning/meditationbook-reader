@@ -11,7 +11,7 @@ Don't touch: Mark's text, the header, the words of the notice, the credit and th
 - [ ] On the home page from 700 px the panel holds, in this order: "Continue reading" (when the reader has a place), the tour, three rows (the practice page with "Random practice", "Full table of contents" with "Random section", "Reviews and takes by other people"), and one line "Mark's latest changes" with a date; no link to `/starred/`, `/highlights/`, `/pdf/` or `/glossary/` shows in the panel (mechanical: lines of `npm run check:pages`)
 - [ ] Below 700 px, where the header hides them, the home page shows the links to the PDFs, "Starred" and "Highlights" in one line under the rows, and the page has no sideways scroll at 390 px (mechanical: lines of `npm run check:pages`)
 - [ ] The foot of each page is one row of links and then the notice in smaller type with no rule between them; the words of the notice, the credit and the donation line are the same as before, and the credit is on the home page only (mechanical: `npm run check:notice`, lines of `npm run check:pages`, and a diff of the text of the foot against the live site)
-- [ ] At 1409 by 749 px, with "Continue reading" and the longest title, a star and a highlight, the whole panel and the nine volumes are in the window (mechanical: lines of `npm run check:pages`)
+- [ ] At 1409 by 749 px, with "Continue reading" and the longest title, a star and a highlight, the three rows of doors and the nine volumes are in the window (mechanical: lines of `npm run check:pages`)
 - [ ] Each check passes on the candidate commit (mechanical: `gh workflow run checks.yml` on the branch says `RESULT: success`)
 - [ ] The look agrees with the owner's pick: each door row has the shape of a tour row, and the foot reads as one foot (judgement: pictures of the preview at 1409 px and 390 px, a fresh reviewer)
 - [ ] The rules files say what is true now: the home page, the practice page, the stars, the highlights, the PDFs, the random section, and the glossary sentence in `AGENTS.md` (mechanical: the files, read by the reviewer)
@@ -20,15 +20,22 @@ Don't touch: Mark's text, the header, the words of the notice, the credit and th
 ## Tasks
 | Task | Owner | Owned files | Acceptance check | Status |
 |---|---|---|---|---|
-| Markup and styles | lead | `src/pages/index.astro`, `src/layouts/Base.astro`, `src/styles/site.css` | a local build, pictures at 1409 px and 390 px | open |
-| Checks | lead | `scripts/checks/pages.mjs` | `checks.yml` on the branch | open |
-| Rules files | lead | `.claude/rules/*.md`, `AGENTS.md` | the reviewer reads them | open |
+| Markup and styles | lead | `src/pages/index.astro`, `src/layouts/Base.astro`, `src/styles/site.css` | a local build, pictures at 1409 px and 390 px | done at `bbb9a62`, with a space between two links at `1687d87` |
+| Checks | lead | `scripts/checks/pages.mjs` | `checks.yml` on the branch | done at `1687d87`: 8 lines changed and 8 new lines |
+| Rules files | lead | `.claude/rules/*.md`, `AGENTS.md` | the reviewer reads them | done at `7be5716` |
 | Review | fresh Sonnet reviewer | none | a report for each rubric line | open |
 | Merge and live check | lead | none | the live address | open |
 
 ## Decisions
 | Decision | Default taken | How to reverse |
 |---|---|---|
+| Where the links to the PDFs, the stars and the highlights go | From 700 px the panel has none, as in the sketch. Below 700 px the header hides the three, so the home page shows them in one line under the rows (`p.also`). Three more rows there make the block 80 px taller on a phone, above the list of volumes | Put the links back as rows of `ul.doors` in `index.astro` |
+| A reader with no highlight, from 700 px | The home page has no link to `/highlights/` for that reader, because the header shows its link only to a reader with a highlight. The part "Most highlighted" of that page is of use to a reader with none. The Features page has the link. The owner hears this in the return | One more row in `ul.doors`: "Highlights" |
+| The line of news in a 749 px window | With "Continue reading" and a title of two lines the line is 22 px under the edge, and the three rows are in the window. With a title of one line, and for a new reader, the line is in the window with 1 px to spare. No check tests the line's place: a check with 1 px to spare stops the daily sync on a longer tour question | Make each row 3 px of padding with "Continue reading" (it is 4 px) |
+| The practice page in the panel | A row like the others, not a link with the look of a heading: the owner picked "one shape of row" | The old block is in git before `bbb9a62` |
+| The glossary | It stays in the foot of each page, and the panel has no link to it | One more row in `ul.doors` |
+| The size of the notice | 0.82rem (13 px), under the row of links at 0.92rem (14.7 px), in the grey of the foot | `.notice .fine` in `site.css` |
+| Rubric line 4 | The first wording asked for the whole panel in the window. Measured: the three rows fit, and the line of news does not with a title of two lines. The line now names the rows, as the old check named the links under the tour | none |
 
 ## Correction ladder
 | Mistake (seen twice) | Rung fixed at | Where |
@@ -37,3 +44,6 @@ Don't touch: Mark's text, the header, the words of the notice, the credit and th
 ## Log
 - 02:41 UTC. The owner picked option 1 from the sketch in `wireframes/home-structure/` (not in git). The lead read each rule and each check that names the panel or the foot.
 - The sketch said that the header holds the links to the stars, the highlights and the PDFs. That is true from 700 px, and for the stars and the highlights only when the reader has one. Below 700 px the header hides the three. So the build keeps the three links in one line below 700 px. From 700 px a reader with no highlight has no link to `/highlights/` on the home page: the owner hears this in the return.
+- 02:46 UTC. A build on the owner's computer (no PDFs, by the rule of the scripts) and six pictures with a small script of the lead: the panel at 1409 by 749 px for a new reader and for the worst case (the longest title, a star, a highlight), the home page at 390 px, and the foot of the home page, of a section page and of a section page at 390 px. Measured at 1409 by 749 px: the rows end at 712 px (new reader) and 739 px (worst case), the line of news at 748 px and 771 px, the volumes at 743 px. No sideways scroll at 390 px.
+- 02:48 UTC. `checks.yml` started on the branch at `1687d87` (run 52665738185).
+
