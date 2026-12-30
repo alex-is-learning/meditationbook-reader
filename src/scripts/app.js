@@ -132,10 +132,11 @@ document.addEventListener('click', (e) => {
   const starBtn = e.target.closest?.('[data-star]');
   if (starBtn) toggleStar(starBtn.dataset.star);
   const practice = e.target.closest?.('a[data-practice]');
-  if (practice && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onePerScreen();
+  if (practice && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onePerScreen(practice.pathname);
   const opened = ppage && e.target.closest?.('.row > a');
   if (opened) ppKeep({ at: opened.closest('.row').dataset.id });
-  if (e.target.closest?.('[data-random-practice]')) ppRoll(false);
+  if (e.target.closest?.('[data-random-practice]')) ppRoll();
+  // /practices/random/ makes the pick for this link, and the page that asked is never the pick.
   if (e.target.closest?.('a[data-roll]')) ppKeep({ from: location.pathname });
   // On the page of the small practices a link to /practices/ shows the row of the practice on the screen (in the one-at-a-time mode) or in the address.
   const toPp = e.target.closest?.('a[data-back], a[data-pp]');
@@ -151,22 +152,15 @@ function ppState() {
 function ppKeep(patch) {
   try { sessionStorage.setItem(PPAGE, JSON.stringify({ ...ppState(), ...patch })); } catch {}
 }
-// "Random practice": each row that the filters show has the same chance. A section row opens its section, and a small practice opens alone on the screen.
-// With `replace` a section page asked, through /practices/#random: that page is never the pick, and it stays the page before the new one, so Back returns to it.
-function ppRoll(replace) {
-  let shown = $$('.row:not([hidden]) > a', ppage);
-  if (replace) {
-    let from = ppState().from;
-    if (typeof from !== 'string') try { const u = new URL(document.referrer); from = u.origin === location.origin ? u.pathname : ''; } catch { from = ''; }
-    ppKeep({ from: undefined });
-    shown = shown.filter((a) => a.matches('[data-practice]') || a.pathname !== from);
-  }
-  if (!shown.length) return false;
+// "Random practice" on /practices/, by its button or the r key: each row that the filters show has the same chance.
+// A section row opens its section, and a small practice opens alone on the screen. The filters steer only this page, where the reader sees them.
+function ppRoll() {
+  const shown = $$('.row:not([hidden]) > a', ppage);
+  if (!shown.length) return;
   const pick = shown[Math.floor(Math.random() * shown.length)];
   ppKeep({ at: pick.closest('.row').dataset.id });
-  if (pick.matches('[data-practice]')) onePerScreen();
-  if (replace) location.replace(pick.href); else location.href = pick.href;
-  return true;
+  if (pick.matches('[data-practice]')) onePerScreen(pick.pathname);
+  location.href = pick.href;
 }
 // The page shows the filters of this tab, and then the row of the link (#row- and its key) or, with no row in the address, the row that the reader opened last.
 function ppArrive() {
@@ -177,12 +171,6 @@ function ppArrive() {
   if (typeof s.name === 'string') $('[data-name]', bar).value = s.name.slice(0, 80);
   ppReady = true;
   filterRows();
-  const hash = decode(location.hash.slice(1));
-  if (hash === 'random') {
-    if (ppRoll(true)) return;
-    history.replaceState(history.state, '', location.pathname);
-  }
-  document.documentElement.classList.remove('pp-roll');
   ppShow(s.at);
   addEventListener('hashchange', () => ppShow());
 }
@@ -206,8 +194,12 @@ function ppShow(last) {
   document.fonts?.ready.then(() => { if (!moved) centre(); });
 }
 // The page of small practices then opens with one practice on the screen, at each width (para.js).
-function onePerScreen() {
-  try { sessionStorage.setItem('mfcstcm_para_v1', '1'); } catch {}
+// The switch is that page's own ({ path: 1 }, for the tab), so Paragraph mode on each other page stays as the reader left it.
+function onePerScreen(path) {
+  let v = {};
+  try { v = plainObj(JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}')); } catch {}
+  v[path] = 1;
+  try { sessionStorage.setItem('mfcstcm_one_v1', JSON.stringify(v)); } catch {}
 }
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === STAR) paint(); if (e.key === LINK) showSync(); if (e.key === PLACE) resume(); if (e.key === LOOK) mfLook(looks()); });
 // A long section continues on the next line of a volume's bar: light every piece of it together.
@@ -569,8 +561,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     open('search');
   }
-  // /highlights/ has its own r: a random highlight.
-  if (e.key === 'r' && !e.defaultPrevented && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !$('dialog[open]') && location.pathname !== '/highlights/') location.href = '/random/';
+  // Two pages have their own r, the key of their own random button: a random highlight on /highlights/, and a random practice on /practices/.
+  if (e.key === 'r' && !e.defaultPrevented && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !$('dialog[open]') && location.pathname !== '/highlights/') { if (ppage) ppRoll(); else location.href = '/random/'; }
   const step = { ArrowRight: '.end .next', ArrowLeft: '.end .prev' }[e.key];
   if (step && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.defaultPrevented && !$('dialog[open]') && !e.target.closest?.('[role=radiogroup]')) {
     const go = $(step);

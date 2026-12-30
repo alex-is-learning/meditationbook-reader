@@ -36,7 +36,7 @@ const folds = directory ? null : markFolds({ id: s.id, title: s.title, body: s.h
   <button slot="tools" class="mark" type="button" data-mark={s.id} aria-pressed="false">Mark as read</button>
   <button slot="tools" class="mark head-star" type="button" data-star={s.id} aria-pressed="false">☆ Star</button>
   <article class:list={['page', { directory }]} data-pagefind-body data-previews={`${s.route}previews.json`}>
-    {back && <p class="back" data-pagefind-ignore><a href={back} data-back>← {PAGE}</a>{!small && <a class="roll" href="/practices/#random" data-roll><Die />Random practice</a>}</p>}
+    {back && <p class="back" data-pagefind-ignore><a href={back} data-back>← {PAGE}</a>{!small && <a class="roll" href="/practices/random/" data-roll><Die />Random practice</a>}</p>}
     <h1 data-book set:html={s.headingHtml} />
     <p class="lede" data-pagefind-ignore>
       <span hidden data-pagefind-meta="title">{s.title}</span><span hidden data-pagefind-meta="place">Volume {v.number}, {time(s)}</span>

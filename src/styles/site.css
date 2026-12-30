@@ -166,8 +166,6 @@ kbd { font: 12px/1 var(--sans); color: var(--mute); border: 1px solid var(--rule
 .pp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-top: 16px; }
 .begin .pp h2 { margin: 0; padding: 0; } .pp h2 a { text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .pp .roll { font: 13px/1.4 var(--sans); color: var(--mute); text-decoration: none; white-space: nowrap; } .pp .roll:hover { color: var(--link); }
-/* /practices/#random opens a row at once: the page stays hidden until then. If the script never runs, the page shows after two seconds. */
-html.pp-roll body { visibility: hidden; animation: pm-reveal 0s 2s forwards; }
 /* /practices/: Mark's own split of practice time. Ink, not a hue: a hue means the state of a section. */
 .split .split-h { flex-basis: 100%; color: var(--ink); font-style: italic; font-size: 1.15rem; } .split .sp b { margin-left: .35em; font: 13px/1.5 var(--sans); color: var(--mute); font-variant-numeric: tabular-nums; } .split .sp i { display: none; }
 @media (min-width: 1180px) {

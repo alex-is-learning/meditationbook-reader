@@ -53,7 +53,7 @@ const routes = readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith('
 for (const [w, h, touch] of [[390, 844, true], [1409, 749, false]]) {
   const wide = [];
   const p = await open(null, { w, h, touch });
-  for (const r of routes.filter((x) => x !== '/random/')) {
+  for (const r of routes.filter((x) => x !== '/random/' && x !== '/practices/random/')) {
     await p.goto(base + r, { waitUntil: 'domcontentloaded' });
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (over > 0) wide.push(`${r} +${over}`);

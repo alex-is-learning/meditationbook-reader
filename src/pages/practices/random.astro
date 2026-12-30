@@ -1,0 +1,43 @@
+---
+import Base from '../../layouts/Base.astro';
+import { isFiller, readable } from '../../lib/book.js';
+import { AUX, PAGE, aux, auxSection, top } from '../../lib/practices.js';
+// "Random practice" on the home page and on a section page opens this page, and this page opens a practice at once.
+// It holds only addresses, so it is small, and the reader sees no page on the way. The filters of /practices/ steer only the button on that page.
+const sections = readable(top).filter((s) => !isFiller(s)).map((s) => s.route);
+const base = auxSection?.route ?? '';
+const small = aux.map((p) => p.anchor);
+---
+<Base title="Random practice">
+  <script slot="head" is:inline define:vars={{ sections, small, base, AUX }}>
+    // The page that asked: the click stored it, and the referrer is the second source. It is never the pick.
+    let from = '', kept = {};
+    try { const v = JSON.parse(sessionStorage.getItem('mfcstcm_ppage_v1') ?? '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) kept = v; } catch {}
+    if (typeof kept.from === 'string') from = kept.from;
+    else try { const u = new URL(document.referrer); if (u.origin === location.origin) from = u.pathname; } catch {}
+    // A reader on a section page stays in the section pages: the pick is a section that has a row on /practices/, and no stub.
+    // From each other page a small practice has the chance of a row too, and it opens alone on the screen.
+    const asked = /^\/v\/[^/]+\/[^/]+\/$/.test(from);
+    const pool = sections.filter((r) => r !== from), all = pool.length + (asked ? 0 : small.length);
+    const n = Math.floor(Math.random() * all), anchor = n < pool.length ? null : small[n - pool.length];
+    if (all) {
+      // The row that /practices/ shows as the one opened last.
+      delete kept.from;
+      kept.at = anchor === null ? decodeURIComponent(pool[n].split('/').at(-2)) : AUX + anchor;
+      try { sessionStorage.setItem('mfcstcm_ppage_v1', JSON.stringify(kept)); } catch {}
+      // The switch of the page of the small practices, as onePerScreen() in app.js sets it.
+      if (anchor !== null) try {
+        let one = {};
+        try { const v = JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) one = v; } catch {}
+        one[base] = 1;
+        sessionStorage.setItem('mfcstcm_one_v1', JSON.stringify(one));
+      } catch {}
+      // replace(), so that Back goes to the page the reader came from and not to this one.
+      location.replace(anchor === null ? pool[n] : `${base}#${anchor}`);
+    }
+  </script>
+  <div class="list" data-random-practice-page>
+    <h1>Random practice</h1>
+    <p class="lede"><a href="/practices/">{PAGE}</a></p>
+  </div>
+</Base>

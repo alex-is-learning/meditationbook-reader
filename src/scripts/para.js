@@ -3,6 +3,10 @@
 // The owner's hard rule: the mode never makes a reader miss a part of a section. Each element of Mark's text is a unit, each unit is in one chunk,
 // and the mode only adds and removes classes. The one change to the tree is a span around a bare text node, which goes again when the mode ends.
 const FLAG = 'mfcstcm_para_v1';
+// The one-at-a-time view of a page that has the mode at each width is a switch of that page, for the tab: { path: 1 }.
+// A random practice or item, a click on a small practice and each start on a phone set it, and FLAG stays as it was:
+// Paragraph mode on each other section is the reader's own choice, by P or the button on a wide screen.
+const ONE = 'mfcstcm_one_v1';
 const BACK = 'mfcstcm_para_back_v1';
 const PLACE = 'mfcstcm_place_v1';
 // The page of small practices: one practice is one chunk, and a practice has a key, "aux:" and its address on the page.
@@ -38,6 +42,12 @@ else {
   const solo = small || listed;
   const able = () => solo || wide();
   const thumb = () => solo && !wide();
+  const one = (yes) => {
+    let v = {};
+    try { const kept = JSON.parse(session(ONE) ?? '{}'); if (kept && typeof kept === 'object' && !Array.isArray(kept)) v = kept; } catch {}
+    if (yes) v[location.pathname] = 1; else delete v[location.pathname];
+    session(ONE, Object.keys(v).length ? JSON.stringify(v) : null);
+  };
   let on = false, units = [], toggles = new Set(), wraps = [], chunks = [], i = 0, at = 0, hud = null, head = null;
   // A page of list items: the step and the scroll position of the last stop.
   let left = null;
@@ -309,7 +319,8 @@ else {
     show(keep ? chunkOf(keep) : chunks.length);
   }
 
-  function start(auto = false) {
+  // `own`: the start is the page's own view (a random practice or item), not the reader's choice of Paragraph mode for the tab.
+  function start(auto = false, own = false) {
     if (on || !able()) { if (!on) root.classList.remove('pm'); return; }
     // With no scroll since the last stop, a new start is on the same step: the rule below can find the item above it.
     const again = !auto && left && Math.abs(scrollY - left.y) < 2 ? left.k : null;
@@ -329,7 +340,7 @@ else {
     // A folded part keeps a place in the layout for the browser's search, and its units report positions there. The reader does not see them.
     const seen = auto ? null : units.find((u) => { if (window.mfFold?.hides(u.el)) return false; const r = u.el.getBoundingClientRect(); return r.height + r.width > 0 && bottomOf(u, r) > top; });
     on = true;
-    session(FLAG, '1');
+    if (!auto) { if (solo && (own || !wide())) one(true); else session(FLAG, '1'); }
     root.classList.add('pm');
     // The mode shows each part, also one that the reader folded on the normal page.
     window.mfFold?.sync();
@@ -390,6 +401,7 @@ else {
     const target = i >= chunks.length ? end : i > 0 ? chunks[i].units[0].el : null;
     on = false;
     session(FLAG, null);
+    if (solo) one(false);
     for (const el of toggles) strip(el);
     root.classList.remove('pm', 'pm-end', 'pm-ready', 'pm-thumb');
     if (!root.classList.length) root.removeAttribute('class');
@@ -460,7 +472,7 @@ else {
   button.addEventListener('click', () => { button.blur(); if (on) stop(); else start(); });
   // The random button in the first line of a page that has the mode at each width.
   const dice = article.querySelector('[data-practice-random], [data-item-random]');
-  dice?.addEventListener('click', () => { dice.blur(); start(); randomStep(); });
+  dice?.addEventListener('click', () => { dice.blur(); start(false, true); randomStep(); });
   const toTarget = (hash) => {
     if (!on || hash.length < 2) return;
     const target = named(hash);
@@ -489,7 +501,7 @@ else {
   // at: the reader's place for "Continue reading", which app.js asks for while the mode is on. seek: app.js sends the stored place here.
   window.mfPara = {
     get on() { return on; }, get n() { return chunks.length; }, get i() { return i; }, get at() { return at; }, get key() { return on ? chunks[i]?.key ?? null : null; },
-    go(k) { if (!on) start(); if (on) show(k); },
+    go(k) { if (!on) start(false, solo); if (on) show(k); },
     seek(frac) { if (on) show((small ? stored() : null) ?? byFrac(frac)); },
     stop,
   };

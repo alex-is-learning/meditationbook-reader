@@ -19,6 +19,8 @@ const description = 'An unofficial, non-commercial way to read Mark’s meditati
 const { commitShortSha, commitDate, commitSha, repoUrl } = book.upstream;
 const counter = process.env.GOATCOUNTER;
 const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issues/new/choose';
+// On these two pages the r key is the key of the page's own random button, so the label of the die names no key.
+const ownR = ['/highlights/', '/practices/'].includes(Astro.url.pathname);
 ---
 <!doctype html>
 <html lang="en" data-one={one ? '' : undefined} data-items={items ? '' : undefined}>
@@ -52,7 +54,11 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     };
     try { mfLook(JSON.parse(localStorage.getItem('mfcstcm_look_v1'))); } catch {}
     try { const s = JSON.parse(localStorage.getItem('mfcstcm_star_v1')); if (s && s.star && Object.keys(s.star).length) document.documentElement.setAttribute('data-starred', ''); } catch {}
-    try { if (sessionStorage.getItem('mfcstcm_para_v1') === '1' && /^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && (document.documentElement.hasAttribute('data-one') || (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches))) document.documentElement.classList.add('pm'); } catch {}
+    try {
+      // Paragraph mode is one choice for the tab. A page with data-one also has a switch of its own, which a random practice or item sets (para.js).
+      const solo = document.documentElement.hasAttribute('data-one'), mode = sessionStorage.getItem('mfcstcm_para_v1') === '1' && (solo || (matchMedia('(min-width: 900px)').matches && !matchMedia('(pointer: coarse)').matches));
+      if (/^\/v\/[^/]+\/[^/]+\/$/.test(location.pathname) && !location.hash.startsWith('#hl') && (mode || (solo && JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}')?.[location.pathname] === 1))) document.documentElement.classList.add('pm');
+    } catch {}
     try { if (JSON.parse(localStorage.getItem('mfcstcm_sync_v1')).code) document.documentElement.setAttribute('data-saved', ''); } catch {}
     try {
       const at = /^\/v\/[^/]+\/([^/]+)\/$/.exec(location.pathname), all = at && !document.documentElement.classList.contains('pm') && JSON.parse(localStorage.getItem('mfcstcm_fold_v1'));
@@ -76,7 +82,7 @@ const suggest = 'https://github.com/alex-is-learning/meditationbook-reader/issue
     <div class="tools">
       <slot name="tools" />
       <button type="button" data-open="search">Search<kbd>/</kbd></button>
-      {!home && <a data-random href="/random/" aria-label="Random section" data-tip="Random section (r)"><Die /></a>}
+      {!home && <a data-random href="/random/" aria-label="Random section" data-tip={ownR ? 'Random section' : 'Random section (r)'}><Die /></a>}
       <button type="button" data-open="progress" data-read-button><span data-read-total>0</span> of {book.stats.sectionCount} read<span data-tick role="img" aria-label="Progress saved">✓</span></button>
       <button type="button" data-open="progress" data-sync-open>Save your progress</button>
       {!home && title !== PAGE && <a data-pp href={pp}>{PAGE}</a>}

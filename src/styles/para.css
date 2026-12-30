@@ -82,6 +82,8 @@ html.pm-thumb .pm-head { top: 2px; height: 44px; align-items: center; justify-co
 html.pm-thumb .pm-head > span:first-child { display: none; }
 html.pm-thumb .pm-head [data-para-off] { pointer-events: auto; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; font-size: 0; color: var(--mute); cursor: pointer; touch-action: manipulation; }
 html.pm-thumb .pm-head [data-para-off]::before { content: "×"; font: 26px/1 var(--sans); }
-/* A page of list items can have the link back. Its "Random practice" would meet the counter there, and the bar has "Random". */
-html.pm-thumb[data-items] .page .back .roll { display: none; }
+/* One random control on a screen. A page of list items can have the link back: with one item on the screen the page has its own "Random",
+   and "Random practice" beside it leaves the page. Under the thumb the bar has "Random", and the link "Random section" of the end panel has the same word. */
+html.pm[data-items] .page .back .roll { display: none; }
+html.pm-thumb .end .roll { display: none; }
 @media (max-width: 349px) { html.pm-thumb .pm-head [data-para-count] { display: none; } }

@@ -1,0 +1,38 @@
+# BAKE — run 27, the random buttons (2026-12-30)
+Goal: a random button keeps the reader in the same kind of page. An audit of each random control found five faults: "Random practice" on a section page took the reader to one small practice in 94 of 100 picks, the practice page showed on the way on a weak signal, one random small practice turned Paragraph mode on for the whole tab, two screens had two random buttons with two results, a filter of the practice page steered the pick on each other page, and the `r` key gave a section on the practice page. The owner said: fix them.
+Budget: 2.5 hours, started 2026-12-30T03:14:00Z
+Lead: Fable 5.2; a fresh Sonnet reviewer
+This record is apart from the main `BAKE.md`, as the records of runs 20 to 26 are.
+Paste this before you walk away: /goal random buttons: the five faults of the audit are gone on the live site and checks.yml passes
+Your call: no new word goes on the site. From the home page "Random practice" still gives a small practice in most picks, as before. The die for sections keeps its pool. "Continue reading" keeps its rule.
+Don't touch: Mark's text, the labels of the buttons, the branch `panel-tidy` of run 26.
+
+## Rubric
+- [ ] On a section page, "Random practice" opens a section page that has a row on the practice page: never a stub, never the same page, never a small practice, in 30 of 30 picks, and `/practices/` does not load on the way (mechanical: a Chrome journey with the list of requests, and lines of `npm run check:pages`)
+- [ ] A random small practice, and a click on a small practice, show one practice on its own page and leave Paragraph mode off: after it, a section at 1409 px opens as a normal page, and p3 at 390 px opens as a normal page (mechanical: a Chrome journey, and lines of `npm run check:pages` and `npm run check:para`)
+- [ ] No screen has two random controls with two results: p3 and p8 at 1409 px with one item on the screen show one random control at the top, and the last step of the small practices, p3 and p8 at 390 px shows one "Random" (mechanical: a Chrome journey that counts the visible controls, and lines of `npm run check:para`)
+- [ ] A filter of the practice page steers the pick only on that page: with "Starred" on and no star, "Random practice" on the home page and on a section page opens a practice in 10 of 10 picks, and on the practice page the `r` key opens a row that the filters show (mechanical: a Chrome journey, and lines of `npm run check:pages`)
+- [ ] Each check passes on the candidate commit (mechanical: `gh workflow run checks.yml` on the branch says `RESULT: success`)
+- [ ] The rules files say what is true now: the practices, Paragraph mode, the header path and the random section (mechanical: the files, read by the reviewer)
+- [ ] The change is live: the journeys of lines 1 to 4 pass against the production site (mechanical: the journeys with the live address)
+
+## Tasks
+| Task | Owner | Owned files | Acceptance check | Status |
+|---|---|---|---|---|
+| The hop page for a random practice, and the links to it | lead | `src/pages/practices/random.astro`, `src/pages/index.astro`, `src/pages/v/**`, `src/pages/practices.astro`, `src/scripts/app.js`, `src/styles/site.css` | a build on a server, journeys in Chrome | open |
+| A switch of its own for the one-at-a-time view | lead | `src/scripts/para.js`, `src/scripts/app.js`, `src/layouts/Base.astro`, `src/styles/para.css` | journeys in Chrome | open |
+| Checks | lead | `scripts/checks/pages.mjs`, `scripts/checks/para.mjs`, `scripts/checks/self-test.mjs` | `checks.yml` on the branch | open |
+| Rules files | lead | `.claude/rules/*.md`, `AGENTS.md` | the reviewer reads them | open |
+| Review | fresh Sonnet reviewer | none | a report for each rubric line | open |
+| Merge and live check | lead | none | the live address | open |
+
+## Decisions
+| Decision | Default taken | How to reverse |
+|---|---|---|
+
+## Correction ladder
+| Mistake (seen twice) | Rung fixed at | Where |
+|---|---|---|
+
+## Log
+- 03:14 The run starts in a worktree of its own, on the branch `random-fixes` from `main` at `b9ece43`.
