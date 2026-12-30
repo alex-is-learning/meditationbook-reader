@@ -1201,4 +1201,76 @@ for (const { id, path: itemPath } of itemBuilt) {
   }
 }
 
+// Part G: the one-at-a-time view of a page has a switch of its own, and one screen has one random control.
+// An audit found that a random practice turned Paragraph mode on for each later section, and that two screens had two random buttons with two results.
+{
+  const ONE = 'mfcstcm_one_v1';
+  const PHONE = { w: 390, h: 844, touch: true };
+  const switches = (p) => p.evaluate((KEY, ONE) => ({ mode: sessionStorage.getItem(KEY), one: JSON.parse(sessionStorage.getItem(ONE) ?? '{}')[location.pathname] === 1 }), KEY, ONE);
+  const normal = async (p) => !(await modeOn(p)) && !(await p.evaluate(() => !!window.mfPara?.on));
+  // The random controls that the reader sees. page: the "Random" of the view. start: the button in the first line. practice: "Random practice". section: the die or "Random section".
+  const randoms = (p) => p.evaluate(() => [...document.querySelectorAll('a[data-roll], a.roll, a[data-random], button[data-para-random], button[data-practice-random], button[data-item-random]')]
+    .filter((e) => e.getClientRects().length > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+    .map((e) => (e.matches('[data-para-random]') ? 'page' : e.matches('button') ? 'start' : e.matches('[data-roll]') ? 'practice' : 'section')));
+
+  const c = await browser.createBrowserContext();
+  const q = await open(small.path, { context: c });
+  await ready(q);
+  await q.click('[data-practice-random]');
+  const started = (await inMode(q)) && (await switches(q));
+  await q.goto(base + JOURNEY, { waitUntil: 'load' });
+  await ready(q);
+  const next = await normal(q);
+  ok('switch, wide: "Random practice" on the page of small practices sets the switch of that page and not Paragraph mode, and the next section is a normal page', !!started && started.mode === null && started.one && next, JSON.stringify([started, next]));
+  await q.goto(base + small.path, { waitUntil: 'load' });
+  await ready(q);
+  const again = await inMode(q);
+  await q.keyboard.press('Escape');
+  const ended = (await off(q)) && (await switches(q));
+  ok('switch, wide: in the same tab that page opens one practice at a time again, and Escape clears its switch', again && !!ended && ended.mode === null && !ended.one, JSON.stringify([again, ended]));
+  await q.keyboard.press('p');
+  const byKey = (await inMode(q)) && (await switches(q));
+  await q.goto(base + JOURNEY, { waitUntil: 'load' });
+  await ready(q);
+  ok('switch, wide: the P key on that page is Paragraph mode for the tab, as on each section', !!byKey && byKey.mode === '1' && !byKey.one && (await inMode(q)), JSON.stringify(byKey));
+  await c.close();
+
+  for (const { id, path } of itemBuilt) {
+    const cw = await browser.createBrowserContext();
+    const w = await open(path, { context: cw });
+    await ready(w);
+    const before = await randoms(w);
+    await w.click('button[data-item-random]');
+    const on = (await inMode(w)) && (await switches(w));
+    const seen = await randoms(w);
+    ok(`one random control, wide, ${id}: the normal page has "Random practice" above its title, and with one item on the screen only the "Random" of the page shows`, before.includes('practice') && !!on && on.mode === null && on.one && seen.join() === 'page', JSON.stringify([before, on, seen]));
+    await w.goto(base + JOURNEY, { waitUntil: 'load' });
+    await ready(w);
+    ok(`switch, wide, ${id}: after "${RANDOM_TEXT}" the next section is a normal page`, await normal(w));
+    await cw.close();
+  }
+
+  for (const pg of [{ id: 'the small practices', path: small.path, dice: '[data-practice-random]' }, ...itemBuilt.map((x) => ({ ...x, dice: 'button[data-item-random]' }))]) {
+    const cp = await browser.createBrowserContext();
+    const p = await open(pg.path, { ...PHONE, context: cp });
+    await ready(p);
+    await p.tap(pg.dice);
+    const on = (await inMode(p)) && (await switches(p));
+    const step = await randoms(p);
+    await p.evaluate(() => window.mfPara.go(window.mfPara.n));
+    await waitFn(p, () => document.documentElement.classList.contains('pm-end'));
+    await settle(p);
+    const panel = await rendered(p, '.end .acts');
+    const end = await randoms(p);
+    ok(`one random control, phone, ${pg.id}: on a step and on the end panel only the "Random" of the bar shows`, !!on && on.mode === null && on.one && step.join() === 'page' && panel && end.join() === 'page', JSON.stringify([on, step, panel, end]));
+    const other = [small.path, ...itemBuilt.map((x) => x.path)].find((x) => x !== pg.path);
+    if (other) {
+      await p.goto(base + other, { waitUntil: 'load' });
+      await ready(p);
+      ok(`switch, phone, ${pg.id}: another page that has the view opens as a normal page`, await normal(p), other);
+    }
+    await cp.close();
+  }
+}
+
 await finish();

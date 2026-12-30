@@ -860,7 +860,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   const pr = await open('/practices/', { context: await fresh() });
   const rows = await pr.$$eval('ol.rows li.row', (r) => r.map((x) => {
     const a = x.querySelector(':scope > a');
-    return { id: x.dataset.id, small: x.classList.contains('prow'), aux: !!x.closest('li.group[data-group=aux]'), min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
+    return { id: x.dataset.id, small: x.classList.contains('prow'), filler: x.classList.contains('filler'), aux: !!x.closest('li.group[data-group=aux]'), min: Number(x.dataset.min), tag: x.dataset.tag ?? '', text: a?.textContent.replaceAll('\u200b', '').replace(/\s+/g, ' ').trim(), href: a?.getAttribute('href'), practice: !!a?.hasAttribute('data-practice'), words: x.querySelector('span.min')?.textContent.trim(), tick: !!x.querySelector('button.tick'), star: !!x.querySelector('button.star') };
   }));
   const ids = rows.map((r) => r.id), small = rows.filter((r) => r.small), main = rows.filter((r) => !r.small);
   const shape = await pr.evaluate(() => ({ h1: document.querySelector('h1').textContent.trim(), root: !!document.querySelector('div.list[data-practices]'), groups: [...document.querySelectorAll('ol.rows > li.group')].map((g) => `${g.dataset.group ?? ''}:${!!g.querySelector(':scope > h2')}:${!!g.querySelector(':scope > ol')}`), show: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Show"] button[role=radio]')].map((b) => `${b.dataset.show}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), len: [...document.querySelectorAll('.filters [role=radiogroup][aria-label="Length"] button[role=radio]')].map((b) => `${b.dataset.len}:${b.textContent.trim()}:${b.getAttribute('aria-checked')}`).join(), placeholder: document.querySelector('.filters input[type=search][data-name]')?.placeholder, random: document.querySelector('.filters button[data-random-practice]')?.textContent.trim() }));
@@ -1053,13 +1053,14 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), go()]);
     await p.waitForFunction(() => window.mfPara?.on && window.mfPara.key, { timeout: 5000 }).catch(() => {});
     await wait(300);
-    return p.evaluate(() => { const a = decodeURIComponent(location.hash.slice(1)); return { path: location.pathname, anchor: a, there: !!a && !!document.getElementById(a), flag: sessionStorage.getItem('mfcstcm_para_v1'), key: window.mfPara?.key ?? null, on: !!window.mfPara?.on }; });
+    return p.evaluate(() => { const a = decodeURIComponent(location.hash.slice(1)); return { path: location.pathname, anchor: a, there: !!a && !!document.getElementById(a), flag: sessionStorage.getItem('mfcstcm_para_v1'), one: JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}')[location.pathname] === 1, key: window.mfPara?.key ?? null, on: !!window.mfPara?.on }; });
   };
-  const landedOn = (g, id) => g.path === appendix && g.there && g.flag === '1' && g.on && g.key === `aux:${g.anchor}` && (id ? g.key === id : small.some((r) => r.id === g.key));
+  // A small practice opens alone on the screen by the switch of its own page. Paragraph mode, the choice for the tab, stays off.
+  const landedOn = (g, id) => g.path === appendix && g.there && g.flag === null && g.one && g.on && g.key === `aux:${g.anchor}` && (id ? g.key === id : small.some((r) => r.id === g.key));
   const rp = await open('/practices/', { context: await fresh() });
   const unset = await flag(rp);
   const any = await arrive(rp, () => rp.click('[data-random-practice]'));
-  const mainPage = (g, id) => main.some((r) => r.href === g.path && (!id || r.id === id)) && g.flag === null && !g.on;
+  const mainPage = (g, id) => main.some((r) => r.href === g.path && (!id || r.id === id)) && g.flag === null && !g.one && !g.on;
   ok('"Random practice" at 1409 x 749 opens a practice of the page: a small one in the one-at-a-time mode, or the page of a main one', unset === null && (landedOn(any) || mainPage(any)), JSON.stringify([unset, any]));
   const hand = await open('/practices/', { context: await fresh(), w: 390, h: 844, touch: true });
   const touched = small[Math.floor(small.length / 2)].id;
@@ -1132,8 +1133,8 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   ok('each row of /practices/ has the id "row-" and its key', rowIds.length === 0, rowIds.slice(0, 3).join());
   await nm.close();
 
-  const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/#random"]'), await linksOf(pHome, '.also a[href^="/practices/"]')];
-  ok('the home page has a block with the name of the practice page and "Random practice", and the other links under the tour have none to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/#random Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
+  const homeLinks = [await linksOf(pHome, 'aside.begin .pp a[href="/practices/"]'), await linksOf(pHome, 'aside.begin .pp a[data-roll][href="/practices/random/"]'), await linksOf(pHome, '.also a[href^="/practices/"]')];
+  ok('the home page has a block with the name of the practice page and "Random practice", and the other links under the tour have none to that page', homeLinks[0].join() === `/practices/ ${NAME}` && homeLinks[1].join() === '/practices/random/ Random practice' && homeLinks[2].length === 0, JSON.stringify(homeLinks));
   // The header link has the name too, so the line is read from the first lines of the page (`p.lede`).
   const volLines = ['/v/3/', '/v/4/'].map((r) => [...htmlOf(r).matchAll(/<p class="lede"[^>]*>([\s\S]*?)<\/p>/g)].flatMap((p) => [...p[1].matchAll(/<a\b[^>]*href="\/practices\/"[^>]*>([\s\S]*?)<\/a>/g)]).map((m) => plain(m[1].replace(/<[^>]*>/g, ''))).filter((t) => t.startsWith(NAME)));
   ok('/v/3/ and /v/4/ each have a link with the name of the practice page and the two counts', volLines.every((l) => l.length === 1 && l[0].replaceAll(',', '') === `${NAME}: ${pGroup.length} main ${small.length} preliminary/auxiliary`), JSON.stringify(volLines));
@@ -1153,7 +1154,7 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
       return { first: !!f?.matches('p.back'), one: document.querySelectorAll('p.back').length === 1, ignore: !!f?.hasAttribute('data-pagefind-ignore'), inBook: !!f?.closest('[data-book]'), back: link('a[data-back]'), roll: link('a[data-roll]'), pp: document.querySelector('.tools a[data-pp]')?.getAttribute('href') ?? null, ledeLink: !!lede?.querySelector('a[href^="/practices/"]') };
     });
   };
-  const rightBack = (g, href, roll) => g.first && g.one && g.ignore && !g.inBook && g.back === `${href} ${BACK}` && g.roll === (roll ? '/practices/#random Random practice' : null) && g.pp === href;
+  const rightBack = (g, href, roll) => g.first && g.one && g.ignore && !g.inBook && g.back === `${href} ${BACK}` && g.roll === (roll ? '/practices/random/ Random practice' : null) && g.pp === href;
   const wrongBack = [];
   for (const r of main) {
     const g = await backOf(r.href);
@@ -1185,8 +1186,15 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
   }
   ok('each page but the home page and the practice page has the name of the practice page in its header, as a link to /practices/ where the page has no link back', noLink.length === 0, `${noLink.length}: ${noLink.slice(0, 3).join(', ')}`);
 
-  const headHtml = htmlOf('/practices/').split('</head>')[0];
-  ok('/practices/ has an inline script in its head that sets pp-roll', [...headHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].some((m) => !/\ssrc=/.test(m[1]) && m[2].includes('pp-roll')));
+  // "Random practice" on another page opens /practices/random/, a small page that holds only addresses and makes the pick in its head.
+  const sectionRows = main.filter((r) => !r.filler), stubRows = main.filter((r) => r.filler);
+  const hop = [...htmlOf('/practices/random/').split('</head>')[0].matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => !/\ssrc=/.test(m[1])).map((m) => m[2]).find((t) => t.includes('location.replace')) ?? '';
+  const lost = [...sectionRows.filter((r) => !hop.includes(`"${r.href}"`)).map((r) => r.href), ...small.filter((r) => !hop.includes(`"${r.id.slice(4)}"`)).map((r) => r.id)];
+  const stubsIn = stubRows.filter((r) => hop.includes(`"${r.href}"`)).map((r) => r.href);
+  ok('/practices/random/ has an inline script in its head with each section row that is no stub and each small practice, and with no stub', sectionRows.length > 20 && !!hop && !lost.length && !stubsIn.length, `${sectionRows.length} sections, ${stubRows.length} stubs, ${small.length} small; lost ${lost.slice(0, 3)}; stubs ${stubsIn.slice(0, 3)}`);
+  ok('/practices/ hides itself for no address, and no page links to /practices/#random', !htmlOf('/practices/').includes('pp-roll') && !routes.some((r) => htmlOf(r).includes('href="/practices/#random"')));
+  const tips = ['/practices/', '/highlights/', main[0].href].map((r) => /<a\b[^>]*\sdata-random\b[^>]*>/.exec(htmlOf(decodeURIComponent(r)))?.[0].match(/data-tip="([^"]*)"/)?.[1]);
+  ok('the label of the die names the r key, but not on the two pages where r is the key of the page\'s own random button', same(tips, ['Random section', 'Random section', 'Random section (r)']), JSON.stringify(tips));
 
   const goBy = async (p, sel) => {
     await front(p);
@@ -1268,41 +1276,77 @@ ok('no page error came from a shared link', errors.length === errorsBefore, erro
     await wait(150);
     return p;
   };
-  const jr = await filtered(some.w);
-  const targets = (await jr.$$eval('ol.rows li.row', (r) => r.filter((x) => x.getClientRects().length).map((x) => x.querySelector(':scope > a').getAttribute('href')))).map((h) => decodeURIComponent(h));
-  const from = decodeURIComponent(some.r.href);
-  const rolled = async (p) => {
+  // The random buttons keep the reader in the same kind of page (run 27). A press of "Random practice" on another page: where it lands,
+  // the pages that load on the way, and the two switches. The filters of /practices/ steer only the button on that page.
+  const sectionPaths = sectionRows.map((r) => decodeURIComponent(r.href));
+  const rolled = async (p, sel) => {
     await front(p);
+    const via = [];
+    const seen = (req) => { if (req.isNavigationRequest() && req.frame() === p.mainFrame()) via.push(new URL(req.url()).pathname); };
+    p.on('request', seen);
     await p.evaluate(() => { window.stale = true; });
-    await p.click('p.back a[data-roll]');
-    await p.waitForFunction(() => !window.stale && location.pathname !== '/practices/' && document.readyState === 'complete', { timeout: 5000 }).catch(() => {});
-    await wait(200);
-    const [path, hash] = await p.evaluate(() => [decodeURIComponent(location.pathname), decodeURIComponent(location.hash)]);
-    return path === appendixPath ? path + hash : path;
+    await p.click(sel);
+    await p.waitForFunction(() => !window.stale && !location.pathname.startsWith('/practices/') && document.readyState === 'complete', { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => !!window.mfPara, { timeout: 5000 }).catch(() => {});
+    await wait(300);
+    p.off('request', seen);
+    return { via, ...(await p.evaluate(() => ({ path: decodeURIComponent(location.pathname), anchor: decodeURIComponent(location.hash.slice(1)), flag: sessionStorage.getItem('mfcstcm_para_v1'), one: JSON.parse(sessionStorage.getItem('mfcstcm_one_v1') ?? '{}')[location.pathname] === 1, on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm') }))) };
   };
-  await jr.goto(base + some.r.href, { waitUntil: 'load' });
-  const firstRoll = await rolled(jr);
-  await Promise.all([jr.waitForNavigation({ waitUntil: 'load' }), jr.goBack()]);
-  const backAt = decodeURIComponent(new URL(jr.url()).pathname);
-  ok('"Random practice" on a section page opens a practice that the kept filters show, and Back goes to the section page, not to /practices/', targets.length >= 2 && targets.length <= 30 && targets.includes(firstRoll) && firstRoll !== from && backAt === from, JSON.stringify([some.w, targets.length, from, firstRoll, backAt]));
+  const direct = (g) => same(g.via, ['/practices/random/', encodeURI(g.path)]);
+  const aSection = (g, from) => sectionPaths.includes(g.path) && g.path !== from && g.flag === null && !g.on && !g.pm && direct(g);
+  const aSmall = (g) => g.path === appendixPath && small.some((r) => r.id === `aux:${g.anchor}`) && g.flag === null && g.one && g.on && direct(g);
+
+  // The filters that this tab keeps show no row: before run 27 each of these presses ended on /practices/ with "Nothing matches".
+  const jr = await filtered('zzzzqqqq');
+  const askers = [sectionRows[0], sectionRows.at(-1), stubRows[0], guidePath && { href: guidePath }].filter(Boolean).map((r) => decodeURIComponent(r.href));
   const rolls = [];
-  for (let i = 0; i < 12; i++) {
-    await jr.evaluate(() => sessionStorage.removeItem('mfcstcm_para_v1'));
-    await jr.goto(base + some.r.href, { waitUntil: 'load' });
-    rolls.push(await rolled(jr));
+  for (let i = 0; i < 30; i++) {
+    const from = askers[i % askers.length];
+    await jr.goto(base + from, { waitUntil: 'load' });
+    const g = await rolled(jr, 'p.back a[data-roll]');
+    rolls.push({ from, ...g, right: aSection(g, from) });
   }
-  const others = targets.filter((t) => t !== from).length;
-  ok('12 random practices from one page stay in the filtered rows, are never that page, and are not all the same', rolls.every((r) => targets.includes(r) && r !== from) && new Set(rolls).size >= Math.min(2, others), JSON.stringify([others, [...new Set(rolls)]]));
+  const wrong = rolls.filter((g) => !g.right);
+  ok('30 presses of "Random practice" on section pages (a first row, a last row, a stub and the section about what to do when, where the book has them) each open a section row that is no stub and not that page, as a normal page, with /practices/ not on the way and its filters not in the pick', askers.length >= 2 && !wrong.length && new Set(rolls.map((g) => g.path)).size >= 8, `${new Set(rolls.map((g) => g.path)).size} pages; ${JSON.stringify(wrong.slice(0, 2))}`);
+  const lastFrom = rolls.at(-1).from;
+  await Promise.all([jr.waitForNavigation({ waitUntil: 'load' }), jr.goBack()]);
+  ok('Back after "Random practice" goes to the section page that asked', decodeURIComponent(new URL(jr.url()).pathname) === lastFrom, jr.url());
+
+  // The home page: a small practice has the chance of a row there, and it opens alone on the screen. Then each other page is as the reader left it.
+  const fromHome = [];
+  for (let i = 0; i < 10; i++) {
+    await jr.goto(`${base}/`, { waitUntil: 'load' });
+    const g = await rolled(jr, 'a[data-roll]');
+    fromHome.push({ ...g, right: aSmall(g) || aSection(g, '/') });
+  }
+  const wrongHome = fromHome.filter((g) => !g.right), smallOnes = fromHome.filter((g) => g.one).length;
+  ok('10 presses of "Random practice" on the home page each open a small practice alone on the screen or a section row that is no stub, and at least one is a small practice', !wrongHome.length && smallOnes > 0, `${smallOnes} small; ${JSON.stringify(wrongHome.slice(0, 2))}`);
+  for (let i = 0; i < 8 && !(await jr.evaluate(() => !!window.mfPara?.key)); i++) { await jr.goto(`${base}/`, { waitUntil: 'load' }); await rolled(jr, 'a[data-roll]'); }
+  const alone = await jr.evaluate(() => !!window.mfPara?.on && !!window.mfPara.key);
+  await Promise.all([jr.waitForNavigation({ waitUntil: 'load' }), jr.goBack()]);
+  const homeAgain = new URL(jr.url()).pathname;
+  await jr.goto(base + sectionRows[0].href, { waitUntil: 'load' });
+  await jr.waitForFunction(() => !!window.mfPara, { timeout: 5000 }).catch(() => {});
+  const after = await jr.evaluate(() => ({ on: !!window.mfPara?.on, pm: document.documentElement.classList.contains('pm'), bar: (document.querySelector('.bar')?.getClientRects().length ?? 0) > 0, flag: sessionStorage.getItem('mfcstcm_para_v1') }));
+  ok('after a random small practice and Back, a section opens as a normal page with its header: Paragraph mode is off', alone && homeAgain === '/' && !after.on && !after.pm && after.bar && after.flag === null, JSON.stringify([alone, homeAgain, after]));
   await jr.close();
 
+  // On /practices/ the r key is the key of its own button: a row that the filters show.
+  const jk = await filtered(some.w);
+  const targets = (await jk.$$eval('ol.rows li.row', (r) => r.filter((x) => x.getClientRects().length).map((x) => x.querySelector(':scope > a').getAttribute('href')))).map((h) => decodeURIComponent(h));
+  await jk.evaluate(() => document.activeElement?.blur());
+  await Promise.all([jk.waitForNavigation({ waitUntil: 'load' }).catch(() => {}), jk.keyboard.press('r')]);
+  await wait(300);
+  const byKey = await jk.evaluate(() => decodeURIComponent(location.pathname + location.hash));
+  ok('the r key on /practices/ opens a row that the filters show, not a random section', targets.length >= 2 && targets.length <= 30 && targets.includes(byKey), JSON.stringify([some.w, targets.length, byKey]));
+  await jk.close();
   const jn = await filtered('zzzzqqqq');
-  await jn.goto(base + some.r.href, { waitUntil: 'load' });
-  await jn.evaluate(() => { window.stale = true; });
-  await jn.click('p.back a[data-roll]');
-  await jn.waitForFunction(() => !window.stale && location.pathname === '/practices/' && document.readyState === 'complete', { timeout: 5000 }).catch(() => {});
+  await jn.evaluate(() => document.activeElement?.blur());
+  await jn.keyboard.press('r');
+  await jn.click('[data-random-practice]');
   await wait(500);
-  const none = await jn.evaluate(() => ({ path: location.pathname, roll: document.documentElement.classList.contains('pp-roll'), empty: (document.querySelector('p.empty')?.getClientRects().length ?? 0) > 0 }));
-  ok('when the kept filters show no row, "Random practice" ends on /practices/ with the empty line in view', none.path === '/practices/' && !none.roll && none.empty, JSON.stringify(none));
+  const none = await jn.evaluate(() => ({ path: location.pathname, empty: (document.querySelector('p.empty')?.getClientRects().length ?? 0) > 0 }));
+  ok('when the filters show no row, the r key and the button of /practices/ leave the reader on the page, with the empty line in view', none.path === '/practices/' && none.empty, JSON.stringify(none));
   await jn.close();
 
   for (const [w, h, touch] of [[1409, 749, false], [1061, 749, false], [390, 844, true]]) {
