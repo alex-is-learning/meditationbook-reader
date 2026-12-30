@@ -33,7 +33,7 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
   <article class="page directory glossary" data-glossary-page>
     <h1>Glossary</h1>
     <p class="lede">
-      Plain-English definitions for the math, philosophy, Latin, medical, and contemplative words that come up a lot in the book. This page was prepared by Claude — it isn’t part of Mark’s text, and it sticks to standard meanings rather than trying to interpret his framework.
+      Plain-English definitions for the math, software, philosophy, Latin, medical, and contemplative words that come up a lot in the book. This page was prepared by Claude — it isn’t part of Mark’s text, and it sticks to standard meanings rather than trying to interpret his framework.
     </p>
 
     {markLinks.length > 0 && (
@@ -89,6 +89,11 @@ const seeOf = (t) => (t.see ?? []).map((id) => bySection.get(id)).filter(Boolean
                       {sees.map((s, i) => (
                         <>{i > 0 && ', '}<a href={s.route} {...to(s)}>{s.title}</a></>
                       ))}
+                    </p>
+                  )}
+                  {t.more && (
+                    <p class="glossary-see" data-more>
+                      More: <a href={t.more.href}>{t.more.title}</a>
                     </p>
                   )}
                 </div>
